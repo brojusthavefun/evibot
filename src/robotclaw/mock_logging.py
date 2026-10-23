@@ -1,4 +1,4 @@
-"""A file-logging mock that preserves the captain's six tool signatures."""
+"""Mock adapter with append-only JSONL evidence logging."""
 
 import json
 from dataclasses import asdict

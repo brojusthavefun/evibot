@@ -1,4 +1,4 @@
-"""Pure Python L0 fixture using the captain's Golden Case 1 observation."""
+"""Pure Python L0 fixture using the Golden Case 1 observation."""
 
 import argparse
 import json

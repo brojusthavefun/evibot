@@ -1,16 +1,15 @@
-# Windows 纯 Python 开发：首个 L0 闭环
+# 纯 Python L0：运行与调试
 
-## 已完成
+## 环境与运行
 
-2026-10-23，已从 `brojusthavefun/evibot` 获取 `main` 提交 `0f8ae944b13c4a5eaedb7cc2ae37e6dae930fda4`，在本地 `feat/agent` 开发。
+需要 Python 3.10+。在仓库根目录创建环境并安装测试依赖：
 
-原先未提交的演示代码已完整备份至 `.local-backup/initial-l0/`，不进入团队仓库。原有桌面任务说明未改动。项目 `.venv` 保留；不提交虚拟环境和本地日志。
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+```
 
-运行链：`MockRobotClaw` 预设观察 → `EvidenceAgent.run()` 实际决策 → `emit_evidence()` → UTF-8 JSONL 日志。日志保留原始观察、证据来源、置信度和时间戳。
-
-## 直接运行
-
-在 VS Code 中打开 `C:\Users\jay\Documents\ChatGPT\eviBot` 文件夹，在 PowerShell 终端运行：
+已有 `.venv` 时直接运行：
 
 ```powershell
 $env:PYTHONUTF8 = '1'
@@ -18,36 +17,37 @@ $env:PYTHONUTF8 = '1'
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-日志：`results/l0_run.jsonl`，每次运行追加一行。
+Linux/macOS 使用 `.venv/bin/python` 替换上述解释器路径。L0 决策只依赖标准库；YAML、数据分析等功能的依赖另见 `requirements.txt`。
 
-新机器安装 Python 3.10+ 后：
+可指定日志路径：
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m src.agent.run --log results/debug_l0.jsonl
 ```
 
-第一步的决策循环只需标准库；`pytest` 用于测试。仓库 `requirements.txt` 另含后续 YAML、数据分析等依赖，需要使用对应功能时再安装。本机 Python 3.12.14，Git 2.53.0，VS Code 1.135.0；系统 `python` 商店入口不可用，所以示例直接指定 `.venv` 解释器。VS Code 中选择 `.venv\Scripts\python.exe`，如提示缺少 Python 扩展，再安装 Microsoft Python 扩展。
+默认日志为 `results/l0_run.jsonl`，UTF-8 编码，每次追加一条 JSON 记录，包含证据等级、来源、置信度、时间戳及 `details.observation` 原始观察。
 
-## 用智能车工程理解
+## 调试入口
 
-| 当前工程 | 智能车开发类比 |
-|---|---|
-| `src/robotclaw/interface.py` | 队长提供的头文件和结构体，接口不能随意改 |
-| `MockRobotClaw.preset_observes` | 台架给传感器喂固定信号 |
-| `EvidenceAgent.satisfied()` | 判断当前采样能否满足状态转换条件 |
-| `EvidenceAgent.run()` | 主循环：移动、采样、判定、输出 |
-| `LoggingMockRobotClaw` | 把输出保存成可回放的串口记录 |
-| `pytest` | 自动输入边界信号并核对结果 |
-| `.venv` | 工程专属工具链和依赖库 |
-| `feat/agent` | 自己的开发线；commit 是本地存档，push 才同步给队友 |
+- `src/agent/run.py::run_l0`：配置 mock 观察与独立测试任务。
+- `src/agent/agent.py::satisfied`：检查最低等级、观察有效性、遮挡率、置信度及正常状态。
+- `src/agent/agent.py::_emit`：输出证据并检查工具是否接受记录。
+- `src/robotclaw/mock_logging.py::emit_evidence`：序列化并追加日志。
+
+VS Code 选择 `.venv` 解释器，在上述位置设置断点，用 Python 调试器的模块模式启动 `src.agent.run`，工作目录设为仓库根目录。针对单个用例进入调试：
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests/test_agent_l0.py -x --pdb
+```
+
+预期输出为测试项 `demo_A1_L0` 的 `L0_掠过`，置信度 `0.96`。若出现导入错误，检查是否在仓库根目录运行；若输出被拒绝，检查 `emit_evidence()` 的返回值；若日志写入失败，检查目标目录权限。
 
 ## 判据来源与待确认差异
 
-目前仓库接口本身仍标记为草案；本阶段按仓库文件实现，未修改接口、正式清单或硬件 profile。
+接口仍标记为草案；本阶段未修改接口、正式清单或硬件 profile。
 
-- `src/agent/agent.py` 的说明写遮挡 `< 0.20`，原实现却只拒绝 `> 0.25`。当前采用更严格的 `< 0.20`，与原 Golden Case 1 的质量检查一致，等待队长冻结时确认。
-- 置信度采用队长骨架中的 `>= 0.85`；修复 `and/or` 优先级导致低置信度 `clear` 误通过的问题。
+- 遮挡阈值：原骨架说明为 `< 0.20`，实现却只拒绝 `> 0.25`。当前采用与 Golden Case 1 一致的 `< 0.20`，待接口冻结时确认。
+- 置信度阈值：`>= 0.85`，沿用原骨架；已修复 `and/or` 优先级导致低置信度 `clear` 误通过的问题。
 - `normal`/`clear` 按完整状态匹配，避免 `abnormal`/`unclear` 被当正常。入户门另按 Golden Case 1 的 `door_closed` + `door_state=closed_and_locked` 接受。其他目标的状态映射留给后续正式规则。
 - 只有明确允许 L0 的测试项能在 L0 结案；未知、缺失或更高最低等级均拒绝。
 - **正式 12 项清单没有允许 L0 的项。** Golden Case 1 却演示 A1→L0。为保留正式清单要求，入口使用独立的 `demo_A1_L0` 测试项，不把正式 A1 的 L1 要求改为 L0。
@@ -56,15 +56,8 @@ python -m venv .venv
 
 `pytest` 共 34 项通过：队长原有 6 个契约测试、3 个 Golden Case，以及新增 25 个 L0 决策/日志用例。新增测试实际调用 Agent，并检查质量边界、最低等级、导航失败、输出失败和重复运行。
 
-队长原 Golden Case 是手工构造证据输出，不能单凭它通过就声称决策程序完成 L1/L2/L3。本阶段只验收 L0；原有后续分支仍待实现和验证，尤其是最低等级约束、交叉信源语义、抵近次数上限。没有进行 ROS/Gazebo 集成。
+原 Golden Case 手工构造证据输出，并未验证 Agent 全链路。本阶段仅验收 L0；L1/L2/L3 的最低等级约束、交叉信源语义、抵近次数上限仍待实现和验证。未进行 ROS/Gazebo 集成。
 
 ## Git 协作
 
-所有开发、提交和推送均在 `feat/agent` 分支进行，不直接修改或推送 `main`，不自行合并到主线。查看当前状态：
-
-```powershell
-git status --short --branch
-git diff
-```
-
-后续提交只面向 `feat/agent`，不直接推 `main`。不要将 `.local-backup`、`.venv` 或本地运行日志提交给队友。
+只在 `feat/agent` 开发、提交和推送，不直接修改或推送 `main`，不自行合并主线。`.venv`、`.local-backup` 和本地 JSONL 日志不提交。

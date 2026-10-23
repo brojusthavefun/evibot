@@ -1,8 +1,4 @@
-"""
-EvidenceAgent 证据驱动决策引擎核心骨架
-主责：韦勇剑 (纯 Python 开发)
-此文件已由队长提供最小运行骨架，韦同学首日任务即完善 satisfied() 函数，并逐步打通 L0-L3 全链路。
-"""
+"""证据驱动决策引擎。L0 已验证，L1-L3 仍为待完善的骨架。"""
 
 import time
 import math
@@ -30,15 +26,9 @@ class EvidenceAgent:
 
     def satisfied(self, obs: ObserveResult, item: Dict[str, Any]) -> bool:
         """
-        【首日核心自检函数】：判定当前观察到的证据是否足够充分，足以在 L0 级别直接结案。
-        
-        判据原则：
-        1. 视线遮挡率低 (如 occlusion < 0.20)
-        2. 存在明确的目标检测结果且置信度高 (如 confidence >= 0.85)
-        3. 检测状态为“无异常/正常”
-        4. 本巡检项的最低要求允许 L0 (注意：若 item['min_level'] 为 L1/L2/L3，则不能在 L0 结案！)
+        判定观察是否满足 L0：有效、遮挡 < 0.20、置信度 >= 0.85、
+        状态正常，且巡检项明确允许 L0。
         """
-        # 如果巡检项规定最低证据等级高于 L0，则必须主动深入验证
         min_level = item.get("min_level")
         if min_level not in ("L0", EvidenceLevel.L0_GLANCE):
             return False
@@ -58,7 +48,7 @@ class EvidenceAgent:
         label = top_det.label.lower()
         if label in ("normal", "clear"):
             return True
-        # Captain's Golden Case 1 supplies this target-specific state.
+        # Golden Case 1 supplies this target-specific state.
         return (item.get("target_id") == "front_door" and label == "door_closed"
                 and obs.scene_graph.get("door_state") == "closed_and_locked")
 
@@ -109,7 +99,6 @@ class EvidenceAgent:
         used_sources = ["observe"]
         for src in cross_sources:
             if src.startswith("iot_"):
-                # 查询 IoT 传感器
                 iot = self.claw.query_iot(src, "value")
                 used_sources.append(src)
                 if not iot.stale:
@@ -124,7 +113,6 @@ class EvidenceAgent:
                     return True
 
             elif src == "ask_human_voice":
-                # 语音问询现场人员
                 human = self.claw.ask_human("请问现场有异常情况吗？", timeout_s=5.0)
                 used_sources.append("ask_human")
                 if not human.no_response and human.confidence >= 0.8:
@@ -142,11 +130,10 @@ class EvidenceAgent:
 
     def run(self) -> List[EvidenceRecord]:
         """
-        主决策循环：遍历 12 项巡检任务，严格遵循 L0 -> L1 -> L2 -> L3 证据递进。
+        遍历巡检清单，按 L0 -> L1 -> L2 -> L3 顺序尝试输出证据。
         """
         self.evidence_history = []
         for item in self.checklist:
-            # 1. 移动至该项预设巡检位
             pose_cfg = item["pose"]
             nav_pose = Pose2D(x=pose_cfg["x"], y=pose_cfg["y"], theta=pose_cfg["theta"])
             movement = self.claw.move_to(nav_pose, mode=NavigationMode.FAST)
@@ -159,10 +146,8 @@ class EvidenceAgent:
                 ))
                 continue
 
-            # 2. 常规观察
             obs = self.claw.observe(item["target_id"])
 
-            # 3. L0 掠过判定
             if self.satisfied(obs, item):
                 self._emit(EvidenceRecord(
                     item_id=item["id"],
@@ -175,15 +160,12 @@ class EvidenceAgent:
                 ))
                 continue
 
-            # 4. L1 抵近推进
             if self.try_approach(item):
                 continue
 
-            # 5. L2 交叉验证
             if self.try_cross(item):
                 continue
 
-            # 6. L3 显式未确认保全（认输并升级人工）
             self._emit(EvidenceRecord(
                 item_id=item["id"],
                 level=EvidenceLevel.L3_UNCONFIRMED,
