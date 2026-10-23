@@ -1,0 +1,37 @@
+# Capability Profile: TurtleBot3 Waffle Pi (仿真代理平台)
+# 用于初赛阶段 Gazebo 仿真环境与跨平台策略解耦验证
+
+robot_id: turtlebot3-waffle-pi
+mobility: differential
+body:
+  length_m: 0.281
+  width_m: 0.306
+  height_m: 0.141
+max_speed_mps: 0.26
+payload_kg: 30.0
+pan_tilt: none
+
+camera:
+  model: "Raspberry Pi Camera v2"
+  fov_h_deg: 62.2
+  fov_v_deg: 48.8
+  mount_height_m: 0.10
+  min_range_m: 0.20
+  max_range_m: 5.00
+
+lidar:
+  type: "LDS-01"
+  mount_height_m: 0.17
+  scan_freq_hz: 5
+  range_m: 3.5
+
+audio:
+  mic_array_elements: 0
+  speaker: false
+
+manipulator: none
+
+compute:
+  soc: "Raspberry Pi 3 Model B+"
+  cpu: "4x Cortex-A53"
+  npu_tops: 0.0

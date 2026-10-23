@@ -1,0 +1,10 @@
+# EviBot 核心运行依赖 (轻量化纯 Python 环境)
+# 韦勇剑与杨雨轩无需安装 ROS / Gazebo，仅需 Python 3.8+ 即可运行全套决策与测试
+
+pyyaml>=5.3.1
+numpy>=1.18.0
+matplotlib>=3.2.0
+
+# 可选推荐（实验数据分析与图表生成）
+pandas>=1.0.0
+pytest>=6.0.0

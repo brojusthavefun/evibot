@@ -1,0 +1,38 @@
+# Capability Profile: Wheeltec S100 (RK3588 版)
+# 目标实物机器人参数（决赛寄送设备）
+# 注：初赛基于已知规格与物理测量估算；实机到货后 3 周内完成实测标定
+
+robot_id: wheeltec-s100-rk3588
+mobility: differential                   # 差速转向（无法直接横移，抵近需掉头与路径重规划）
+body:
+  length_m: 0.437                        # 标称长
+  width_m: 0.347                         # 标称宽
+  height_m: 0.274                        # 标称车身高
+max_speed_mps: 2.4                       # 底盘物理上限；巡检安全限速 0.4 m/s
+payload_kg: 60.0
+pan_tilt: none                           # 无独立云台，仰角调整依赖整车移动与视距变焦
+
+camera:
+  model: "Orbbec Astra"
+  fov_h_deg: 58.4                        # 水平视场角 (标称)
+  fov_v_deg: 45.5                        # 垂直视场角 (标称)
+  mount_height_m: 0.30                   # 估计安装高度（待实机校准，敏感性测试：0.25/0.30/0.35m）
+  min_range_m: 0.60
+  max_range_m: 8.00
+
+lidar:
+  type: "TOF_2D"
+  mount_height_m: 0.15                   # 激光雷达估计安装高度
+  scan_freq_hz: 10
+  range_m: 12.0
+
+audio:
+  mic_array_elements: 4                  # 环形麦克风阵列 (仿真走 Mock)
+  speaker: true
+
+manipulator: none
+
+compute:
+  soc: "Rockchip RK3588"
+  cpu: "4x Cortex-A76 + 4x Cortex-A55"
+  npu_tops: 6.0
