@@ -223,4 +223,7 @@ models/
 urdf/
 *.bag
 results/*.png
+.local-backup/
+.pytest-tmp/
+results/*.jsonl
 
