@@ -115,7 +115,51 @@ class SimRobotClaw(RobotClawInterface):
                 self.move_base_client.cancel_goal()
                 return MoveResult(reached=False, cost=cost, final_pose=self.current_pose, error_message="导航超时未达")
 
-        # 若无真实 move_base，按物理欧氏距离与限速 0.4m/s 估算耗时
+        # 若已连接 ROS/Gazebo 但未开启 move_base，使用平滑闭环航向控制实际驱动底盘转动轮子
+        if ROS_AVAILABLE and self.is_connected and self.cmd_vel_pub:
+            rate = rospy.Rate(10)
+            max_dur = 6.0  # 单段运动平滑行进（最长 6 秒，保证观察效果且不拖沓）
+            move_start = time.time()
+
+            while not rospy.is_shutdown() and (time.time() - move_start) < max_dur:
+                dx = target_pose.x - self.current_pose.x
+                dy = target_pose.y - self.current_pose.y
+                dist = math.hypot(dx, dy)
+
+                if dist < 0.25:
+                    # 距离已达，微调朝向角
+                    yaw_diff = target_pose.theta - self.current_pose.theta
+                    yaw_diff = math.atan2(math.sin(yaw_diff), math.cos(yaw_diff))
+                    if abs(yaw_diff) < 0.25:
+                        break
+                    twist = Twist()
+                    twist.angular.z = max(-0.8, min(0.8, 1.2 * yaw_diff))
+                    self.cmd_vel_pub.publish(twist)
+                    rate.sleep()
+                    continue
+
+                # 计算目标方位角并闭环纠偏
+                desired_yaw = math.atan2(dy, dx)
+                yaw_err = desired_yaw - self.current_pose.theta
+                yaw_err = math.atan2(math.sin(yaw_err), math.cos(yaw_err))
+
+                twist = Twist()
+                if abs(yaw_err) > 0.45:
+                    twist.angular.z = max(-1.0, min(1.0, 1.6 * yaw_err))
+                    twist.linear.x = 0.04
+                else:
+                    twist.linear.x = min(0.22, 0.35 * dist + 0.06)
+                    twist.angular.z = max(-0.8, min(0.8, 1.0 * yaw_err))
+
+                self.cmd_vel_pub.publish(twist)
+                rate.sleep()
+
+            # 刹车制动
+            self.cmd_vel_pub.publish(Twist())
+            cost = time.time() - start_time
+            return MoveResult(reached=True, cost=cost, final_pose=self.current_pose)
+
+        # 离线环境：按物理欧氏距离与限速估算耗时
         dx = target_pose.x - self.current_pose.x
         dy = target_pose.y - self.current_pose.y
         dist = math.hypot(dx, dy)

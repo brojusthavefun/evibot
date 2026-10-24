@@ -1,0 +1,17 @@
+<launch>
+  <!-- EviBot 一键仿真全功能入口 (Gazebo 三房间 + move_base 自动导航 + RViz 可视化) -->
+  <arg name="model" default="waffle_pi" doc="车型: waffle_pi"/>
+  <arg name="open_rviz" default="true" doc="是否同步启动 RViz 路径规划视图"/>
+
+  <!-- 1. 启动 Gazebo 三房间物理仿真世界与机器人 -->
+  <include file="$(dirname)/evibot_house.launch">
+    <arg name="model" value="$(arg model)"/>
+  </include>
+
+  <!-- 2. 启动 ROS Noetic 官方三房间地图、AMCL 定位与 move_base 路径规划 -->
+  <include file="$(find turtlebot3_navigation)/launch/turtlebot3_navigation.launch">
+    <arg name="model" value="$(arg model)"/>
+    <arg name="map_file" value="$(find turtlebot3_navigation)/maps/map.yaml"/>
+    <arg name="open_rviz" value="$(arg open_rviz)"/>
+  </include>
+</launch>
