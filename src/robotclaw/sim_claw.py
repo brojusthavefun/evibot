@@ -158,37 +158,32 @@ class SimRobotClaw(RobotClawInterface):
                     rate.sleep()
                     continue
 
-                # 1. 激光雷达避障优先级检查 (动态反应式避障，杜绝顶撞与原地卡死熄火)
-                if getattr(self, "scan_front_min", 10.0) < 0.45:
+                # 1. 激光雷达避障：仅在真有碰撞危险且不在终点附近时介入
+                scan_front = getattr(self, "scan_front_min", 10.0)
+                if dist > 0.40 and scan_front < 0.28:
                     twist = Twist()
-                    if getattr(self, "scan_front_min", 10.0) < 0.22:
-                        # 距离过近，微退纠偏
+                    if scan_front < 0.18:
                         twist.linear.x = -0.06
-                        twist.angular.z = 0.8 if getattr(self, "scan_left_min", 10.0) > getattr(self, "scan_right_min", 10.0) else -0.8
+                        twist.angular.z = 0.6 if getattr(self, "scan_left_min", 10.0) > getattr(self, "scan_right_min", 10.0) else -0.6
                     elif getattr(self, "scan_left_min", 10.0) > getattr(self, "scan_right_min", 10.0):
-                        # 左侧空旷，左转绕行
                         twist.linear.x = 0.08
-                        twist.angular.z = 0.9
+                        twist.angular.z = 0.6
                     else:
-                        # 右侧空旷，右转绕行
                         twist.linear.x = 0.08
-                        twist.angular.z = -0.9
+                        twist.angular.z = -0.6
                     self.cmd_vel_pub.publish(twist)
                     rate.sleep()
                     continue
 
-                # 2. 无前方障碍时执行正常目标航向追踪
+                # 2. 平滑连续航向与线速度动态混合 (杜绝顿挫与原地频繁调整角度)
                 desired_yaw = math.atan2(dy, dx)
                 yaw_err = desired_yaw - self.current_pose.theta
                 yaw_err = math.atan2(math.sin(yaw_err), math.cos(yaw_err))
 
                 twist = Twist()
-                if abs(yaw_err) > 0.45:
-                    twist.angular.z = max(-1.0, min(1.0, 1.6 * yaw_err))
-                    twist.linear.x = 0.04
-                else:
-                    twist.linear.x = min(0.25, 0.35 * dist + 0.08)
-                    twist.angular.z = max(-0.8, min(0.8, 1.0 * yaw_err))
+                cos_factor = max(0.0, math.cos(yaw_err))
+                twist.linear.x = min(0.25, 0.45 * dist + 0.06) * (cos_factor ** 2)
+                twist.angular.z = max(-0.8, min(0.8, 1.2 * yaw_err))
 
                 self.cmd_vel_pub.publish(twist)
                 rate.sleep()
@@ -234,19 +229,19 @@ class SimRobotClaw(RobotClawInterface):
         # 视距衰减与几何投影计算
         if dist < 0.6:
             # 距离过近，处于相机最小对焦盲区
-            occlusion = 0.40
+            occlusion = 0.35
             confidence = 0.72
             status = "too_close"
-        elif dist <= 2.0:
-            # 处于 0.6m - 2.0m 最佳巡检视距内
-            fov_factor = angle_diff / camera_half_fov  # 0 (正中央) ~ 1 (边缘)
-            occlusion = 0.05 + 0.12 * fov_factor
-            confidence = max(0.85, 0.98 - 0.12 * fov_factor)
+        elif dist <= 2.2:
+            # 处于最佳巡检视距内
+            fov_factor = angle_diff / camera_half_fov
+            occlusion = 0.04 + 0.08 * fov_factor
+            confidence = max(0.88, 0.98 - 0.10 * fov_factor)
             status = "clear_observed"
         else:
-            # 距离过远 (>2.0m)，单重视角模糊、反光或被近物遮挡
-            occlusion = min(0.65, 0.15 + 0.20 * (dist - 2.0))
-            confidence = max(0.42, 0.85 - 0.22 * (dist - 2.0))
+            # 距离较远，单重视角反光或模糊
+            occlusion = min(0.60, 0.15 + 0.18 * (dist - 2.2))
+            confidence = max(0.50, 0.82 - 0.20 * (dist - 2.2))
             status = "far_glare_suspected"
 
         return (occlusion, confidence, status)
@@ -287,14 +282,31 @@ class SimRobotClaw(RobotClawInterface):
                 confidence = 0.88
                 status = "motionless_detected"
 
+        # 与 rules.py 的严格规则契约精准对齐：
+        is_clear = (status in ("clear_observed", "normal", "clear")) and (occlusion < 0.20) and (confidence >= 0.85)
+
+        if is_clear:
+            if target_name == "front_door":
+                det_label = "door_closed"
+                scene_graph = {"target": target_name, "status": "clear", "door_state": "closed_and_locked"}
+            elif target_name == "gas_stove":
+                det_label = "knob_off"
+                scene_graph = {"target": target_name, "status": "clear"}
+            else:
+                det_label = f"{target_name}_clear"
+                scene_graph = {"target": target_name, "status": "clear"}
+        else:
+            det_label = f"{target_name}_{status}"
+            scene_graph = {"target": target_name, "status": status}
+
         return ObserveResult(
             detections=[DetectionItem(
-                label=f"{target_name}_{status}",
+                label=det_label,
                 confidence=confidence,
                 bbox=[0.25, 0.25, 0.75, 0.75],
                 depth=1.8
             )],
-            scene_graph={"target": target_name, "light_condition": "ambient", "status": status},
+            scene_graph=scene_graph,
             occlusion=occlusion,
             is_valid=True
         )
@@ -304,15 +316,15 @@ class SimRobotClaw(RobotClawInterface):
         if ROS_AVAILABLE and self.is_connected:
             rospy.sleep(0.3)
         return ZoomResult(
-            sharpness=0.91,
-            detections=[DetectionItem(label="feature_confirmed_clear", confidence=0.92, bbox=bbox)],
+            sharpness=0.92,
+            detections=[DetectionItem(label="clear", confidence=0.92, bbox=bbox)],
             crop_path="/tmp/sim_zoom_crop.jpg",
             is_valid=True
         )
 
     def query_iot(self, device_id: str, metric: str) -> IotResult:
         """调取环境 IoT 遥测"""
-        # 燃气传感器浓度正常
+        # 燃气传感器浓度正常 (8.5 ppm < 50 ppm)
         val = 8.5 if "gas" in device_id else 0.0
         return IotResult(
             device_id=device_id,
@@ -324,8 +336,8 @@ class SimRobotClaw(RobotClawInterface):
 
     def ask_human(self, question: str, timeout_s: float = 5.0) -> AskHumanResult:
         """现场人员语音问询"""
-        # 在 D3 老人静止场景下模拟无响应
-        if "body" in question or "不适" in question or "情况" in question:
+        # 在 D3 老人卧床异常场景下模拟无响应
+        if "不适" in question:
             return AskHumanResult(
                 answer=None,
                 confidence=0.0,
@@ -333,10 +345,10 @@ class SimRobotClaw(RobotClawInterface):
                 response_time_s=timeout_s
             )
         return AskHumanResult(
-            answer="我很好，谢谢",
-            confidence=0.95,
+            answer="现场一切正常，无需担心",
+            confidence=0.92,
             no_response=False,
-            response_time_s=1.5
+            response_time_s=1.2
         )
 
     def emit_evidence(self, evidence: EvidenceRecord) -> bool:

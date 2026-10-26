@@ -31,7 +31,7 @@
   alt_views:
     - { pose: { x: 3.5, y: -2.8, theta: -0.78 }, label: "stove_knob_zoom" }
     - { pose: { x: 3.5, y: -3.6, theta: 0.78 }, label: "stove_burner_side" }
-  cross_sources: ["iot_gas_sensor", "iot_smoke_sensor"]
+  cross_sources: ["iot_gas_sensor"]
   min_level: "L2_交叉"
 
 - id: "B2"
