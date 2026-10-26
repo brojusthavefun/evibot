@@ -4,6 +4,7 @@ RobotClaw 纯 Python Mock 实现
 """
 
 import time
+from copy import deepcopy
 from typing import List, Dict, Any, Optional
 from .interface import (
     RobotClawInterface,
@@ -34,72 +35,70 @@ class MockRobotClaw(RobotClawInterface):
         self.preset_iots: Dict[str, IotResult] = {}
         self.preset_humans: Dict[str, AskHumanResult] = {}
         self.call_history: List[Dict[str, Any]] = []
+        self.move_sequences = {}
+        self.observe_sequences = {}
+        self.zoom_sequences = {}
+        self.iot_sequences = {}
+        self.human_sequences = {}
+        self._sequence_positions = {}
+
+    def reset_sequences(self):
+        """Replay configured scripts from the beginning; keep emitted records intact."""
+        self._sequence_positions.clear()
+
+    def _response(self, tool, key, sequences, presets, missing):
+        if key in sequences:
+            position = self._sequence_positions.get((tool, key), 0)
+            self._sequence_positions[(tool, key)] = position + 1
+            script = sequences[key]
+            value = script[position] if position < len(script) else missing
+        else:
+            value = presets.get(key, missing)
+        if isinstance(value, Exception):
+            raise value
+        return deepcopy(value)
 
     def move_to(self, target_pose: Pose2D, mode: NavigationMode = NavigationMode.CAREFUL) -> MoveResult:
-        self.call_history.append({"tool": "move_to", "target": target_pose, "mode": mode})
+        self.call_history.append({"tool": "move_to", "target": deepcopy(target_pose), "mode": mode})
         # 检查是否有预设行为
         key = f"{target_pose.x:.2f},{target_pose.y:.2f}"
-        if key in self.preset_moves:
-            res = self.preset_moves[key]
-            if res.reached:
-                self.current_pose = res.final_pose
+        if key in self.preset_moves or key in self.move_sequences:
+            res = self._response("move_to", key, self.move_sequences, self.preset_moves,
+                                 MoveResult(False, 0.0, self.current_pose, "mock sequence exhausted"))
+            self.current_pose = deepcopy(res.final_pose)
             return res
         
         # 默认无障碍可达
-        self.current_pose = target_pose
-        return MoveResult(reached=True, cost=1.5, final_pose=target_pose)
+        self.current_pose = deepcopy(target_pose)
+        return MoveResult(reached=True, cost=1.5, final_pose=deepcopy(target_pose))
 
     def observe(self, target_name: str, dwell_ms: int = 500) -> ObserveResult:
         self.call_history.append({"tool": "observe", "target": target_name, "dwell_ms": dwell_ms})
-        if target_name in self.preset_observes:
-            return self.preset_observes[target_name]
-        
-        # 默认返回空检测，低遮挡
-        return ObserveResult(
-            detections=[DetectionItem(label=target_name, confidence=0.88, bbox=[0.2, 0.2, 0.8, 0.8])],
-            scene_graph={"target": target_name, "status": "clear"},
-            occlusion=0.0,
-        )
+        return self._response("observe", target_name, self.observe_sequences, self.preset_observes,
+                              ObserveResult([], {}, 1.0, is_valid=False,
+                                            error_message="mock observation missing or exhausted"))
 
     def zoom_in(self, bbox: List[float], level: float = 2.0) -> ZoomResult:
-        self.call_history.append({"tool": "zoom_in", "bbox": bbox, "level": level})
+        self.call_history.append({"tool": "zoom_in", "bbox": deepcopy(bbox), "level": level})
         key = f"{bbox[0]:.2f}_{bbox[1]:.2f}"
-        if key in self.preset_zooms:
-            return self.preset_zooms[key]
-        
-        return ZoomResult(
-            sharpness=0.92,
-            detections=[DetectionItem(label="feature_detail", confidence=0.90, bbox=bbox)],
-            crop_path="/tmp/mock_crop.jpg"
-        )
+        return self._response("zoom_in", key, self.zoom_sequences, self.preset_zooms,
+                              ZoomResult(0.0, [], is_valid=False,
+                                         error_message="mock zoom missing or exhausted"))
 
     def query_iot(self, device_id: str, metric: str) -> IotResult:
         self.call_history.append({"tool": "query_iot", "device_id": device_id, "metric": metric})
         key = f"{device_id}:{metric}"
-        if key in self.preset_iots:
-            return self.preset_iots[key]
-        
-        return IotResult(
-            device_id=device_id,
-            metric=metric,
-            value=0.0,
-            timestamp=time.time(),
-            stale=False
-        )
+        return self._response("query_iot", key, self.iot_sequences, self.preset_iots,
+                              IotResult(device_id, metric, None, time.time(), True,
+                                        "mock telemetry missing or exhausted"))
 
     def ask_human(self, question: str, timeout_s: float = 5.0) -> AskHumanResult:
         self.call_history.append({"tool": "ask_human", "question": question, "timeout_s": timeout_s})
-        if question in self.preset_humans:
-            return self.preset_humans[question]
-        
-        return AskHumanResult(
-            answer="正常，不用担心",
-            confidence=0.95,
-            no_response=False,
-            response_time_s=1.2
-        )
+        return self._response("ask_human", question, self.human_sequences, self.preset_humans,
+                              AskHumanResult(None, 0.0, True, timeout_s,
+                                             "mock human response missing or exhausted"))
 
     def emit_evidence(self, evidence: EvidenceRecord) -> bool:
-        self.call_history.append({"tool": "emit_evidence", "evidence": evidence})
-        self.emitted_evidences.append(evidence)
+        self.call_history.append({"tool": "emit_evidence", "evidence": deepcopy(evidence)})
+        self.emitted_evidences.append(deepcopy(evidence))
         return True

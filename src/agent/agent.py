@@ -1,178 +1,222 @@
-"""证据驱动决策引擎。L0 已验证，L1-L3 仍为待完善的骨架。"""
+"""Bounded evidence loop with auditable L0-L3 transitions."""
 
-import time
 import math
-from dataclasses import asdict
-from typing import List, Dict, Any, Optional
+import time
+from copy import deepcopy
+from dataclasses import asdict, is_dataclass
+from typing import Any, Dict, List
+
 from src.robotclaw.interface import (
-    RobotClawInterface,
-    NavigationMode,
-    EvidenceLevel,
-    Pose2D,
-    ObserveResult,
-    EvidenceRecord,
+    AskHumanResult, EvidenceLevel, EvidenceRecord, IotResult, MoveResult,
+    NavigationMode, ObserveResult, Pose2D, RobotClawInterface, ZoomResult,
 )
+from . import rules
+
+
+def snapshot(value):
+    """Copy tool data into strict JSON-compatible audit fields."""
+    if is_dataclass(value):
+        return snapshot(asdict(value))
+    if isinstance(value, dict):
+        return {key: snapshot(part) for key, part in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [snapshot(part) for part in value]
+    if isinstance(value, float) and not math.isfinite(value):
+        return repr(value)
+    return deepcopy(value)
 
 
 class EvidenceAgent:
-    """证据驱动的主动巡检决策智能体"""
-
     def __init__(self, claw: RobotClawInterface, profile: Dict[str, Any], checklist: List[Dict[str, Any]]):
         self.claw = claw
         self.profile = profile
         self.checklist = checklist
-        self.max_approach_attempts = 2  # 最多允许抵近换视角次数
+        self.max_approach_attempts = rules.MAX_APPROACH_ATTEMPTS
         self.evidence_history: List[EvidenceRecord] = []
+        self._reset_item()
+
+    def _reset_item(self):
+        self._trace = []
+        self._reasons = []
+        self._visuals = []
+        self._zooms = []
+        self._last_obs = None
+        self._approach_attempts = 0
+
+    def _call(self, tool, **kwargs):
+        event = {"step": len(self._trace) + 1, "tool": tool,
+                 "arguments": snapshot(kwargs), "timestamp": time.time()}
+        self._trace.append(event)
+        try:
+            result = getattr(self.claw, tool)(**kwargs)
+            expected = {"move_to": MoveResult, "observe": ObserveResult, "zoom_in": ZoomResult,
+                        "query_iot": IotResult, "ask_human": AskHumanResult}[tool]
+            if not isinstance(result, expected):
+                raise TypeError(tool + " returned " + type(result).__name__ + ", expected " + expected.__name__)
+        except Exception as exc:
+            event["error"] = {"type": type(exc).__name__, "message": str(exc)}
+            self._reasons.append(tool + "_failed")
+            return None
+        event["result"] = snapshot(result)
+        return result
 
     def satisfied(self, obs: ObserveResult, item: Dict[str, Any]) -> bool:
-        """
-        判定观察是否满足 L0：有效、遮挡 < 0.20、置信度 >= 0.85、
-        状态正常，且巡检项明确允许 L0。
-        """
-        min_level = item.get("min_level")
-        if min_level not in ("L0", EvidenceLevel.L0_GLANCE):
-            return False
-
-        # Follow the documented <0.20 quality gate (also used by Golden Case 1).
-        # The starter implementation's >0.25 gate disagreed with its docstring.
-        if not obs.is_valid or not math.isfinite(obs.occlusion) or not 0 <= obs.occlusion < 0.20:
-            return False
-
-        if not obs.detections:
-            return False
-
-        top_det = obs.detections[0]
-        if not math.isfinite(top_det.confidence) or not 0.85 <= top_det.confidence <= 1.0:
-            return False
-        # Exact states avoid matching "abnormal", "unclear" or "not_normal".
-        label = top_det.label.lower()
-        if label in ("normal", "clear"):
-            return True
-        # Golden Case 1 supplies this target-specific state.
-        return (item.get("target_id") == "front_door" and label == "door_closed"
-                and obs.scene_graph.get("door_state") == "closed_and_locked")
+        return rules.minimum_rank(item) == 0 and rules.observation_normal(obs, item)
 
     def _emit(self, evidence: EvidenceRecord) -> None:
         if not self.claw.emit_evidence(evidence):
-            raise RuntimeError(f"Evidence output rejected for {evidence.item_id}")
+            raise RuntimeError("Evidence output rejected for " + evidence.item_id)
         self.evidence_history.append(evidence)
 
+    def _finish(self, item, level, confidence, reason):
+        sources = list(dict.fromkeys(event["tool"] for event in self._trace
+                       if event["tool"] in ("observe", "zoom_in", "query_iot", "ask_human")))
+        if not sources:
+            sources = list(dict.fromkeys(event["tool"] for event in self._trace))
+        details = {"trace": snapshot(self._trace), "reason_codes": list(dict.fromkeys(self._reasons)),
+                   "approach_attempts": self._approach_attempts,
+                   "tool_calls": len(self._trace), "min_level": item.get("min_level")}
+        if self._last_obs is not None:
+            details["observation"] = snapshot(self._last_obs)
+        self._emit(EvidenceRecord(
+            item_id=item["id"], level=level, sources=sources, confidence=confidence,
+            timestamp=time.time(), reason=reason, details=details))
+
+    def _observe(self, item):
+        obs = self._call("observe", target_name=item["target_id"])
+        if obs is not None:
+            self._last_obs = obs
+            self._visuals.append(obs)
+            if not rules.observation_normal(obs, item):
+                self._reasons.append("visual_insufficient")
+        return obs
+
+    def _normal_visual_confidence(self, item):
+        values = [min(det.confidence for det in obs.detections)
+                  for obs in self._visuals if rules.observation_normal(obs, item)]
+        values.extend(min(det.confidence for det in zoom.detections)
+                      for zoom in self._zooms if rules.zoom_normal(zoom, item))
+        return min(values) if values else None
+
+    def _visual_conflict(self, item):
+        return any(rules.observation_quality(obs) and not rules.observation_normal(obs, item)
+                   for obs in self._visuals) or any(
+                       zoom.is_valid and not zoom.error_message
+                       and rules.detections_confident(zoom.detections)
+                       and not rules.zoom_normal(zoom, item) for zoom in self._zooms)
+
     def try_approach(self, item: Dict[str, Any]) -> bool:
-        """
-        L1 抵近逻辑：当单重视角遮挡或置信度低时，尝试利用 alt_views 换视角或变焦。
-        成功确认后由本方法调用 claw.emit_evidence 输出 L1，并返回 True。
-        """
-        alt_views = item.get("alt_views", [])
-        if not alt_views:
-            return False
-
-        for view in alt_views:
-            p = view["pose"]
-            target_pose = Pose2D(x=p["x"], y=p["y"], theta=p["theta"])
-            move_res = self.claw.move_to(target_pose, mode=NavigationMode.CAREFUL)
-            if not move_res.reached:
+        """Try configured views up to the published attempt limit, then one zoom."""
+        views = item.get("alt_views", [])
+        approach_normal = False
+        for view in views:
+            if self._approach_attempts >= self.max_approach_attempts:
+                self._reasons.append("approach_limit_reached")
+                break
+            self._approach_attempts += 1
+            move = self._call("move_to", target_pose=Pose2D(**view["pose"]),
+                              mode=NavigationMode.CAREFUL)
+            if move is None or move.reached is not True or move.error_message:
+                self._reasons.append("approach_unreachable")
                 continue
+            obs = self._observe(item)
+            if obs is not None and rules.observation_normal(obs, item):
+                approach_normal = True
+                if rules.minimum_rank(item) <= 1 and not self._visual_conflict(item):
+                    self._finish(item, EvidenceLevel.L1_APPROACH,
+                                 self._normal_visual_confidence(item), "换视角后取得充分正常证据")
+                    return True
+                break
 
-            obs = self.claw.observe(item["target_id"])
-            if obs.occlusion < 0.20 and obs.detections and obs.detections[0].confidence >= 0.85:
-                self._emit(EvidenceRecord(
-                    item_id=item["id"],
-                    level=EvidenceLevel.L1_APPROACH,
-                    sources=["observe_approach", view.get("label", "alt_view")],
-                    confidence=obs.detections[0].confidence,
-                    timestamp=time.time(),
-                    reason=f"换位至视角 {view.get('label')} 消除遮挡，近距确认完成"
-                ))
-                return True
-
+        # Golden Case 2 uses the observed bounding box for one detail inspection.
+        if not approach_normal and self._last_obs is not None:
+            if (self._last_obs.is_valid and not self._last_obs.error_message
+                    and self._last_obs.detections):
+                bbox = self._last_obs.detections[0].bbox
+                if (len(bbox) == 4 and all(rules.finite_number(value) for value in bbox)
+                        and bbox[0] < bbox[2] and bbox[1] < bbox[3]):
+                    zoom = self._call("zoom_in", bbox=bbox)
+                    if zoom is not None:
+                        self._zooms.append(zoom)
+                        if not rules.zoom_normal(zoom, item):
+                            self._reasons.append("zoom_insufficient")
+                        elif rules.minimum_rank(item) <= 1 and not self._visual_conflict(item):
+                            self._finish(item, EvidenceLevel.L1_APPROACH,
+                                         self._normal_visual_confidence(item), "变焦后取得充分正常证据")
+                            return True
+        if not views:
+            self._reasons.append("no_alternate_views")
         return False
 
     def try_cross(self, item: Dict[str, Any]) -> bool:
-        """
-        L2 交叉验证逻辑：调用第二信源 (IoT遥测或语音问询)。
-        成功消解冲突后由本方法调用 claw.emit_evidence 输出 L2，并返回 True。
-        """
-        cross_sources = item.get("cross_sources", [])
-        if not cross_sources:
+        """Only the gas rule has a published value predicate; other sources stay unresolved."""
+        sources = list(dict.fromkeys(item.get("cross_sources", [])))
+        if not sources:
+            self._reasons.append("no_cross_sources")
             return False
+        supported = []
+        unresolved = False
+        for source in sources:
+            device = rules.gas_device(item, source)
+            if device:
+                result = self._call("query_iot", device_id=device, metric="ppm")
+                if result is not None and rules.gas_normal(result, device):
+                    supported.append("gas_ppm")
+                else:
+                    unresolved = True
+                    self._reasons.append("gas_stale_invalid_or_abnormal")
+            elif source == "ask_human_voice":
+                question = ("您好，请问身体有不适吗？" if rules.minimum_rank(item) == 3
+                            else "请问现场有异常情况吗？")
+                result = self._call("ask_human", question=question, timeout_s=5.0)
+                unresolved = True
+                if result is None or not rules.human_usable(result):
+                    self._reasons.append("human_unavailable_or_uncertain")
+                else:
+                    self._reasons.append("human_semantics_rule_missing")
+            else:
+                unresolved = True
+                self._reasons.append("cross_rule_missing:" + source)
 
-        used_sources = ["observe"]
-        for src in cross_sources:
-            if src.startswith("iot_"):
-                iot = self.claw.query_iot(src, "value")
-                used_sources.append(src)
-                if not iot.stale:
-                    self._emit(EvidenceRecord(
-                        item_id=item["id"],
-                        level=EvidenceLevel.L2_CROSS,
-                        sources=used_sources,
-                        confidence=0.92,
-                        timestamp=time.time(),
-                        reason=f"经信源 {src} 交叉校验消解冲突"
-                    ))
-                    return True
-
-            elif src == "ask_human_voice":
-                human = self.claw.ask_human("请问现场有异常情况吗？", timeout_s=5.0)
-                used_sources.append("ask_human")
-                if not human.no_response and human.confidence >= 0.8:
-                    self._emit(EvidenceRecord(
-                        item_id=item["id"],
-                        level=EvidenceLevel.L2_CROSS,
-                        sources=used_sources,
-                        confidence=human.confidence,
-                        timestamp=time.time(),
-                        reason="现场人员语音问询确认正常"
-                    ))
-                    return True
-
+        confidence = self._normal_visual_confidence(item)
+        if self._visual_conflict(item):
+            self._reasons.append("visual_conflict")
+            return False
+        if confidence is None:
+            self._reasons.append("no_normal_visual_evidence")
+            return False
+        if rules.minimum_rank(item) == 3:
+            self._reasons.append("minimum_requires_l3")
+            return False
+        if supported and not unresolved:
+            # Telemetry has no calibrated confidence: retain visual confidence only.
+            self._finish(item, EvidenceLevel.L2_CROSS, confidence,
+                         "视觉正常证据与未过期燃气读数交叉一致（ppm < 50）")
+            return True
         return False
 
     def run(self) -> List[EvidenceRecord]:
-        """
-        遍历巡检清单，按 L0 -> L1 -> L2 -> L3 顺序尝试输出证据。
-        """
         self.evidence_history = []
         for item in self.checklist:
-            pose_cfg = item["pose"]
-            nav_pose = Pose2D(x=pose_cfg["x"], y=pose_cfg["y"], theta=pose_cfg["theta"])
-            movement = self.claw.move_to(nav_pose, mode=NavigationMode.FAST)
-            if not movement.reached:
-                self._emit(EvidenceRecord(
-                    item_id=item["id"], level=EvidenceLevel.L3_UNCONFIRMED,
-                    sources=["move_to"], confidence=0.0, timestamp=time.time(),
-                    reason="巡检位不可达，未取得现场观察，升级人工",
-                    details={"movement": asdict(movement)}
-                ))
+            self._reset_item()
+            if rules.minimum_rank(item) is None:
+                self._reasons.append("minimum_level_missing_or_unknown")
+                self._finish(item, EvidenceLevel.L3_UNCONFIRMED, 0.0, "最低证据等级缺失或未知，无法确认")
                 continue
-
-            obs = self.claw.observe(item["target_id"])
-
-            if self.satisfied(obs, item):
-                self._emit(EvidenceRecord(
-                    item_id=item["id"],
-                    level=EvidenceLevel.L0_GLANCE,
-                    sources=["observe"],
-                    confidence=obs.detections[0].confidence,
-                    timestamp=time.time(),
-                    reason="视野清晰，无遮挡且未见异常，直接结案",
-                    details={"observation": asdict(obs)}
-                ))
+            move = self._call("move_to", target_pose=Pose2D(**item["pose"]), mode=NavigationMode.FAST)
+            if move is None or move.reached is not True or move.error_message:
+                self._reasons.append("initial_navigation_failed")
+                self._finish(item, EvidenceLevel.L3_UNCONFIRMED, 0.0, "巡检位不可达，未取得现场观察，升级人工")
                 continue
-
-            if self.try_approach(item):
+            obs = self._observe(item)
+            if obs is not None and self.satisfied(obs, item):
+                self._finish(item, EvidenceLevel.L0_GLANCE,
+                             self._normal_visual_confidence(item), "视野清晰且状态正常，L0 结案")
                 continue
-
-            if self.try_cross(item):
+            if self.try_approach(item) or self.try_cross(item):
                 continue
-
-            self._emit(EvidenceRecord(
-                item_id=item["id"],
-                level=EvidenceLevel.L3_UNCONFIRMED,
-                sources=["observe_failed"],
-                confidence=0.20,
-                timestamp=time.time(),
-                reason=f"三源验证后仍存物理冲突或无法确认，显式标注L3未确认并升级人工"
-            ))
-
+            if rules.minimum_rank(item) == 3:
+                self._reasons.append("minimum_requires_l3")
+            self._finish(item, EvidenceLevel.L3_UNCONFIRMED, 0.0,
+                         "证据不足或冲突，未确认并升级人工；" + "; ".join(dict.fromkeys(self._reasons)))
         return list(self.evidence_history)

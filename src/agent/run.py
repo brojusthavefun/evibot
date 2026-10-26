@@ -1,4 +1,4 @@
-"""Pure Python L0 fixture using the Golden Case 1 observation."""
+"""Run deterministic pure Python L0-L3 scenarios and save evidence logs."""
 
 import argparse
 import json
@@ -6,29 +6,38 @@ from dataclasses import asdict
 from pathlib import Path
 
 from .agent import EvidenceAgent
-from src.robotclaw.interface import DetectionItem, ObserveResult
+from .scenarios import SCENARIOS, configure_scenario
 from src.robotclaw.mock_logging import LoggingMockRobotClaw
 
 
 def run_l0(log_path):
-    claw = LoggingMockRobotClaw(log_path)
-    claw.preset_observes["front_door"] = ObserveResult(
-        detections=[DetectionItem("door_closed", 0.96, [0.1, 0.1, 0.9, 0.9])],
-        scene_graph={"door_state": "closed_and_locked"}, occlusion=0.02)
-    # A separate fixture: real A1 requires L1, so never lower the official YAML.
-    item = {"id": "demo_A1_L0", "target_id": "front_door",
-            "pose": {"x": 1.0, "y": 0.5, "theta": 0.0},
-            "alt_views": [], "cross_sources": [], "min_level": "L0"}
-    return EvidenceAgent(claw, {}, [item]).run()
+    return run_scenario("l0", log_path)
+
+
+def run_scenario(name, log_path):
+    records = []
+    for scenario in SCENARIOS if name == "all" else (name,):
+        claw = LoggingMockRobotClaw(log_path)
+        item = configure_scenario(claw, scenario)
+        records.extend(EvidenceAgent(claw, {}, [item]).run())
+    return records
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--log", type=Path, default=Path("results/l0_run.jsonl"))
+    parser.add_argument("--scenario", choices=SCENARIOS + ("all",), default="l0")
+    parser.add_argument("--log", type=Path)
+    parser.add_argument("--summary", action="store_true", help="Print one concise line per record")
     args = parser.parse_args()
-    records = run_l0(args.log)
-    print(json.dumps([asdict(record) for record in records], ensure_ascii=False, indent=2))
-    print(f"Log: {args.log}")
+    log_path = args.log or Path("results/" + args.scenario + "_run.jsonl")
+    records = run_scenario(args.scenario, log_path)
+    if args.summary:
+        for record in records:
+            tools = " -> ".join(event["tool"] for event in record.details["trace"])
+            print(f"{record.item_id}: {record.level.value}; {tools}")
+    else:
+        print(json.dumps([asdict(record) for record in records], ensure_ascii=False, indent=2))
+    print(f"Log: {log_path}")
 
 
 if __name__ == "__main__":

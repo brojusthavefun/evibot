@@ -1,0 +1,27 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "EviBot: mock L0-L3",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "src.agent.run",
+      "args": ["--scenario", "all", "--summary"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "env": {"PYTHONUTF8": "1"},
+      "justMyCode": true
+    },
+    {
+      "name": "EviBot: decision tests",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["tests/test_agent_flow.py", "-x", "-s"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "env": {"PYTHONUTF8": "1"},
+      "justMyCode": true
+    }
+  ]
+}

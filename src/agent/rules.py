@@ -1,0 +1,92 @@
+"""Evidence predicates sourced from the starter agent and Golden Cases."""
+
+import math
+
+from src.robotclaw.interface import EvidenceLevel
+
+
+MAX_OCCLUSION = 0.20
+MIN_VISUAL_CONFIDENCE = 0.85
+MAX_APPROACH_ATTEMPTS = 2
+GAS_NORMAL_PPM = 50.0
+HUMAN_MIN_CONFIDENCE = 0.8
+
+
+def finite_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def minimum_rank(item):
+    level = item.get("min_level")
+    if isinstance(level, EvidenceLevel):
+        level = level.value
+    for rank, member in enumerate(EvidenceLevel):
+        if level in ("L" + str(rank), member.value):
+            return rank
+    return None
+
+
+def observation_quality(obs):
+    return (obs.is_valid is True and not obs.error_message
+            and finite_number(obs.occlusion) and 0 <= obs.occlusion < MAX_OCCLUSION
+            and detections_confident(obs.detections))
+
+
+def detections_confident(detections):
+    return bool(detections) and all(
+        finite_number(det.confidence) and MIN_VISUAL_CONFIDENCE <= det.confidence <= 1.0
+        for det in detections)
+
+
+def normal_label(label, item, scene_graph=None):
+    if not isinstance(label, str):
+        return False
+    target = item.get("target_id", "")
+    label = label.lower()
+    if scene_graph and scene_graph.get("status") not in (None, "normal", "clear"):
+        return False
+    if label in ("normal", "clear"):
+        return True
+    # SimRobotClaw labels use the exact target prefix, not arbitrary substring matches.
+    if target and label in (target.lower() + "_normal", target.lower() + "_clear"):
+        return (scene_graph or {}).get("status") in ("normal", "clear")
+    if target == "front_door" and label == "door_closed":
+        return (scene_graph or {}).get("door_state") == "closed_and_locked"
+    return target == "gas_stove" and label == "knob_off"
+
+
+def observation_normal(obs, item):
+    return observation_quality(obs) and all(
+        normal_label(det.label, item, obs.scene_graph) for det in obs.detections)
+
+
+def zoom_normal(zoom, item):
+    # No calibrated sharpness cutoff is published. Reject invalid/zero quality only.
+    return (zoom.is_valid is True and not zoom.error_message
+            and finite_number(zoom.sharpness) and 0 < zoom.sharpness <= 1
+            and detections_confident(zoom.detections)
+            and all(normal_label(det.label, item) for det in zoom.detections))
+
+
+def gas_device(item, source):
+    if item.get("target_id") != "gas_stove":
+        return None
+    if source == "iot_gas_sensor":
+        return source
+    if source in ("gas_sensor_kitchen", "iot_gas"):
+        return "gas_sensor_kitchen"
+    return None
+
+
+def gas_normal(result, device_id):
+    return (not result.error_message and result.stale is False
+            and result.device_id == device_id and result.metric == "ppm"
+            and finite_number(result.timestamp) and result.timestamp > 0
+            and finite_number(result.value) and 0 <= result.value < GAS_NORMAL_PPM)
+
+
+def human_usable(result):
+    return (not result.error_message and result.no_response is False
+            and isinstance(result.answer, str) and bool(result.answer.strip())
+            and finite_number(result.confidence)
+            and HUMAN_MIN_CONFIDENCE <= result.confidence <= 1)
