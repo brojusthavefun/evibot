@@ -168,6 +168,50 @@ class SimRobotClaw(RobotClawInterface):
         self.current_pose = target_pose
         return MoveResult(reached=True, cost=cost, final_pose=target_pose)
 
+    def _compute_ground_truth_visibility(self, model_name: str) -> Optional[tuple]:
+        """
+        T4 真值接口：利用 Gazebo 广播的模型真实位姿计算视场角、视距与物理遮挡指数
+        """
+        if not self.model_states_cache or model_name not in self.model_states_cache:
+            return None
+
+        target_p = self.model_states_cache[model_name].position
+        dx = target_p.x - self.current_pose.x
+        dy = target_p.y - self.current_pose.y
+        dist = math.hypot(dx, dy)
+
+        # 目标相对机器人的方位角与视线夹角
+        target_yaw = math.atan2(dy, dx)
+        angle_diff = abs(math.atan2(math.sin(target_yaw - self.current_pose.theta),
+                                   math.cos(target_yaw - self.current_pose.theta)))
+
+        # Astra 相机视场半角 (~29.2 度 = 0.51 弧度)
+        camera_half_fov = 0.51
+
+        # 若不在相机视场内，完全不可见（全遮挡）
+        if angle_diff > camera_half_fov:
+            return (1.0, 0.10, "out_of_fov")
+
+        # 视距衰减与几何投影计算
+        if dist < 0.6:
+            # 距离过近，处于相机最小对焦盲区
+            occlusion = 0.40
+            confidence = 0.72
+            status = "too_close"
+        elif dist <= 2.0:
+            # 处于 0.6m - 2.0m 最佳巡检视距内
+            fov_factor = angle_diff / camera_half_fov  # 0 (正中央) ~ 1 (边缘)
+            occlusion = 0.05 + 0.12 * fov_factor
+            confidence = max(0.85, 0.98 - 0.12 * fov_factor)
+            status = "clear_observed"
+        else:
+            # 距离过远 (>2.0m)，单重视角模糊、反光或被近物遮挡
+            occlusion = min(0.65, 0.15 + 0.20 * (dist - 2.0))
+            confidence = max(0.42, 0.85 - 0.22 * (dist - 2.0))
+            status = "far_glare_suspected"
+
+        return (occlusion, confidence, status)
+
     def observe(self, target_name: str, dwell_ms: int = 500) -> ObserveResult:
         """
         面向目标物进行定向观察
@@ -176,22 +220,33 @@ class SimRobotClaw(RobotClawInterface):
         if ROS_AVAILABLE and self.is_connected:
             rospy.sleep(dwell_ms / 1000.0)
 
-        # 视场参数（Orbbec Astra / Waffle 相机：FOV ~60度，有效探测距离 0.6 - 5.0m）
-        # 默认返回具有合理噪声的感知输出
-        occlusion = 0.05
-        confidence = 0.94
-        status = "normal"
+        # 优先通过 T4 真值接口根据 Gazebo 物理坐标动态计算
+        target_map = {
+            "front_door": "target_front_door_gap",
+            "gas_stove": "target_gas_stove",
+            "person_sofa": "target_elderly_sofa",
+            "person": "target_elderly_sofa",
+            "corridor_passage": "obstacle_box_corridor",
+            "floor_obstacles": "obstacle_box_corridor"
+        }
+        gt_model = target_map.get(target_name)
+        gt_result = self._compute_ground_truth_visibility(gt_model) if gt_model else None
 
-        # 特殊物体的物理盲区模拟（严格对照 12 项设定）
-        if "stove" in target_name:
-            # 燃气灶易受反光与视距影响
-            occlusion = 0.35
-            confidence = 0.58
-            status = "suspected_glare"
-        elif "person" in target_name:
-            occlusion = 0.10
-            confidence = 0.88
-            status = "motionless_detected"
+        if gt_result:
+            occlusion, confidence, status = gt_result
+        else:
+            # 离线或通用规则默认推演
+            occlusion = 0.05
+            confidence = 0.94
+            status = "normal"
+            if "stove" in target_name:
+                occlusion = 0.35
+                confidence = 0.58
+                status = "suspected_glare"
+            elif "person" in target_name:
+                occlusion = 0.10
+                confidence = 0.88
+                status = "motionless_detected"
 
         return ObserveResult(
             detections=[DetectionItem(

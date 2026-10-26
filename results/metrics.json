@@ -1,12 +1,12 @@
 {
-  "timestamp": "2026-10-24 20:05:29",
+  "timestamp": "2026-10-26 21:06:34",
   "total_items": 12,
-  "total_time_s": 165.88,
+  "total_time_s": 0.02,
   "metrics": {
-    "inspection_coverage_rate": 1.0,
-    "explicit_unconfirmed_rate": 0.0,
-    "false_alarm_resolved_rate": 0.0769,
-    "avg_confirmation_rounds": 2.08
+    "inspection_coverage_rate": 0.4167,
+    "explicit_unconfirmed_rate": 7.0,
+    "false_alarm_resolved_rate": 0.0,
+    "avg_confirmation_rounds": 1.42
   },
   "records": [
     {
@@ -14,120 +14,116 @@
       "level": "L1_抵近",
       "confidence": 0.94,
       "sources": [
-        "observe_approach",
-        "door_frame_side"
+        "observe"
       ],
-      "reason": "换位至视角 door_frame_side 消除遮挡，近距确认完成"
+      "reason": "换视角后取得充分正常证据"
     },
     {
       "item_id": "A2",
       "level": "L1_抵近",
       "confidence": 0.94,
       "sources": [
-        "observe_approach",
-        "window_angle_side"
+        "observe"
       ],
-      "reason": "换位至视角 window_angle_side 消除遮挡，近距确认完成"
+      "reason": "换视角后取得充分正常证据"
     },
     {
       "item_id": "B1",
-      "level": "L2_交叉",
-      "confidence": 0.92,
+      "level": "L3_未确认",
+      "confidence": 0.0,
       "sources": [
         "observe",
-        "iot_gas_sensor"
+        "zoom_in",
+        "query_iot"
       ],
-      "reason": "经信源 iot_gas_sensor 交叉校验消解冲突"
+      "reason": "证据不足或冲突，未确认并升级人工；visual_insufficient; zoom_insufficient; cross_rule_missing:iot_smoke_sensor; visual_conflict"
     },
     {
       "item_id": "B2",
-      "level": "L1_抵近",
-      "confidence": 0.94,
+      "level": "L3_未确认",
+      "confidence": 0.0,
       "sources": [
-        "observe_approach",
-        "heater_led_close"
+        "observe"
       ],
-      "reason": "换位至视角 heater_led_close 消除遮挡，近距确认完成"
+      "reason": "证据不足或冲突，未确认并升级人工；cross_rule_missing:iot_smart_plug_power"
     },
     {
       "item_id": "C1",
       "level": "L1_抵近",
       "confidence": 0.94,
       "sources": [
-        "observe_approach",
-        "floor_obstacle_reverse"
+        "observe"
       ],
-      "reason": "换位至视角 floor_obstacle_reverse 消除遮挡，近距确认完成"
+      "reason": "换视角后取得充分正常证据"
     },
     {
       "item_id": "C2",
       "level": "L1_抵近",
       "confidence": 0.94,
       "sources": [
-        "observe_approach",
-        "corridor_reverse_check"
+        "observe"
       ],
-      "reason": "换位至视角 corridor_reverse_check 消除遮挡，近距确认完成"
+      "reason": "换视角后取得充分正常证据"
     },
     {
       "item_id": "C3",
-      "level": "L1_抵近",
-      "confidence": 0.94,
+      "level": "L3_未确认",
+      "confidence": 0.0,
       "sources": [
-        "observe_approach",
-        "smoke_multi_angle"
+        "observe"
       ],
-      "reason": "换位至视角 smoke_multi_angle 消除遮挡，近距确认完成"
+      "reason": "证据不足或冲突，未确认并升级人工；cross_rule_missing:iot_smoke_sensor; cross_rule_missing:iot_temp_sensor"
     },
     {
       "item_id": "D1",
-      "level": "L1_抵近",
-      "confidence": 0.88,
+      "level": "L3_未确认",
+      "confidence": 0.0,
       "sources": [
-        "observe_approach",
-        "person_side_face"
+        "observe",
+        "zoom_in",
+        "ask_human"
       ],
-      "reason": "换位至视角 person_side_face 消除遮挡，近距确认完成"
+      "reason": "证据不足或冲突，未确认并升级人工；visual_insufficient; zoom_insufficient; human_unavailable_or_uncertain; visual_conflict"
     },
     {
       "item_id": "D2",
-      "level": "L1_抵近",
-      "confidence": 0.88,
+      "level": "L3_未确认",
+      "confidence": 0.0,
       "sources": [
-        "observe_approach",
-        "bed_blind_corner"
+        "observe",
+        "zoom_in",
+        "ask_human"
       ],
-      "reason": "换位至视角 bed_blind_corner 消除遮挡，近距确认完成"
+      "reason": "证据不足或冲突，未确认并升级人工；visual_insufficient; zoom_insufficient; cross_rule_missing:iot_bed_pressure; human_unavailable_or_uncertain; visual_conflict"
     },
     {
       "item_id": "D3",
-      "level": "L1_抵近",
-      "confidence": 0.88,
+      "level": "L3_未确认",
+      "confidence": 0.0,
       "sources": [
-        "observe_approach",
-        "sofa_lying_close"
+        "observe",
+        "zoom_in",
+        "ask_human"
       ],
-      "reason": "换位至视角 sofa_lying_close 消除遮挡，近距确认完成"
+      "reason": "证据不足或冲突，未确认并升级人工；visual_insufficient; zoom_insufficient; human_unavailable_or_uncertain; visual_conflict; minimum_requires_l3"
     },
     {
       "item_id": "E1",
       "level": "L1_抵近",
       "confidence": 0.94,
       "sources": [
-        "observe_approach",
-        "sink_edge_zoom"
+        "observe"
       ],
-      "reason": "换位至视角 sink_edge_zoom 消除遮挡，近距确认完成"
+      "reason": "换视角后取得充分正常证据"
     },
     {
       "item_id": "E2",
-      "level": "L1_抵近",
-      "confidence": 0.94,
+      "level": "L3_未确认",
+      "confidence": 0.0,
       "sources": [
-        "observe_approach",
-        "ac_indicator_close"
+        "observe"
       ],
-      "reason": "换位至视角 ac_indicator_close 消除遮挡，近距确认完成"
+      "reason": "证据不足或冲突，未确认并升级人工；cross_rule_missing:iot_light_switch; cross_rule_missing:iot_ac_status"
     }
   ]
 }

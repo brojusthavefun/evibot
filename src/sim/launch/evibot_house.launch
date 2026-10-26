@@ -10,9 +10,10 @@
   <env name="GAZEBO_MODEL_PATH" value="$(find turtlebot3_gazebo)/models:$(optenv HOME)/.gazebo/models:$(optenv GAZEBO_MODEL_PATH)"/>
   <env name="GAZEBO_RESOURCE_PATH" value="$(find turtlebot3_gazebo):$(optenv GAZEBO_RESOURCE_PATH)"/>
 
-  <!-- 加载 Gazebo 三房间场景 -->
+  <!-- 加载 Gazebo 三房间增强场景 (注入燃气灶、卧床老人、走廊障碍、门缝目标) -->
+  <arg name="world_name" default="$(dirname)/../worlds/evibot_house.world"/>
   <include file="$(find gazebo_ros)/launch/empty_world.launch">
-    <arg name="world_name" value="$(find turtlebot3_gazebo)/worlds/turtlebot3_house.world"/>
+    <arg name="world_name" value="$(arg world_name)"/>
     <arg name="paused" value="false"/>
     <arg name="use_sim_time" value="true"/>
     <arg name="gui" value="true"/>
