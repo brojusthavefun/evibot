@@ -66,9 +66,9 @@ class SimRobotClaw(RobotClawInterface):
                 if self.use_move_base:
                     rospy.loginfo("[SimRobotClaw] 正在连接 move_base action server...")
                     self.move_base_client = SimpleActionClient("move_base", MoveBaseAction)
-                    connected = self.move_base_client.wait_for_server(rospy.Duration(1.0))
+                    connected = self.move_base_client.wait_for_server(rospy.Duration(3.0))
                     if not connected:
-                        rospy.logwarn("[SimRobotClaw] move_base 未在线，启用激光雷达避障与里程计轻量导航模式")
+                        rospy.logwarn("[SimRobotClaw] move_base 未在线，启用高灵敏度激光雷达避障与里程计轻量导航模式")
                         self.use_move_base = False
 
                 self.odom_sub = rospy.Subscriber("/odom", Odometry, self._odom_callback, queue_size=1)
@@ -96,11 +96,14 @@ class SimRobotClaw(RobotClawInterface):
         if num_ranges == 0:
             return
         valid_ranges = [r if (msg.range_min < r < msg.range_max) else 10.0 for r in msg.ranges]
-        front_deg = min(30, num_ranges // 4)
+        # 前向 90 度宽角扇区 [-45 deg, +45 deg]，完全覆盖车体前沿及左右前侧防撞角
+        front_deg = min(45, num_ranges // 4)
         front_indices = list(range(0, front_deg)) + list(range(num_ranges - front_deg, num_ranges))
         self.scan_front_min = min([valid_ranges[i] for i in front_indices])
-        self.scan_left_min = min(valid_ranges[front_deg:min(num_ranges, front_deg + 60)])
-        self.scan_right_min = min(valid_ranges[max(0, num_ranges - front_deg - 60):num_ranges - front_deg])
+        # 左侧 55 度扇区 [+45 deg, +100 deg]
+        self.scan_left_min = min(valid_ranges[front_deg:min(num_ranges, front_deg + 55)])
+        # 右侧 55 度扇区 [-100 deg, -45 deg]
+        self.scan_right_min = min(valid_ranges[max(0, num_ranges - front_deg - 55):num_ranges - front_deg])
 
     def move_to(self, target_pose: Pose2D, mode: NavigationMode = NavigationMode.CAREFUL) -> MoveResult:
         """驱动机器人移动至目标 2D 位姿"""
@@ -132,16 +135,23 @@ class SimRobotClaw(RobotClawInterface):
                 self.move_base_client.cancel_goal()
                 return MoveResult(reached=False, cost=cost, final_pose=self.current_pose, error_message="导航超时未达")
 
-        # 若已连接 ROS/Gazebo 但未开启 move_base，使用激光雷达实时避障 + 航向纠偏驱动底盘
+        # 若已连接 ROS/Gazebo 但未开启 move_base，使用高灵敏度雷达避障 + 防卡顿脱困机制
         if ROS_AVAILABLE and self.is_connected and self.cmd_vel_pub:
             rate = rospy.Rate(10)
             dx = target_pose.x - self.current_pose.x
             dy = target_pose.y - self.current_pose.y
             initial_dist = math.hypot(dx, dy)
-            max_dur = max(8.0, initial_dist * 4.5)  # 根据距离动态分配时间，支持绕行避障
+            max_dur = max(8.0, initial_dist * 4.5)
             move_start = time.time()
 
+            # 卡顿监控哨兵
+            stuck_check_time = time.time()
+            stuck_pose = self.current_pose
+            evade_until = 0.0
+            evade_turn_dir = 1.0
+
             while not rospy.is_shutdown() and (time.time() - move_start) < max_dur:
+                now = time.time()
                 dx = target_pose.x - self.current_pose.x
                 dy = target_pose.y - self.current_pose.y
                 dist = math.hypot(dx, dy)
@@ -158,24 +168,42 @@ class SimRobotClaw(RobotClawInterface):
                     rate.sleep()
                     continue
 
-                # 1. 激光雷达避障：仅在真有碰撞危险且不在终点附近时介入
-                scan_front = getattr(self, "scan_front_min", 10.0)
-                if dist > 0.40 and scan_front < 0.28:
+                # 1. 停滞脱困检测 (若 1.2s 内位置几乎未变且距离终点仍远，说明被墙角卡滞)
+                if now - stuck_check_time > 1.2:
+                    moved_dist = math.hypot(self.current_pose.x - stuck_pose.x, self.current_pose.y - stuck_pose.y)
+                    if moved_dist < 0.05 and dist > 0.40:
+                        rospy.logwarn("[SimRobotClaw] 检测到底盘被阻挡卡顿，执行主动倒车脱困动作...")
+                        evade_until = now + 1.0
+                        evade_turn_dir = 1.0 if getattr(self, "scan_left_min", 10.0) > getattr(self, "scan_right_min", 10.0) else -1.0
+                    stuck_check_time = now
+                    stuck_pose = self.current_pose
+
+                # 执行脱困动作
+                if now < evade_until:
                     twist = Twist()
-                    if scan_front < 0.18:
-                        twist.linear.x = -0.06
-                        twist.angular.z = 0.6 if getattr(self, "scan_left_min", 10.0) > getattr(self, "scan_right_min", 10.0) else -0.6
-                    elif getattr(self, "scan_left_min", 10.0) > getattr(self, "scan_right_min", 10.0):
-                        twist.linear.x = 0.08
-                        twist.angular.z = 0.6
-                    else:
-                        twist.linear.x = 0.08
-                        twist.angular.z = -0.6
+                    twist.linear.x = -0.14
+                    twist.angular.z = 0.8 * evade_turn_dir
                     self.cmd_vel_pub.publish(twist)
                     rate.sleep()
                     continue
 
-                # 2. 平滑连续航向与线速度动态混合 (杜绝顿挫与原地频繁调整角度)
+                # 2. 高灵敏度激光雷达避障机制 (涵盖 0.205m 底盘前悬几何厚度)
+                scan_front = getattr(self, "scan_front_min", 10.0)
+                if dist > 0.40 and scan_front < 0.42:
+                    twist = Twist()
+                    if scan_front < 0.28:
+                        # 距离极近，立即倒车缓冲
+                        twist.linear.x = -0.10
+                        twist.angular.z = 0.9 if getattr(self, "scan_left_min", 10.0) > getattr(self, "scan_right_min", 10.0) else -0.9
+                    else:
+                        # 预警距离：前向停滞，原地向开阔侧旋转转向
+                        twist.linear.x = 0.02
+                        twist.angular.z = 0.85 if getattr(self, "scan_left_min", 10.0) > getattr(self, "scan_right_min", 10.0) else -0.85
+                    self.cmd_vel_pub.publish(twist)
+                    rate.sleep()
+                    continue
+
+                # 3. 平滑连续航向追踪与速度混合
                 desired_yaw = math.atan2(dy, dx)
                 yaw_err = desired_yaw - self.current_pose.theta
                 yaw_err = math.atan2(math.sin(yaw_err), math.cos(yaw_err))
