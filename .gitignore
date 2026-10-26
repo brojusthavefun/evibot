@@ -218,7 +218,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
-worlds/
+/worlds/
+!src/sim/worlds/
 !src/sim/worlds/*.world
 models/
 urdf/
