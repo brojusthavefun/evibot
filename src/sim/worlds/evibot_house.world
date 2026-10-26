@@ -69,7 +69,7 @@
     <!-- 2. 卧室 D3 人员长时间静止 (安稳平躺在右上角卧室灰色大床正中央顶部) -->
     <model name='target_elderly_sofa'>
       <static>true</static>
-      <pose>4.88 2.90 0.70 0 0 0</pose>
+      <pose>4.88 2.90 1.02 0 0 0</pose>
       <link name='body_link'>
         <visual name='torso'>
           <pose>0 0 0 0 0 0</pose>

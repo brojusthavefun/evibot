@@ -221,7 +221,8 @@ __marimo__/
 /worlds/
 !src/sim/worlds/
 !src/sim/worlds/*.world
-models/
+/models/
+!src/sim/models/
 urdf/
 *.bag
 results/*.png
