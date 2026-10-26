@@ -21,6 +21,7 @@ try:
     from geometry_msgs.msg import PoseStamped, Twist
     from nav_msgs.msg import Odometry
     from gazebo_msgs.msg import ModelStates
+    from sensor_msgs.msg import LaserScan
     ROS_AVAILABLE = True
 except ImportError:
     ROS_AVAILABLE = False
@@ -49,6 +50,10 @@ class SimRobotClaw(RobotClawInterface):
         self.current_pose = Pose2D(x=-2.0, y=-0.5, theta=0.0)
         self.model_states_cache: Dict[str, Any] = {}
 
+        self.scan_front_min = 10.0
+        self.scan_left_min = 10.0
+        self.scan_right_min = 10.0
+
         self.is_connected = False
         if ROS_AVAILABLE:
             import rosgraph
@@ -63,11 +68,12 @@ class SimRobotClaw(RobotClawInterface):
                     self.move_base_client = SimpleActionClient("move_base", MoveBaseAction)
                     connected = self.move_base_client.wait_for_server(rospy.Duration(1.0))
                     if not connected:
-                        rospy.logwarn("[SimRobotClaw] move_base 未在线，启用里程计辅助轻量导航模式")
+                        rospy.logwarn("[SimRobotClaw] move_base 未在线，启用激光雷达避障与里程计轻量导航模式")
                         self.use_move_base = False
 
                 self.odom_sub = rospy.Subscriber("/odom", Odometry, self._odom_callback, queue_size=1)
                 self.model_sub = rospy.Subscriber("/gazebo/model_states", ModelStates, self._model_callback, queue_size=1)
+                self.scan_sub = rospy.Subscriber("/scan", LaserScan, self._scan_callback, queue_size=1)
                 self.cmd_vel_pub = rospy.Publisher("/cmd_vel", Twist, queue_size=1)
                 rospy.sleep(0.3)
             else:
@@ -84,6 +90,17 @@ class SimRobotClaw(RobotClawInterface):
     def _model_callback(self, msg: ModelStates):
         for idx, name in enumerate(msg.name):
             self.model_states_cache[name] = msg.pose[idx]
+
+    def _scan_callback(self, msg: LaserScan):
+        num_ranges = len(msg.ranges)
+        if num_ranges == 0:
+            return
+        valid_ranges = [r if (msg.range_min < r < msg.range_max) else 10.0 for r in msg.ranges]
+        front_deg = min(30, num_ranges // 4)
+        front_indices = list(range(0, front_deg)) + list(range(num_ranges - front_deg, num_ranges))
+        self.scan_front_min = min([valid_ranges[i] for i in front_indices])
+        self.scan_left_min = min(valid_ranges[front_deg:min(num_ranges, front_deg + 60)])
+        self.scan_right_min = min(valid_ranges[max(0, num_ranges - front_deg - 60):num_ranges - front_deg])
 
     def move_to(self, target_pose: Pose2D, mode: NavigationMode = NavigationMode.CAREFUL) -> MoveResult:
         """驱动机器人移动至目标 2D 位姿"""
@@ -115,10 +132,13 @@ class SimRobotClaw(RobotClawInterface):
                 self.move_base_client.cancel_goal()
                 return MoveResult(reached=False, cost=cost, final_pose=self.current_pose, error_message="导航超时未达")
 
-        # 若已连接 ROS/Gazebo 但未开启 move_base，使用平滑闭环航向控制实际驱动底盘转动轮子
+        # 若已连接 ROS/Gazebo 但未开启 move_base，使用激光雷达实时避障 + 航向纠偏驱动底盘
         if ROS_AVAILABLE and self.is_connected and self.cmd_vel_pub:
             rate = rospy.Rate(10)
-            max_dur = 6.0  # 单段运动平滑行进（最长 6 秒，保证观察效果且不拖沓）
+            dx = target_pose.x - self.current_pose.x
+            dy = target_pose.y - self.current_pose.y
+            initial_dist = math.hypot(dx, dy)
+            max_dur = max(8.0, initial_dist * 4.5)  # 根据距离动态分配时间，支持绕行避障
             move_start = time.time()
 
             while not rospy.is_shutdown() and (time.time() - move_start) < max_dur:
@@ -126,7 +146,7 @@ class SimRobotClaw(RobotClawInterface):
                 dy = target_pose.y - self.current_pose.y
                 dist = math.hypot(dx, dy)
 
-                if dist < 0.25:
+                if dist < 0.30:
                     # 距离已达，微调朝向角
                     yaw_diff = target_pose.theta - self.current_pose.theta
                     yaw_diff = math.atan2(math.sin(yaw_diff), math.cos(yaw_diff))
@@ -138,7 +158,26 @@ class SimRobotClaw(RobotClawInterface):
                     rate.sleep()
                     continue
 
-                # 计算目标方位角并闭环纠偏
+                # 1. 激光雷达避障优先级检查 (动态反应式避障，杜绝顶撞与原地卡死熄火)
+                if getattr(self, "scan_front_min", 10.0) < 0.45:
+                    twist = Twist()
+                    if getattr(self, "scan_front_min", 10.0) < 0.22:
+                        # 距离过近，微退纠偏
+                        twist.linear.x = -0.06
+                        twist.angular.z = 0.8 if getattr(self, "scan_left_min", 10.0) > getattr(self, "scan_right_min", 10.0) else -0.8
+                    elif getattr(self, "scan_left_min", 10.0) > getattr(self, "scan_right_min", 10.0):
+                        # 左侧空旷，左转绕行
+                        twist.linear.x = 0.08
+                        twist.angular.z = 0.9
+                    else:
+                        # 右侧空旷，右转绕行
+                        twist.linear.x = 0.08
+                        twist.angular.z = -0.9
+                    self.cmd_vel_pub.publish(twist)
+                    rate.sleep()
+                    continue
+
+                # 2. 无前方障碍时执行正常目标航向追踪
                 desired_yaw = math.atan2(dy, dx)
                 yaw_err = desired_yaw - self.current_pose.theta
                 yaw_err = math.atan2(math.sin(yaw_err), math.cos(yaw_err))
@@ -148,7 +187,7 @@ class SimRobotClaw(RobotClawInterface):
                     twist.angular.z = max(-1.0, min(1.0, 1.6 * yaw_err))
                     twist.linear.x = 0.04
                 else:
-                    twist.linear.x = min(0.22, 0.35 * dist + 0.06)
+                    twist.linear.x = min(0.25, 0.35 * dist + 0.08)
                     twist.angular.z = max(-0.8, min(0.8, 1.0 * yaw_err))
 
                 self.cmd_vel_pub.publish(twist)
