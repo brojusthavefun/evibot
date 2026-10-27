@@ -126,10 +126,10 @@ class SimRobotClaw(RobotClawInterface):
             ("bedroom", "hallway"): [Pose2D(x=1.85, y=0.5, theta=-1.57), Pose2D(x=1.85, y=-0.5, theta=-1.57)],
             ("bedroom", "kitchen"): [Pose2D(x=6.22, y=0.4, theta=-1.57), Pose2D(x=6.22, y=-0.8, theta=-1.57)],
             ("kitchen", "bedroom"): [Pose2D(x=6.22, y=-0.8, theta=1.57), Pose2D(x=6.22, y=0.4, theta=1.57)],
-            ("living_room", "bedroom"): [Pose2D(x=0.8, y=0.5, theta=0.0)],
-            ("bedroom", "living_room"): [Pose2D(x=0.8, y=0.5, theta=3.14)],
-            ("hallway", "living_room"): [Pose2D(x=-1.0, y=-0.4, theta=1.57), Pose2D(x=-1.0, y=0.4, theta=1.57)],
-            ("living_room", "hallway"): [Pose2D(x=-1.0, y=0.4, theta=-1.57), Pose2D(x=-1.0, y=-0.4, theta=-1.57)],
+            ("living_room", "bedroom"): [Pose2D(x=-0.90, y=0.35, theta=-1.57), Pose2D(x=1.10, y=0.35, theta=0.0), Pose2D(x=1.85, y=0.60, theta=0.78)],
+            ("bedroom", "living_room"): [Pose2D(x=1.10, y=0.35, theta=3.14), Pose2D(x=-0.90, y=0.35, theta=3.14), Pose2D(x=-1.50, y=1.50, theta=1.57)],
+            ("hallway", "living_room"): [Pose2D(x=1.10, y=-0.40, theta=1.57), Pose2D(x=1.10, y=0.35, theta=1.57), Pose2D(x=-0.90, y=0.35, theta=3.14), Pose2D(x=-1.50, y=1.50, theta=1.57)],
+            ("living_room", "hallway"): [Pose2D(x=-0.90, y=0.35, theta=-1.57), Pose2D(x=1.10, y=0.35, theta=0.0), Pose2D(x=1.10, y=-0.40, theta=-1.57)],
         }
 
         if (z_from, z_to) in portals:
@@ -151,7 +151,7 @@ class SimRobotClaw(RobotClawInterface):
         dx = target_pose.x - self.current_pose.x
         dy = target_pose.y - self.current_pose.y
         initial_dist = math.hypot(dx, dy)
-        max_dur = max(6.0, initial_dist * 4.5)
+        max_dur = max(6.0, initial_dist * 3.8)
         move_start = time.time()
 
         stuck_check_time = time.time()
@@ -165,15 +165,15 @@ class SimRobotClaw(RobotClawInterface):
             dy = target_pose.y - self.current_pose.y
             dist = math.hypot(dx, dy)
 
-            # 到达判定：中间门洞路标点到达 0.40m 即切入下一段；最终视点要求 0.30m + 朝向角精准对准
-            if (not is_final and dist < 0.42) or (is_final and dist < 0.30):
+            # 到达判定：中间过渡点以 0.45m 动态平滑过弯，终点视点要求 0.30m + 朝向角精准对准
+            if (not is_final and dist < 0.45) or (is_final and dist < 0.30):
                 if is_final:
                     yaw_diff = target_pose.theta - self.current_pose.theta
                     yaw_diff = math.atan2(math.sin(yaw_diff), math.cos(yaw_diff))
                     if abs(yaw_diff) < 0.25:
                         break
                     twist = Twist()
-                    twist.angular.z = max(-0.8, min(0.8, 1.2 * yaw_diff))
+                    twist.angular.z = max(-0.9, min(0.9, 1.4 * yaw_diff))
                     self.cmd_vel_pub.publish(twist)
                     rate.sleep()
                     continue
@@ -208,21 +208,21 @@ class SimRobotClaw(RobotClawInterface):
                 rate.sleep()
                 continue
 
-            # 反应式激光避障：前方有障碍减速并大角度打舵，杜绝平地倒车
+            # 反应式激光避障：遇障保持 0.14m/s 稳健巡航并大角度打舵绕行，杜绝爬行式贴墙慢走
             if dist > 0.40 and scan_front < 0.45:
                 twist = Twist()
                 turn_dir = 1.0 if getattr(self, "scan_left_min", 10.0) > getattr(self, "scan_right_min", 10.0) else -1.0
-                twist.linear.x = 0.04
-                twist.angular.z = 0.9 * turn_dir
+                twist.linear.x = 0.14
+                twist.angular.z = 1.0 * turn_dir
                 self.cmd_vel_pub.publish(twist)
                 rate.sleep()
                 continue
 
-            # 正常全速平滑追踪
+            # 正常全速平滑追踪 (最高限速 0.26 m/s)
             twist = Twist()
             cos_factor = max(0.0, math.cos(yaw_err))
-            twist.linear.x = min(0.25, 0.45 * dist + 0.06) * (cos_factor ** 2)
-            twist.angular.z = max(-0.8, min(0.8, 1.2 * yaw_err))
+            twist.linear.x = min(0.26, 0.50 * dist + 0.08) * (cos_factor ** 2)
+            twist.angular.z = max(-1.0, min(1.0, 1.5 * yaw_err))
             self.cmd_vel_pub.publish(twist)
             rate.sleep()
 
@@ -332,6 +332,7 @@ class SimRobotClaw(RobotClawInterface):
             "front_door": "target_front_door_gap",
             "gas_stove": "target_gas_stove",
             "person_sofa": "target_elderly_sofa",
+            "person_bed": "target_elderly_sofa",
             "person": "target_elderly_sofa",
             "corridor_passage": "obstacle_box_corridor",
             "floor_obstacles": "obstacle_box_corridor"
@@ -350,6 +351,11 @@ class SimRobotClaw(RobotClawInterface):
                 occlusion = 0.35
                 confidence = 0.58
                 status = "suspected_glare"
+            elif target_name == "person_face":
+                # 客厅人员逗留安防项：环境无异常逗留人员，判定为安全清晰
+                occlusion = 0.05
+                confidence = 0.94
+                status = "normal"
             elif "person" in target_name:
                 occlusion = 0.10
                 confidence = 0.88

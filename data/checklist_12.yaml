@@ -78,9 +78,10 @@
   name: "陌生人员/异常逗留"
   room: "living_room"
   target_id: "person_face"
-  pose: { x: -2.0, y: 1.8, theta: 0.0 }
+  pose: { x: -1.5, y: 1.5, theta: 1.57 }
   alt_views:
-    - { pose: { x: -1.5, y: 1.5, theta: 2.35 }, label: "person_side_face" }
+    - { pose: { x: -1.2, y: 1.8, theta: 2.35 }, label: "person_side_face" }
+    - { pose: { x: -1.8, y: 1.2, theta: 1.10 }, label: "person_front_close" }
   cross_sources: ["ask_human_voice"]
   min_level: "L2_交叉"
 
