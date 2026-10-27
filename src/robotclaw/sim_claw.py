@@ -95,15 +95,16 @@ class SimRobotClaw(RobotClawInterface):
         num_ranges = len(msg.ranges)
         if num_ranges == 0:
             return
-        valid_ranges = [r if (msg.range_min < r < msg.range_max) else 10.0 for r in msg.ranges]
-        # 前向 90 度宽角扇区 [-45 deg, +45 deg]，完全覆盖车体前沿及左右前侧防撞角
-        front_deg = min(45, num_ranges // 4)
+        # 滤除底盘本体及传感器支架自反射 (< 0.24m)，杜绝平地噪点误报
+        valid_ranges = [r if (0.24 < r < msg.range_max) else 10.0 for r in msg.ranges]
+        # 前向 80 度宽角扇区 [-40 deg, +40 deg]，完整覆盖前保险杠及左右前角
+        front_deg = min(40, num_ranges // 4)
         front_indices = list(range(0, front_deg)) + list(range(num_ranges - front_deg, num_ranges))
         self.scan_front_min = min([valid_ranges[i] for i in front_indices])
-        # 左侧 55 度扇区 [+45 deg, +100 deg]
-        self.scan_left_min = min(valid_ranges[front_deg:min(num_ranges, front_deg + 55)])
-        # 右侧 55 度扇区 [-100 deg, -45 deg]
-        self.scan_right_min = min(valid_ranges[max(0, num_ranges - front_deg - 55):num_ranges - front_deg])
+        # 左侧 50 度扇区 [+40 deg, +90 deg]
+        self.scan_left_min = min(valid_ranges[front_deg:min(num_ranges, front_deg + 50)])
+        # 右侧 50 度扇区 [-90 deg, -40 deg]
+        self.scan_right_min = min(valid_ranges[max(0, num_ranges - front_deg - 50):num_ranges - front_deg])
 
     def move_to(self, target_pose: Pose2D, mode: NavigationMode = NavigationMode.CAREFUL) -> MoveResult:
         """驱动机器人移动至目标 2D 位姿"""
@@ -135,7 +136,7 @@ class SimRobotClaw(RobotClawInterface):
                 self.move_base_client.cancel_goal()
                 return MoveResult(reached=False, cost=cost, final_pose=self.current_pose, error_message="导航超时未达")
 
-        # 若已连接 ROS/Gazebo 但未开启 move_base，使用高灵敏度雷达避障 + 防卡顿脱困机制
+        # 若已连接 ROS/Gazebo 但未开启 move_base，使用高灵敏度雷达避障 + 严格真卡滞防倒车机制
         if ROS_AVAILABLE and self.is_connected and self.cmd_vel_pub:
             rate = rospy.Rate(10)
             dx = target_pose.x - self.current_pose.x
@@ -144,7 +145,7 @@ class SimRobotClaw(RobotClawInterface):
             max_dur = max(8.0, initial_dist * 4.5)
             move_start = time.time()
 
-            # 卡顿监控哨兵
+            # 卡顿监控哨兵 (仅在正向前进受物理阻挡时才判定卡滞，平地原地转向绝不误判)
             stuck_check_time = time.time()
             stuck_pose = self.current_pose
             evade_until = 0.0
@@ -168,17 +169,27 @@ class SimRobotClaw(RobotClawInterface):
                     rate.sleep()
                     continue
 
-                # 1. 停滞脱困检测 (若 1.2s 内位置几乎未变且距离终点仍远，说明被墙角卡滞)
-                if now - stuck_check_time > 1.2:
+                # 航向误差计算
+                desired_yaw = math.atan2(dy, dx)
+                yaw_err = desired_yaw - self.current_pose.theta
+                yaw_err = math.atan2(math.sin(yaw_err), math.cos(yaw_err))
+
+                scan_front = getattr(self, "scan_front_min", 10.0)
+
+                # 1. 严格卡滞脱困检测：必须同时满足 [前进中、正对目标、正前方确有实体障碍、持续2.2秒无位移]
+                # 排除平地原地转头、空旷路段加速等假卡顿
+                if now - stuck_check_time > 2.2:
                     moved_dist = math.hypot(self.current_pose.x - stuck_pose.x, self.current_pose.y - stuck_pose.y)
-                    if moved_dist < 0.05 and dist > 0.40:
-                        rospy.logwarn("[SimRobotClaw] 检测到底盘被阻挡卡顿，执行主动倒车脱困动作...")
+                    is_trying_to_drive = (abs(yaw_err) < 0.45)
+                    has_front_obstacle = (scan_front < 0.38)
+                    if moved_dist < 0.04 and dist > 0.45 and is_trying_to_drive and has_front_obstacle:
+                        rospy.logwarn("[SimRobotClaw] 检测到底盘被实体阻挡卡顿，执行主动倒车脱困动作...")
                         evade_until = now + 1.0
                         evade_turn_dir = 1.0 if getattr(self, "scan_left_min", 10.0) > getattr(self, "scan_right_min", 10.0) else -1.0
                     stuck_check_time = now
                     stuck_pose = self.current_pose
 
-                # 执行脱困动作
+                # 执行脱困动作 (仅在真正被卡滞时生效)
                 if now < evade_until:
                     twist = Twist()
                     twist.linear.x = -0.14
@@ -187,27 +198,17 @@ class SimRobotClaw(RobotClawInterface):
                     rate.sleep()
                     continue
 
-                # 2. 高灵敏度激光雷达避障机制 (涵盖 0.205m 底盘前悬几何厚度)
-                scan_front = getattr(self, "scan_front_min", 10.0)
-                if dist > 0.40 and scan_front < 0.42:
+                # 2. 激光雷达反应式避障机制 (平地行驶绝不倒车，减速并向开阔侧绕行)
+                if dist > 0.40 and scan_front < 0.45:
                     twist = Twist()
-                    if scan_front < 0.28:
-                        # 距离极近，立即倒车缓冲
-                        twist.linear.x = -0.10
-                        twist.angular.z = 0.9 if getattr(self, "scan_left_min", 10.0) > getattr(self, "scan_right_min", 10.0) else -0.9
-                    else:
-                        # 预警距离：前向停滞，原地向开阔侧旋转转向
-                        twist.linear.x = 0.02
-                        twist.angular.z = 0.85 if getattr(self, "scan_left_min", 10.0) > getattr(self, "scan_right_min", 10.0) else -0.85
+                    turn_dir = 1.0 if getattr(self, "scan_left_min", 10.0) > getattr(self, "scan_right_min", 10.0) else -1.0
+                    twist.linear.x = 0.04
+                    twist.angular.z = 0.9 * turn_dir
                     self.cmd_vel_pub.publish(twist)
                     rate.sleep()
                     continue
 
-                # 3. 平滑连续航向追踪与速度混合
-                desired_yaw = math.atan2(dy, dx)
-                yaw_err = desired_yaw - self.current_pose.theta
-                yaw_err = math.atan2(math.sin(yaw_err), math.cos(yaw_err))
-
+                # 3. 平滑连续航向追踪与速度混合 (平地全速前进)
                 twist = Twist()
                 cos_factor = max(0.0, math.cos(yaw_err))
                 twist.linear.x = min(0.25, 0.45 * dist + 0.06) * (cos_factor ** 2)

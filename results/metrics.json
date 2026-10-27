@@ -1,12 +1,12 @@
 {
-  "timestamp": "2026-10-26 21:06:34",
+  "timestamp": "2026-10-27 15:29:38",
   "total_items": 12,
-  "total_time_s": 0.02,
+  "total_time_s": 0.01,
   "metrics": {
-    "inspection_coverage_rate": 0.4167,
-    "explicit_unconfirmed_rate": 7.0,
-    "false_alarm_resolved_rate": 0.0,
-    "avg_confirmation_rounds": 1.42
+    "inspection_coverage_rate": 0.5,
+    "explicit_unconfirmed_rate": 6.0,
+    "false_alarm_resolved_rate": 0.1429,
+    "avg_confirmation_rounds": 1.58
   },
   "records": [
     {
@@ -29,14 +29,14 @@
     },
     {
       "item_id": "B1",
-      "level": "L3_未确认",
-      "confidence": 0.0,
+      "level": "L2_交叉",
+      "confidence": 0.92,
       "sources": [
         "observe",
         "zoom_in",
         "query_iot"
       ],
-      "reason": "证据不足或冲突，未确认并升级人工；visual_insufficient; zoom_insufficient; cross_rule_missing:iot_smoke_sensor; visual_conflict"
+      "reason": "视觉正常证据与未过期燃气读数交叉一致（ppm < 50）"
     },
     {
       "item_id": "B2",
@@ -83,7 +83,7 @@
         "zoom_in",
         "ask_human"
       ],
-      "reason": "证据不足或冲突，未确认并升级人工；visual_insufficient; zoom_insufficient; human_unavailable_or_uncertain; visual_conflict"
+      "reason": "证据不足或冲突，未确认并升级人工；visual_insufficient; human_semantics_rule_missing; visual_conflict"
     },
     {
       "item_id": "D2",
@@ -94,7 +94,7 @@
         "zoom_in",
         "ask_human"
       ],
-      "reason": "证据不足或冲突，未确认并升级人工；visual_insufficient; zoom_insufficient; cross_rule_missing:iot_bed_pressure; human_unavailable_or_uncertain; visual_conflict"
+      "reason": "证据不足或冲突，未确认并升级人工；visual_insufficient; cross_rule_missing:iot_bed_pressure; human_semantics_rule_missing; visual_conflict"
     },
     {
       "item_id": "D3",
@@ -105,7 +105,7 @@
         "zoom_in",
         "ask_human"
       ],
-      "reason": "证据不足或冲突，未确认并升级人工；visual_insufficient; zoom_insufficient; human_unavailable_or_uncertain; visual_conflict; minimum_requires_l3"
+      "reason": "证据不足或冲突，未确认并升级人工；visual_insufficient; human_unavailable_or_uncertain; visual_conflict; minimum_requires_l3"
     },
     {
       "item_id": "E1",
