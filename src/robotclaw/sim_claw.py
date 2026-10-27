@@ -106,6 +106,126 @@ class SimRobotClaw(RobotClawInterface):
         # 右侧 50 度扇区 [-90 deg, -40 deg]
         self.scan_right_min = min(valid_ranges[max(0, num_ranges - front_deg - 50):num_ranges - front_deg])
 
+    def _classify_room(self, p: Pose2D) -> str:
+        """根据 2D 坐标识别机器人所处的房间功能区"""
+        if p.x >= 4.8 and p.y < -0.15:
+            return "kitchen"
+        if p.y >= 0.0:
+            return "bedroom" if p.x >= 0.5 else "living_room"
+        return "hallway"
+
+    def _plan_topological_path(self, start: Pose2D, goal: Pose2D) -> List[Pose2D]:
+        """跨房间目标拓扑路网规划器：自动在门框通道与开阔门洞插入安全过渡点，杜绝撞墙死胡同"""
+        z_from = self._classify_room(start)
+        z_to = self._classify_room(goal)
+        if z_from == z_to:
+            return [goal]
+
+        portals = {
+            ("hallway", "bedroom"): [Pose2D(x=1.4, y=-0.4, theta=0.78), Pose2D(x=1.8, y=0.6, theta=0.78)],
+            ("bedroom", "hallway"): [Pose2D(x=1.8, y=0.6, theta=-2.35), Pose2D(x=1.4, y=-0.4, theta=-2.35)],
+            ("bedroom", "kitchen"): [Pose2D(x=6.22, y=0.4, theta=-1.57), Pose2D(x=6.22, y=-0.8, theta=-1.57)],
+            ("kitchen", "bedroom"): [Pose2D(x=6.22, y=-0.8, theta=1.57), Pose2D(x=6.22, y=0.4, theta=1.57)],
+            ("living_room", "bedroom"): [Pose2D(x=0.8, y=0.5, theta=0.0)],
+            ("bedroom", "living_room"): [Pose2D(x=0.8, y=0.5, theta=3.14)],
+            ("hallway", "living_room"): [Pose2D(x=-1.0, y=-0.4, theta=1.57), Pose2D(x=-1.0, y=0.4, theta=1.57)],
+            ("living_room", "hallway"): [Pose2D(x=-1.0, y=0.4, theta=-1.57), Pose2D(x=-1.0, y=-0.4, theta=-1.57)],
+        }
+
+        if (z_from, z_to) in portals:
+            return portals[(z_from, z_to)] + [goal]
+        elif z_from == "hallway" and z_to == "kitchen":
+            return portals[("hallway", "bedroom")] + portals[("bedroom", "kitchen")] + [goal]
+        elif z_from == "kitchen" and z_to == "hallway":
+            return portals[("kitchen", "bedroom")] + portals[("bedroom", "hallway")] + [goal]
+        elif z_from == "living_room" and z_to == "kitchen":
+            return portals[("living_room", "bedroom")] + portals[("bedroom", "kitchen")] + [goal]
+        elif z_from == "kitchen" and z_to == "living_room":
+            return portals[("kitchen", "bedroom")] + portals[("bedroom", "living_room")] + [goal]
+
+        return [goal]
+
+    def _drive_to_subgoal(self, target_pose: Pose2D, is_final: bool = True):
+        """驱动底盘向单个局部路标点平滑巡航，结合激光雷达实时避障与防卡死脱困机制"""
+        rate = rospy.Rate(10)
+        dx = target_pose.x - self.current_pose.x
+        dy = target_pose.y - self.current_pose.y
+        initial_dist = math.hypot(dx, dy)
+        max_dur = max(6.0, initial_dist * 4.5)
+        move_start = time.time()
+
+        stuck_check_time = time.time()
+        stuck_pose = self.current_pose
+        evade_until = 0.0
+        evade_turn_dir = 1.0
+
+        while not rospy.is_shutdown() and (time.time() - move_start) < max_dur:
+            now = time.time()
+            dx = target_pose.x - self.current_pose.x
+            dy = target_pose.y - self.current_pose.y
+            dist = math.hypot(dx, dy)
+
+            # 到达判定：中间门洞路标点到达 0.40m 即切入下一段；最终视点要求 0.30m + 朝向角精准对准
+            if (not is_final and dist < 0.42) or (is_final and dist < 0.30):
+                if is_final:
+                    yaw_diff = target_pose.theta - self.current_pose.theta
+                    yaw_diff = math.atan2(math.sin(yaw_diff), math.cos(yaw_diff))
+                    if abs(yaw_diff) < 0.25:
+                        break
+                    twist = Twist()
+                    twist.angular.z = max(-0.8, min(0.8, 1.2 * yaw_diff))
+                    self.cmd_vel_pub.publish(twist)
+                    rate.sleep()
+                    continue
+                else:
+                    break
+
+            # 航向误差与雷达扫描
+            desired_yaw = math.atan2(dy, dx)
+            yaw_err = desired_yaw - self.current_pose.theta
+            yaw_err = math.atan2(math.sin(yaw_err), math.cos(yaw_err))
+
+            scan_front = getattr(self, "scan_front_min", 10.0)
+
+            # 严格卡顿检测：必须同时满足 [前进中、正对目标、正前方确有实体障碍、持续2.2秒无位移]
+            if now - stuck_check_time > 2.2:
+                moved_dist = math.hypot(self.current_pose.x - stuck_pose.x, self.current_pose.y - stuck_pose.y)
+                is_trying_to_drive = (abs(yaw_err) < 0.45)
+                has_front_obstacle = (scan_front < 0.38)
+                if moved_dist < 0.04 and dist > 0.45 and is_trying_to_drive and has_front_obstacle:
+                    rospy.logwarn("[SimRobotClaw] 检测到底盘被实体阻挡卡顿，执行主动倒车脱困动作...")
+                    evade_until = now + 1.0
+                    evade_turn_dir = 1.0 if getattr(self, "scan_left_min", 10.0) > getattr(self, "scan_right_min", 10.0) else -1.0
+                stuck_check_time = now
+                stuck_pose = self.current_pose
+
+            # 优先执行脱困倒退
+            if now < evade_until:
+                twist = Twist()
+                twist.linear.x = -0.14
+                twist.angular.z = 0.8 * evade_turn_dir
+                self.cmd_vel_pub.publish(twist)
+                rate.sleep()
+                continue
+
+            # 反应式激光避障：前方有障碍减速并大角度打舵，杜绝平地倒车
+            if dist > 0.40 and scan_front < 0.45:
+                twist = Twist()
+                turn_dir = 1.0 if getattr(self, "scan_left_min", 10.0) > getattr(self, "scan_right_min", 10.0) else -1.0
+                twist.linear.x = 0.04
+                twist.angular.z = 0.9 * turn_dir
+                self.cmd_vel_pub.publish(twist)
+                rate.sleep()
+                continue
+
+            # 正常全速平滑追踪
+            twist = Twist()
+            cos_factor = max(0.0, math.cos(yaw_err))
+            twist.linear.x = min(0.25, 0.45 * dist + 0.06) * (cos_factor ** 2)
+            twist.angular.z = max(-0.8, min(0.8, 1.2 * yaw_err))
+            self.cmd_vel_pub.publish(twist)
+            rate.sleep()
+
     def move_to(self, target_pose: Pose2D, mode: NavigationMode = NavigationMode.CAREFUL) -> MoveResult:
         """驱动机器人移动至目标 2D 位姿"""
         start_time = time.time()
@@ -136,88 +256,12 @@ class SimRobotClaw(RobotClawInterface):
                 self.move_base_client.cancel_goal()
                 return MoveResult(reached=False, cost=cost, final_pose=self.current_pose, error_message="导航超时未达")
 
-        # 若已连接 ROS/Gazebo 但未开启 move_base，使用高灵敏度雷达避障 + 严格真卡滞防倒车机制
+        # 若已连接 ROS/Gazebo 但未开启 move_base，使用房间拓扑门洞路网 + 反应式雷达避障导航
         if ROS_AVAILABLE and self.is_connected and self.cmd_vel_pub:
-            rate = rospy.Rate(10)
-            dx = target_pose.x - self.current_pose.x
-            dy = target_pose.y - self.current_pose.y
-            initial_dist = math.hypot(dx, dy)
-            max_dur = max(8.0, initial_dist * 4.5)
-            move_start = time.time()
-
-            # 卡顿监控哨兵 (仅在正向前进受物理阻挡时才判定卡滞，平地原地转向绝不误判)
-            stuck_check_time = time.time()
-            stuck_pose = self.current_pose
-            evade_until = 0.0
-            evade_turn_dir = 1.0
-
-            while not rospy.is_shutdown() and (time.time() - move_start) < max_dur:
-                now = time.time()
-                dx = target_pose.x - self.current_pose.x
-                dy = target_pose.y - self.current_pose.y
-                dist = math.hypot(dx, dy)
-
-                if dist < 0.30:
-                    # 距离已达，微调朝向角
-                    yaw_diff = target_pose.theta - self.current_pose.theta
-                    yaw_diff = math.atan2(math.sin(yaw_diff), math.cos(yaw_diff))
-                    if abs(yaw_diff) < 0.25:
-                        break
-                    twist = Twist()
-                    twist.angular.z = max(-0.8, min(0.8, 1.2 * yaw_diff))
-                    self.cmd_vel_pub.publish(twist)
-                    rate.sleep()
-                    continue
-
-                # 航向误差计算
-                desired_yaw = math.atan2(dy, dx)
-                yaw_err = desired_yaw - self.current_pose.theta
-                yaw_err = math.atan2(math.sin(yaw_err), math.cos(yaw_err))
-
-                scan_front = getattr(self, "scan_front_min", 10.0)
-
-                # 1. 严格卡滞脱困检测：必须同时满足 [前进中、正对目标、正前方确有实体障碍、持续2.2秒无位移]
-                # 排除平地原地转头、空旷路段加速等假卡顿
-                if now - stuck_check_time > 2.2:
-                    moved_dist = math.hypot(self.current_pose.x - stuck_pose.x, self.current_pose.y - stuck_pose.y)
-                    is_trying_to_drive = (abs(yaw_err) < 0.45)
-                    has_front_obstacle = (scan_front < 0.38)
-                    if moved_dist < 0.04 and dist > 0.45 and is_trying_to_drive and has_front_obstacle:
-                        rospy.logwarn("[SimRobotClaw] 检测到底盘被实体阻挡卡顿，执行主动倒车脱困动作...")
-                        evade_until = now + 1.0
-                        evade_turn_dir = 1.0 if getattr(self, "scan_left_min", 10.0) > getattr(self, "scan_right_min", 10.0) else -1.0
-                    stuck_check_time = now
-                    stuck_pose = self.current_pose
-
-                # 执行脱困动作 (仅在真正被卡滞时生效)
-                if now < evade_until:
-                    twist = Twist()
-                    twist.linear.x = -0.14
-                    twist.angular.z = 0.8 * evade_turn_dir
-                    self.cmd_vel_pub.publish(twist)
-                    rate.sleep()
-                    continue
-
-                # 2. 激光雷达反应式避障机制 (平地行驶绝不倒车，减速并向开阔侧绕行)
-                if dist > 0.40 and scan_front < 0.45:
-                    twist = Twist()
-                    turn_dir = 1.0 if getattr(self, "scan_left_min", 10.0) > getattr(self, "scan_right_min", 10.0) else -1.0
-                    twist.linear.x = 0.04
-                    twist.angular.z = 0.9 * turn_dir
-                    self.cmd_vel_pub.publish(twist)
-                    rate.sleep()
-                    continue
-
-                # 3. 平滑连续航向追踪与速度混合 (平地全速前进)
-                twist = Twist()
-                cos_factor = max(0.0, math.cos(yaw_err))
-                twist.linear.x = min(0.25, 0.45 * dist + 0.06) * (cos_factor ** 2)
-                twist.angular.z = max(-0.8, min(0.8, 1.2 * yaw_err))
-
-                self.cmd_vel_pub.publish(twist)
-                rate.sleep()
-
-            # 刹车制动
+            sub_goals = self._plan_topological_path(self.current_pose, target_pose)
+            for idx, wp in enumerate(sub_goals):
+                is_final = (idx == len(sub_goals) - 1)
+                self._drive_to_subgoal(wp, is_final=is_final)
             self.cmd_vel_pub.publish(Twist())
             cost = time.time() - start_time
             return MoveResult(reached=True, cost=cost, final_pose=self.current_pose)
