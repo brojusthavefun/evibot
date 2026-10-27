@@ -7,7 +7,7 @@ import pytest
 
 from src.agent.agent import EvidenceAgent
 from src.agent.run import run_scenario
-from src.agent.scenarios import configure_scenario
+from src.agent.scenarios import configure_scenario, mock_algorithm_profile
 from src.robotclaw.interface import (
     AskHumanResult, DetectionItem, EvidenceLevel, IotResult, MoveResult,
     ObserveResult, Pose2D, RobotClawInterface, ZoomResult,
@@ -27,7 +27,7 @@ def normal(target="normal", confidence=0.96):
 
 
 def run(claw, item):
-    records = EvidenceAgent(claw, {}, [item]).run()
+    records = EvidenceAgent(claw, mock_algorithm_profile(item), [item]).run()
     assert len(records) == 1
     assert len(claw.emitted_evidences) == 1
     return records[0]
@@ -53,7 +53,7 @@ def test_four_end_to_end_scenarios_with_audit_log(tmp_path, name, level, tools):
     if name == "l2":
         assert trace[-1]["arguments"] == {"device_id": "gas_sensor_kitchen", "metric": "ppm"}
         assert trace[-1]["result"]["value"] == 8.0
-        assert data["confidence"] == 0.91
+        assert data["confidence"] == pytest.approx(0.94)
     if name == "l3":
         assert trace[-1]["result"]["no_response"] is True
         assert "minimum_requires_l3" in data["details"]["reason_codes"]
@@ -169,12 +169,11 @@ def test_no_alternate_view_can_use_one_zoom_for_l1():
     assert record.sources == ["observe", "zoom_in"]
 
 
-def test_l1_confidence_is_not_inflated_by_an_earlier_view():
+def test_l1_cannot_reuse_earlier_view_to_accept_an_under_threshold_approach():
     claw, item = scenario("l1")
     claw.observe_sequences["front_door"] = [normal(confidence=0.99), normal(confidence=0.86)]
     record = run(claw, item)
-    assert record.level == EvidenceLevel.L1_APPROACH
-    assert record.confidence == 0.86
+    assert record.level == EvidenceLevel.L3_UNCONFIRMED
 
 
 @pytest.mark.parametrize("tool,error", [
@@ -209,7 +208,7 @@ def test_nan_input_remains_loggable_without_nonstandard_json(tmp_path):
 def test_each_checklist_item_has_one_final_record():
     claw = MockRobotClaw()
     items = [configure_scenario(claw, name) for name in ("l2", "l3")]
-    records = EvidenceAgent(claw, {}, items).run()
+    records = EvidenceAgent(claw, mock_algorithm_profile(items), items).run()
     assert [record.level for record in records] == [EvidenceLevel.L2_CROSS, EvidenceLevel.L3_UNCONFIRMED]
     assert len(claw.emitted_evidences) == len(items)
     assert [record.details["trace"][0]["step"] for record in records] == [1, 1]
@@ -217,7 +216,7 @@ def test_each_checklist_item_has_one_final_record():
 
 def test_second_run_does_not_reuse_exhausted_script_or_previous_history():
     claw, item = scenario("l1")
-    agent = EvidenceAgent(claw, {}, [item])
+    agent = EvidenceAgent(claw, mock_algorithm_profile(item), [item])
     assert agent.run()[0].level == EvidenceLevel.L1_APPROACH
     assert agent.run()[0].level == EvidenceLevel.L3_UNCONFIRMED
     assert len(agent.evidence_history) == 1

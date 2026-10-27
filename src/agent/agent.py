@@ -10,7 +10,7 @@ from src.robotclaw.interface import (
     AskHumanResult, EvidenceLevel, EvidenceRecord, IotResult, MoveResult,
     NavigationMode, ObserveResult, Pose2D, RobotClawInterface, ZoomResult,
 )
-from . import rules
+from . import fusion, nbv, rules
 
 
 def snapshot(value):
@@ -31,6 +31,12 @@ class EvidenceAgent:
         self.claw = claw
         self.profile = profile
         self.checklist = checklist
+        self.inspection_strategy = profile.get("inspection_strategy", "evidence")
+        if self.inspection_strategy not in ("fixed_glance", "evidence"):
+            raise ValueError("Unknown inspection strategy: " + str(self.inspection_strategy))
+        self.algorithm = profile.get("algorithm", {})
+        if not isinstance(self.algorithm, dict):
+            raise ValueError("Algorithm configuration must be an object")
         self.max_approach_attempts = rules.MAX_APPROACH_ATTEMPTS
         self.evidence_history: List[EvidenceRecord] = []
         self._reset_item()
@@ -42,10 +48,22 @@ class EvidenceAgent:
         self._zooms = []
         self._last_obs = None
         self._approach_attempts = 0
+        self._budget_used = 0
+        self._nbv_decisions = []
+        self._fusion_result = None
+        self._current_pose = None
+
+    def _reserve_observation(self):
+        if self._budget_used >= rules.MAX_EXPLORATION_BUDGET:
+            self._reasons.append("exploration_budget_exhausted")
+            return False
+        self._budget_used += 1
+        return True
 
     def _call(self, tool, **kwargs):
         event = {"step": len(self._trace) + 1, "tool": tool,
-                 "arguments": snapshot(kwargs), "timestamp": time.time()}
+                 "arguments": snapshot(kwargs), "timestamp": time.time(),
+                 "budget_used": self._budget_used}
         self._trace.append(event)
         try:
             result = getattr(self.claw, tool)(**kwargs)
@@ -58,6 +76,8 @@ class EvidenceAgent:
             self._reasons.append(tool + "_failed")
             return None
         event["result"] = snapshot(result)
+        if tool == "move_to":
+            self._current_pose = deepcopy(result.final_pose)
         return result
 
     def satisfied(self, obs: ObserveResult, item: Dict[str, Any]) -> bool:
@@ -75,9 +95,23 @@ class EvidenceAgent:
             sources = list(dict.fromkeys(event["tool"] for event in self._trace))
         details = {"trace": snapshot(self._trace), "reason_codes": list(dict.fromkeys(self._reasons)),
                    "approach_attempts": self._approach_attempts,
-                   "tool_calls": len(self._trace), "min_level": item.get("min_level")}
+                   "tool_calls": len(self._trace), "min_level": item.get("min_level"),
+                   "algorithm_version": rules.ALGORITHM_VERSION,
+                   "spec_reference": rules.SPEC_REFERENCE,
+                   "budget": {"used": self._budget_used, "limit": rules.MAX_EXPLORATION_BUDGET},
+                   "nbv_decisions": snapshot(self._nbv_decisions),
+                   "fusion": snapshot(self._fusion_result),
+                   "thresholds": {"L0": rules.MIN_VISUAL_CONFIDENCE,
+                                  "L1": rules.MIN_L1_CONFIDENCE, "L2": rules.MIN_L2_CONFIDENCE,
+                                  "ds_conflict": rules.DS_CONFLICT_LIMIT}}
         if self._last_obs is not None:
             details["observation"] = snapshot(self._last_obs)
+        if level == EvidenceLevel.L3_UNCONFIRMED:
+            details["escalation_ticket"] = {
+                "ticket_id": item["id"] + ":" + str(time.time_ns()),
+                "item_id": item["id"], "status": "needs_human_review",
+                "reason_codes": details["reason_codes"], "budget": details["budget"],
+                "evidence_steps": [event["step"] for event in self._trace]}
         self._emit(EvidenceRecord(
             item_id=item["id"], level=level, sources=sources, confidence=confidence,
             timestamp=time.time(), reason=reason, details=details))
@@ -105,45 +139,94 @@ class EvidenceAgent:
                        and rules.detections_confident(zoom.detections)
                        and not rules.zoom_normal(zoom, item) for zoom in self._zooms)
 
+    def _bbox(self):
+        obs = self._last_obs
+        if (obs is None or not obs.is_valid or obs.error_message or not obs.detections
+                or not rules.finite_number(obs.occlusion) or not 0 <= obs.occlusion < 1):
+            return None
+        bbox = obs.detections[0].bbox
+        if (isinstance(bbox, list) and len(bbox) == 4 and all(rules.finite_number(v) for v in bbox)
+                and bbox[0] < bbox[2] and bbox[1] < bbox[3]):
+            return bbox
+        return None
+
+    def _zoom(self, item):
+        bbox = self._bbox()
+        if bbox is None:
+            self._reasons.append("zoom_bbox_unavailable")
+            return None
+        zoom = self._call("zoom_in", bbox=bbox)
+        if zoom is not None:
+            self._zooms.append(zoom)
+            if not rules.zoom_normal(zoom, item):
+                self._reasons.append("zoom_insufficient")
+        return zoom
+
+    def _select_view(self, remaining):
+        model = self.algorithm.get("nbv")
+        if model is None:
+            self._reasons.append("nbv_configuration_missing")
+            return None
+        try:
+            scores = nbv.score_views(self._current_pose, remaining, model, self._approach_attempts)
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
+            self._reasons.append("nbv_configuration_invalid")
+            self._nbv_decisions.append({"error": str(exc)})
+            return None
+        best = max(scores, key=lambda score: score["score"])
+        decision = {"round": self._approach_attempts + 1, "scores": scores,
+                    "provenance": model["provenance"], "selected_view": None}
+        self._nbv_decisions.append(decision)
+        if best["information_gain"] <= 0:
+            self._reasons.append("no_positive_information_gain")
+            return None
+        decision["selected_view"] = best["view_id"]
+        return next(pair for pair in remaining if pair[0] == best["view_id"])
+
     def try_approach(self, item: Dict[str, Any]) -> bool:
-        """Try configured views up to the published attempt limit, then one zoom."""
+        """Choose unused views by explicit IG/cost models; all attempts share one budget."""
         views = item.get("alt_views", [])
+        remaining = [(view.get("label", "view_" + str(index)), view) for index, view in enumerate(views)]
+        if len({key for key, view in remaining}) != len(remaining):
+            self._reasons.append("duplicate_view_id")
+            return False
         approach_normal = False
-        for view in views:
-            if self._approach_attempts >= self.max_approach_attempts:
-                self._reasons.append("approach_limit_reached")
+        while remaining:
+            if self._approach_attempts >= self.max_approach_attempts or self._budget_used >= rules.MAX_EXPLORATION_BUDGET:
+                self._reasons.extend(("approach_limit_reached", "exploration_budget_exhausted"))
                 break
+            selected = self._select_view(remaining)
+            if selected is None:
+                break
+            remaining.remove(selected)
+            view_id, view = selected
+            self._reserve_observation()
             self._approach_attempts += 1
-            move = self._call("move_to", target_pose=Pose2D(**view["pose"]),
-                              mode=NavigationMode.CAREFUL)
+            move = self._call("move_to", target_pose=Pose2D(**view["pose"]), mode=NavigationMode.CAREFUL)
             if move is None or move.reached is not True or move.error_message:
                 self._reasons.append("approach_unreachable")
                 continue
-            obs = self._observe(item)
-            if obs is not None and rules.observation_normal(obs, item):
-                approach_normal = True
+            is_zoom = "zoom" in view_id
+            result = self._zoom(item) if is_zoom else self._observe(item)
+            predicate = rules.zoom_normal if is_zoom else rules.observation_normal
+            if result is not None and predicate(result, item, rules.MIN_L1_CONFIDENCE):
                 if rules.minimum_rank(item) <= 1 and not self._visual_conflict(item):
                     self._finish(item, EvidenceLevel.L1_APPROACH,
-                                 self._normal_visual_confidence(item), "换视角后取得充分正常证据")
+                                 min(det.confidence for det in result.detections), "NBV 取证达到 L1 门槛")
                     return True
+            elif result is not None and predicate(result, item) and rules.minimum_rank(item) <= 1:
+                self._reasons.append("visual_confidence_below_l1")
+            if result is not None and predicate(result, item) and rules.minimum_rank(item) >= 2:
+                approach_normal = True
                 break
 
-        # Golden Case 2 uses the observed bounding box for one detail inspection.
-        if not approach_normal and self._last_obs is not None:
-            if (self._last_obs.is_valid and not self._last_obs.error_message
-                    and self._last_obs.detections):
-                bbox = self._last_obs.detections[0].bbox
-                if (len(bbox) == 4 and all(rules.finite_number(value) for value in bbox)
-                        and bbox[0] < bbox[2] and bbox[1] < bbox[3]):
-                    zoom = self._call("zoom_in", bbox=bbox)
-                    if zoom is not None:
-                        self._zooms.append(zoom)
-                        if not rules.zoom_normal(zoom, item):
-                            self._reasons.append("zoom_insufficient")
-                        elif rules.minimum_rank(item) <= 1 and not self._visual_conflict(item):
-                            self._finish(item, EvidenceLevel.L1_APPROACH,
-                                         self._normal_visual_confidence(item), "变焦后取得充分正常证据")
-                            return True
+        if not approach_normal and self._bbox() is not None and self._reserve_observation():
+            zoom = self._zoom(item)
+            if (zoom is not None and rules.zoom_normal(zoom, item, rules.MIN_L1_CONFIDENCE)
+                    and rules.minimum_rank(item) <= 1 and not self._visual_conflict(item)):
+                self._finish(item, EvidenceLevel.L1_APPROACH,
+                             min(det.confidence for det in zoom.detections), "局部变焦达到 L1 门槛")
+                return True
         if not views:
             self._reasons.append("no_alternate_views")
         return False
@@ -161,7 +244,7 @@ class EvidenceAgent:
             if device:
                 result = self._call("query_iot", device_id=device, metric="ppm")
                 if result is not None and rules.gas_normal(result, device):
-                    supported.append("gas_ppm")
+                    supported.append(device)
                 else:
                     unresolved = True
                     self._reasons.append("gas_stale_invalid_or_abnormal")
@@ -189,9 +272,25 @@ class EvidenceAgent:
             self._reasons.append("minimum_requires_l3")
             return False
         if supported and not unresolved:
-            # Telemetry has no calibrated confidence: retain visual confidence only.
+            model = self.algorithm.get("fusion")
+            if model is None:
+                self._reasons.append("fusion_configuration_missing")
+                return False
+            try:
+                self._fusion_result = fusion.fuse_normal_sources(supported, model)
+            except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                self._fusion_result = {"status": "configuration_invalid", "error": str(exc)}
+                self._reasons.append("fusion_configuration_invalid")
+                return False
+            if self._fusion_result["status"] == "conflict":
+                self._reasons.append("ds_conflict_limit_reached")
+                return False
+            confidence = self._fusion_result["confidence"]
+            if confidence < rules.MIN_L2_CONFIDENCE:
+                self._reasons.append("fused_confidence_below_l2")
+                return False
             self._finish(item, EvidenceLevel.L2_CROSS, confidence,
-                         "视觉正常证据与未过期燃气读数交叉一致（ppm < 50）")
+                         "视觉与燃气证据一致，DS 融合正常信任度达到 L2 门槛")
             return True
         return False
 
@@ -208,12 +307,15 @@ class EvidenceAgent:
                 self._reasons.append("initial_navigation_failed")
                 self._finish(item, EvidenceLevel.L3_UNCONFIRMED, 0.0, "巡检位不可达，未取得现场观察，升级人工")
                 continue
+            self._reserve_observation()
             obs = self._observe(item)
             if obs is not None and self.satisfied(obs, item):
                 self._finish(item, EvidenceLevel.L0_GLANCE,
                              self._normal_visual_confidence(item), "视野清晰且状态正常，L0 结案")
                 continue
-            if self.try_approach(item) or self.try_cross(item):
+            if self.inspection_strategy == "fixed_glance":
+                self._reasons.append("verification_disabled_by_strategy")
+            elif self.try_approach(item) or self.try_cross(item):
                 continue
             if rules.minimum_rank(item) == 3:
                 self._reasons.append("minimum_requires_l3")

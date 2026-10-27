@@ -1,4 +1,4 @@
-"""Evidence predicates sourced from the starter agent and Golden Cases."""
+"""Evidence predicates: chapter 5 table takes precedence over its pseudocode."""
 
 import math
 
@@ -7,6 +7,12 @@ from src.robotclaw.interface import EvidenceLevel
 
 MAX_OCCLUSION = 0.20
 MIN_VISUAL_CONFIDENCE = 0.85
+MIN_L1_CONFIDENCE = 0.90
+MIN_L2_CONFIDENCE = 0.92
+DS_CONFLICT_LIMIT = 0.35
+MAX_EXPLORATION_BUDGET = 3
+ALGORITHM_VERSION = "chapter5-table-v1"
+SPEC_REFERENCE = "docs/chapter5_algorithm_design.md@56cb685"
 MAX_APPROACH_ATTEMPTS = 2
 GAS_NORMAL_PPM = 50.0
 HUMAN_MIN_CONFIDENCE = 0.8
@@ -26,15 +32,15 @@ def minimum_rank(item):
     return None
 
 
-def observation_quality(obs):
+def observation_quality(obs, min_confidence=MIN_VISUAL_CONFIDENCE):
     return (obs.is_valid is True and not obs.error_message
             and finite_number(obs.occlusion) and 0 <= obs.occlusion < MAX_OCCLUSION
-            and detections_confident(obs.detections))
+            and detections_confident(obs.detections, min_confidence))
 
 
-def detections_confident(detections):
+def detections_confident(detections, min_confidence=MIN_VISUAL_CONFIDENCE):
     return bool(detections) and all(
-        finite_number(det.confidence) and MIN_VISUAL_CONFIDENCE <= det.confidence <= 1.0
+        finite_number(det.confidence) and min_confidence <= det.confidence <= 1.0
         for det in detections)
 
 
@@ -55,16 +61,16 @@ def normal_label(label, item, scene_graph=None):
     return target == "gas_stove" and label == "knob_off"
 
 
-def observation_normal(obs, item):
-    return observation_quality(obs) and all(
+def observation_normal(obs, item, min_confidence=MIN_VISUAL_CONFIDENCE):
+    return observation_quality(obs, min_confidence) and all(
         normal_label(det.label, item, obs.scene_graph) for det in obs.detections)
 
 
-def zoom_normal(zoom, item):
+def zoom_normal(zoom, item, min_confidence=MIN_VISUAL_CONFIDENCE):
     # No calibrated sharpness cutoff is published. Reject invalid/zero quality only.
     return (zoom.is_valid is True and not zoom.error_message
             and finite_number(zoom.sharpness) and 0 < zoom.sharpness <= 1
-            and detections_confident(zoom.detections)
+            and detections_confident(zoom.detections, min_confidence)
             and all(normal_label(det.label, item) for det in zoom.detections))
 
 
