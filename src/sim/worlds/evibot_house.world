@@ -176,21 +176,43 @@
       </link>
     </model>
 
-    <!-- 4. 入户/房间门口 A1 虚掩门板 (带真实物理碰撞，留出右侧开阔通道，迫使机器人主动绕行) -->
+    <!-- 4. 入户门 A1 虚掩/敞开门板 (严密附着在 Wall_108 墙体门框边缘 x=1.52, y=-0.175，向外开启朝向门厅走廊，留出开阔门洞) -->
     <model name='target_front_door_gap'>
       <static>true</static>
-      <pose>0.80 0.18 1.0 0 0 1.25</pose>
+      <pose>1.52 -0.175 0 0 0 -1.70</pose>
       <link name='door_panel'>
+        <!-- 上下金属合页铰链 (紧密咬合在墙体右端边缘) -->
+        <visual name='hinge_upper'>
+          <pose>0 0 1.6 0 0 0</pose>
+          <geometry><cylinder><radius>0.022</radius><length>0.15</length></cylinder></geometry>
+          <material><script><name>Gazebo/DarkGrey</name><uri>file://media/materials/scripts/gazebo.material</uri></script></material>
+        </visual>
+        <visual name='hinge_lower'>
+          <pose>0 0 0.4 0 0 0</pose>
+          <geometry><cylinder><radius>0.022</radius><length>0.15</length></cylinder></geometry>
+          <material><script><name>Gazebo/DarkGrey</name><uri>file://media/materials/scripts/gazebo.material</uri></script></material>
+        </visual>
+
+        <!-- 木质门板实体 (宽 0.70m, 厚 0.04m, 高 2.0m，局部原点位于合页轴线，向外敞开) -->
         <visual name='door_visual'>
-          <geometry><box><size>0.05 0.78 2.0</size></box></geometry>
+          <pose>0.35 0 1.0 0 0 0</pose>
+          <geometry><box><size>0.70 0.04 2.0</size></box></geometry>
           <material><script><name>Gazebo/WoodFloor</name><uri>file://media/materials/scripts/gazebo.material</uri></script></material>
         </visual>
         <collision name='door_collision'>
-          <geometry><box><size>0.05 0.78 2.0</size></box></geometry>
+          <pose>0.35 0 1.0 0 0 0</pose>
+          <geometry><box><size>0.70 0.04 2.0</size></box></geometry>
         </collision>
-        <visual name='handle'>
-          <pose>0.04 0.32 0 0 0 0</pose>
-          <geometry><cylinder><radius>0.02</radius><length>0.12</length></cylinder></geometry>
+
+        <!-- 门把手 (位于门板外缘 x=0.62m 处) -->
+        <visual name='handle_lever'>
+          <pose>0.62 0.035 1.0 1.5708 0 0</pose>
+          <geometry><cylinder><radius>0.015</radius><length>0.10</length></cylinder></geometry>
+          <material><script><name>Gazebo/Gold</name><uri>file://media/materials/scripts/gazebo.material</uri></script></material>
+        </visual>
+        <visual name='handle_back'>
+          <pose>0.62 -0.035 1.0 1.5708 0 0</pose>
+          <geometry><cylinder><radius>0.015</radius><length>0.10</length></cylinder></geometry>
           <material><script><name>Gazebo/Gold</name><uri>file://media/materials/scripts/gazebo.material</uri></script></material>
         </visual>
       </link>

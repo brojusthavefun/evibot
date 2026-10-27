@@ -6,10 +6,10 @@
   name: "入户门未关/未锁"
   room: "hallway"
   target_id: "front_door"
-  pose: { x: -0.45, y: -0.8, theta: 1.57 }
+  pose: { x: 0.9, y: -0.8, theta: 0.60 }
   alt_views:
-    - { pose: { x: -0.2, y: -0.6, theta: 2.35 }, label: "door_frame_side" }
-    - { pose: { x: -0.45, y: -0.4, theta: 1.57 }, label: "door_lock_close" }
+    - { pose: { x: 1.1, y: -1.2, theta: 1.10 }, label: "door_frame_side" }
+    - { pose: { x: 0.7, y: -0.5, theta: 0.35 }, label: "door_lock_close" }
   cross_sources: ["iot_door_contact"]
   min_level: "L1_抵近"
 

@@ -122,8 +122,8 @@ class SimRobotClaw(RobotClawInterface):
             return [goal]
 
         portals = {
-            ("hallway", "bedroom"): [Pose2D(x=1.4, y=-0.4, theta=0.78), Pose2D(x=1.8, y=0.6, theta=0.78)],
-            ("bedroom", "hallway"): [Pose2D(x=1.8, y=0.6, theta=-2.35), Pose2D(x=1.4, y=-0.4, theta=-2.35)],
+            ("hallway", "bedroom"): [Pose2D(x=1.85, y=-0.5, theta=1.57), Pose2D(x=1.85, y=0.5, theta=1.57)],
+            ("bedroom", "hallway"): [Pose2D(x=1.85, y=0.5, theta=-1.57), Pose2D(x=1.85, y=-0.5, theta=-1.57)],
             ("bedroom", "kitchen"): [Pose2D(x=6.22, y=0.4, theta=-1.57), Pose2D(x=6.22, y=-0.8, theta=-1.57)],
             ("kitchen", "bedroom"): [Pose2D(x=6.22, y=-0.8, theta=1.57), Pose2D(x=6.22, y=0.4, theta=1.57)],
             ("living_room", "bedroom"): [Pose2D(x=0.8, y=0.5, theta=0.0)],
