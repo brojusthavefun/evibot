@@ -41,93 +41,95 @@
     <!-- EviBot 赛题核心危险源实体 (精准校准至对应房间与家具位置) -->
     <!-- ======================================================== -->
 
-    <!-- 1. 厨房 B1 燃气灶台 (高精细节：橱柜台面、黑晶玻璃灶面、双眼纯铜火盖、铸铁十字锅架、旋转旋钮) -->
+    <!-- 1. 厨房 B1 燃气灶台 (精准置于右下角厨房房间木质料理桌上 Z=0.78m，杜绝悬空或陷于桌下；高精黑晶面板、纯铜火盖、铸铁十字锅架、明火环与前向旋钮) -->
     <model name='target_gas_stove'>
       <static>true</static>
-      <pose>4.0 -3.2 0.35 0 0 0</pose>
+      <pose>6.36 -3.19 0.780 0 0 -1.5708</pose>
       <link name='stove_base'>
-        <!-- 橱柜料理台底座 (白色现代橱柜柜体) -->
-        <visual name='counter_body'>
-          <geometry><box><size>0.85 0.65 0.70</size></box></geometry>
-          <material><script><name>Gazebo/White</name><uri>file://media/materials/scripts/gazebo.material</uri></script></material>
+        <!-- 灶体底座外壳 (紧贴料理桌面 Z=0.775m，严禁穿入桌下) -->
+        <visual name='cooktop_chassis'>
+          <pose>0 0 0.025 0 0 0</pose>
+          <geometry><box><size>0.76 0.46 0.05</size></box></geometry>
+          <material><script><name>Gazebo/DarkGrey</name><uri>file://media/materials/scripts/gazebo.material</uri></script></material>
         </visual>
-        <collision name='counter_collision'>
-          <geometry><box><size>0.85 0.65 0.70</size></box></geometry>
+        <collision name='stove_collision'>
+          <pose>0 0 0.045 0 0 0</pose>
+          <geometry><box><size>0.76 0.46 0.09</size></box></geometry>
         </collision>
 
-        <!-- 黑晶钢化玻璃灶台面板 (嵌入于台面中央) -->
+        <!-- 黑晶钢化玻璃面板 (嵌入于底座顶部) -->
         <visual name='glass_panel'>
-          <pose>0 0 0.36 0 0 0</pose>
-          <geometry><box><size>0.76 0.46 0.02</size></box></geometry>
+          <pose>0 0 0.055 0 0 0</pose>
+          <geometry><box><size>0.74 0.44 0.01</size></box></geometry>
           <material><script><name>Gazebo/FlatBlack</name><uri>file://media/materials/scripts/gazebo.material</uri></script></material>
         </visual>
 
-        <!-- 左侧灶具：不锈钢盛液盘 -->
+        <!-- 左侧灶具：不锈钢盛液承水盘 -->
         <visual name='left_drip_pan'>
-          <pose>-0.20 0 0.372 0 0 0</pose>
-          <geometry><cylinder><radius>0.105</radius><length>0.008</length></cylinder></geometry>
+          <pose>-0.18 0 0.063 0 0 0</pose>
+          <geometry><cylinder><radius>0.10</radius><length>0.006</length></cylinder></geometry>
           <material><script><name>Gazebo/Grey</name><uri>file://media/materials/scripts/gazebo.material</uri></script></material>
         </visual>
         <!-- 左侧灶具：中心纯铜火盖炉芯 -->
         <visual name='left_burner_core'>
-          <pose>-0.20 0 0.380 0 0 0</pose>
-          <geometry><cylinder><radius>0.045</radius><length>0.018</length></cylinder></geometry>
+          <pose>-0.18 0 0.070 0 0 0</pose>
+          <geometry><cylinder><radius>0.045</radius><length>0.014</length></cylinder></geometry>
           <material><script><name>Gazebo/Gold</name><uri>file://media/materials/scripts/gazebo.material</uri></script></material>
         </visual>
         <!-- 左侧灶具：铸铁锅支架横梁1 (十字爪) -->
         <visual name='left_grate_bar1'>
-          <pose>-0.20 0 0.392 0 0 0</pose>
-          <geometry><box><size>0.20 0.02 0.025</size></box></geometry>
+          <pose>-0.18 0 0.082 0 0 0</pose>
+          <geometry><box><size>0.19 0.018 0.020</size></box></geometry>
           <material><script><name>Gazebo/DarkGrey</name><uri>file://media/materials/scripts/gazebo.material</uri></script></material>
         </visual>
         <!-- 左侧灶具：铸铁锅支架横梁2 (十字爪) -->
         <visual name='left_grate_bar2'>
-          <pose>-0.20 0 0.392 0 0 0</pose>
-          <geometry><box><size>0.02 0.20 0.025</size></box></geometry>
+          <pose>-0.18 0 0.082 0 0 0</pose>
+          <geometry><box><size>0.018 0.19 0.020</size></box></geometry>
           <material><script><name>Gazebo/DarkGrey</name><uri>file://media/materials/scripts/gazebo.material</uri></script></material>
         </visual>
         <!-- 左侧灶具：未关燃气明火环 (对应 B1 未关火隐患) -->
         <visual name='left_burner_flame'>
-          <pose>-0.20 0 0.385 0 0 0</pose>
-          <geometry><cylinder><radius>0.075</radius><length>0.015</length></cylinder></geometry>
+          <pose>-0.18 0 0.075 0 0 0</pose>
+          <geometry><cylinder><radius>0.072</radius><length>0.012</length></cylinder></geometry>
           <material><script><name>Gazebo/Orange</name><uri>file://media/materials/scripts/gazebo.material</uri></script></material>
         </visual>
 
-        <!-- 右侧灶具：不锈钢盛液盘 -->
+        <!-- 右侧灶具：不锈钢盛液承水盘 -->
         <visual name='right_drip_pan'>
-          <pose>0.20 0 0.372 0 0 0</pose>
-          <geometry><cylinder><radius>0.105</radius><length>0.008</length></cylinder></geometry>
+          <pose>0.18 0 0.063 0 0 0</pose>
+          <geometry><cylinder><radius>0.10</radius><length>0.006</length></cylinder></geometry>
           <material><script><name>Gazebo/Grey</name><uri>file://media/materials/scripts/gazebo.material</uri></script></material>
         </visual>
         <!-- 右侧灶具：中心纯铜火盖炉芯 (熄火状态) -->
         <visual name='right_burner_core'>
-          <pose>0.20 0 0.380 0 0 0</pose>
-          <geometry><cylinder><radius>0.045</radius><length>0.018</length></cylinder></geometry>
+          <pose>0.18 0 0.070 0 0 0</pose>
+          <geometry><cylinder><radius>0.045</radius><length>0.014</length></cylinder></geometry>
           <material><script><name>Gazebo/Gold</name><uri>file://media/materials/scripts/gazebo.material</uri></script></material>
         </visual>
         <!-- 右侧灶具：铸铁锅支架横梁1 -->
         <visual name='right_grate_bar1'>
-          <pose>0.20 0 0.392 0 0 0</pose>
-          <geometry><box><size>0.20 0.02 0.025</size></box></geometry>
+          <pose>0.18 0 0.082 0 0 0</pose>
+          <geometry><box><size>0.19 0.018 0.020</size></box></geometry>
           <material><script><name>Gazebo/DarkGrey</name><uri>file://media/materials/scripts/gazebo.material</uri></script></material>
         </visual>
         <!-- 右侧灶具：铸铁锅支架横梁2 -->
         <visual name='right_grate_bar2'>
-          <pose>0.20 0 0.392 0 0 0</pose>
-          <geometry><box><size>0.02 0.20 0.025</size></box></geometry>
+          <pose>0.18 0 0.082 0 0 0</pose>
+          <geometry><box><size>0.018 0.19 0.020</size></box></geometry>
           <material><script><name>Gazebo/DarkGrey</name><uri>file://media/materials/scripts/gazebo.material</uri></script></material>
         </visual>
 
-        <!-- 前置金属控制旋钮：左侧开启旋钮 (对应旋钮未归位) -->
+        <!-- 前置金属控制旋钮：左侧开启旋钮 (朝向走道，旋转开启) -->
         <visual name='knob_left'>
-          <pose>-0.15 -0.22 0.365 1.5708 0 0.785</pose>
-          <geometry><cylinder><radius>0.022</radius><length>0.02</length></cylinder></geometry>
+          <pose>-0.14 -0.235 0.028 1.5708 0 0.785</pose>
+          <geometry><cylinder><radius>0.020</radius><length>0.018</length></cylinder></geometry>
           <material><script><name>Gazebo/Grey</name><uri>file://media/materials/scripts/gazebo.material</uri></script></material>
         </visual>
         <!-- 前置金属控制旋钮：右侧关闭旋钮 -->
         <visual name='knob_right'>
-          <pose>0.15 -0.22 0.365 1.5708 0 0</pose>
-          <geometry><cylinder><radius>0.022</radius><length>0.02</length></cylinder></geometry>
+          <pose>0.14 -0.235 0.028 1.5708 0 0</pose>
+          <geometry><cylinder><radius>0.020</radius><length>0.018</length></cylinder></geometry>
           <material><script><name>Gazebo/DarkGrey</name><uri>file://media/materials/scripts/gazebo.material</uri></script></material>
         </visual>
       </link>

@@ -27,10 +27,10 @@
   name: "燃气灶未关/旋钮未归位"
   room: "kitchen"
   target_id: "gas_stove"
-  pose: { x: 3.2, y: -3.2, theta: 0.0 }
+  pose: { x: 5.6, y: -3.2, theta: 0.0 }
   alt_views:
-    - { pose: { x: 3.5, y: -2.8, theta: -0.78 }, label: "stove_knob_zoom" }
-    - { pose: { x: 3.5, y: -3.6, theta: 0.78 }, label: "stove_burner_side" }
+    - { pose: { x: 5.6, y: -2.8, theta: -0.45 }, label: "stove_knob_zoom" }
+    - { pose: { x: 5.6, y: -3.5, theta: 0.45 }, label: "stove_burner_side" }
   cross_sources: ["iot_gas_sensor"]
   min_level: "L2_交叉"
 
@@ -38,9 +38,9 @@
   name: "大功率电器未断电"
   room: "kitchen"
   target_id: "heater_appliance"
-  pose: { x: 3.2, y: -2.2, theta: 0.0 }
+  pose: { x: 5.6, y: -2.3, theta: 0.0 }
   alt_views:
-    - { pose: { x: 3.6, y: -2.2, theta: 3.14 }, label: "heater_led_close" }
+    - { pose: { x: 5.6, y: -2.0, theta: -0.45 }, label: "heater_led_close" }
   cross_sources: ["iot_smart_plug_power"]
   min_level: "L2_交叉"
 
@@ -68,9 +68,9 @@
   name: "室内烟雾/明火"
   room: "kitchen"
   target_id: "kitchen_ceiling"
-  pose: { x: 3.2, y: -3.0, theta: 0.0 }
+  pose: { x: 5.6, y: -2.8, theta: 0.0 }
   alt_views:
-    - { pose: { x: 3.5, y: -2.5, theta: -1.57 }, label: "smoke_multi_angle" }
+    - { pose: { x: 5.6, y: -2.5, theta: -0.78 }, label: "smoke_multi_angle" }
   cross_sources: ["iot_smoke_sensor", "iot_temp_sensor"]
   min_level: "L2_交叉"
 
@@ -108,9 +108,9 @@
   name: "水槽水龙头未关/溢水"
   room: "kitchen"
   target_id: "water_sink"
-  pose: { x: 2.0, y: -2.0, theta: 3.14 }
+  pose: { x: 5.6, y: -4.5, theta: -1.57 }
   alt_views:
-    - { pose: { x: 1.7, y: -2.0, theta: 0.0 }, label: "sink_edge_zoom" }
+    - { pose: { x: 5.6, y: -4.2, theta: -1.57 }, label: "sink_edge_zoom" }
   cross_sources: ["iot_water_leak"]
   min_level: "L1_抵近"
 
