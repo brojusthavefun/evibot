@@ -1,18 +1,18 @@
 {
-  "timestamp": "2026-10-27 15:29:38",
+  "timestamp": "2026-10-27 21:45:41",
   "total_items": 12,
-  "total_time_s": 0.01,
+  "total_time_s": 664.77,
   "metrics": {
-    "inspection_coverage_rate": 0.5,
-    "explicit_unconfirmed_rate": 6.0,
-    "false_alarm_resolved_rate": 0.1429,
-    "avg_confirmation_rounds": 1.58
+    "inspection_coverage_rate": 0.4167,
+    "explicit_unconfirmed_rate": 7.0,
+    "false_alarm_resolved_rate": 0.1667,
+    "avg_confirmation_rounds": 1.5
   },
   "records": [
     {
       "item_id": "A1",
       "level": "L1_抵近",
-      "confidence": 0.94,
+      "confidence": 0.92843407356701,
       "sources": [
         "observe"
       ],
@@ -50,7 +50,7 @@
     {
       "item_id": "C1",
       "level": "L1_抵近",
-      "confidence": 0.94,
+      "confidence": 0.9667719849519939,
       "sources": [
         "observe"
       ],
@@ -59,11 +59,12 @@
     {
       "item_id": "C2",
       "level": "L1_抵近",
-      "confidence": 0.94,
+      "confidence": 0.92,
       "sources": [
-        "observe"
+        "observe",
+        "zoom_in"
       ],
-      "reason": "换视角后取得充分正常证据"
+      "reason": "变焦后取得充分正常证据"
     },
     {
       "item_id": "C3",
@@ -80,21 +81,18 @@
       "confidence": 0.0,
       "sources": [
         "observe",
-        "zoom_in",
         "ask_human"
       ],
-      "reason": "证据不足或冲突，未确认并升级人工；visual_insufficient; human_semantics_rule_missing; visual_conflict"
+      "reason": "证据不足或冲突，未确认并升级人工；human_semantics_rule_missing"
     },
     {
       "item_id": "D2",
       "level": "L3_未确认",
       "confidence": 0.0,
       "sources": [
-        "observe",
-        "zoom_in",
-        "ask_human"
+        "move_to"
       ],
-      "reason": "证据不足或冲突，未确认并升级人工；visual_insufficient; cross_rule_missing:iot_bed_pressure; human_semantics_rule_missing; visual_conflict"
+      "reason": "巡检位不可达，未取得现场观察，升级人工"
     },
     {
       "item_id": "D3",
@@ -102,19 +100,18 @@
       "confidence": 0.0,
       "sources": [
         "observe",
-        "zoom_in",
         "ask_human"
       ],
-      "reason": "证据不足或冲突，未确认并升级人工；visual_insufficient; human_unavailable_or_uncertain; visual_conflict; minimum_requires_l3"
+      "reason": "证据不足或冲突，未确认并升级人工；observe_failed; human_unavailable_or_uncertain; no_normal_visual_evidence; minimum_requires_l3"
     },
     {
       "item_id": "E1",
-      "level": "L1_抵近",
-      "confidence": 0.94,
+      "level": "L3_未确认",
+      "confidence": 0.0,
       "sources": [
         "observe"
       ],
-      "reason": "换视角后取得充分正常证据"
+      "reason": "证据不足或冲突，未确认并升级人工；observe_failed; cross_rule_missing:iot_water_leak; no_normal_visual_evidence"
     },
     {
       "item_id": "E2",
@@ -123,7 +120,7 @@
       "sources": [
         "observe"
       ],
-      "reason": "证据不足或冲突，未确认并升级人工；cross_rule_missing:iot_light_switch; cross_rule_missing:iot_ac_status"
+      "reason": "证据不足或冲突，未确认并升级人工；observe_failed; cross_rule_missing:iot_light_switch; cross_rule_missing:iot_ac_status; no_normal_visual_evidence"
     }
   ]
 }
