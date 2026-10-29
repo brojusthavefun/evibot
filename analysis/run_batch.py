@@ -6,6 +6,7 @@ import hashlib
 import json
 import random
 import subprocess
+import platform
 from copy import deepcopy
 from dataclasses import asdict, replace
 from pathlib import Path
@@ -84,19 +85,26 @@ def run_manifest(manifest, strategy):
     return {"schema_version": 2, "mode": "mock", "strategy": strategy,
             "algorithm_version": ALGORITHM_VERSION, "spec_reference": SPEC_REFERENCE,
             "seed": manifest["seed"], "scenario_fingerprint": fingerprint(manifest),
+            "configuration_fingerprint": fingerprint([case["algorithm_profile"] for case in manifest["cases"]]),
             "truth": truth, "records": records, "metrics": evaluate_records(records, truth)}
 
 
 def revision_metadata():
     root = Path(__file__).resolve().parents[1]
+    digest = hashlib.sha256()
+    for folder in (root / "src", root / "analysis"):
+        for path in sorted(folder.rglob("*.py")):
+            digest.update(path.relative_to(root).as_posix().encode("utf-8") + b"\0")
+            digest.update(path.read_bytes() + b"\0")
+    metadata = {"source_fingerprint": digest.hexdigest(), "python_version": platform.python_version()}
     try:
         revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root,
                                            stderr=subprocess.DEVNULL, text=True).strip()
         status = subprocess.check_output(["git", "status", "--porcelain"], cwd=root,
                                          stderr=subprocess.DEVNULL, text=True)
-        return {"git_revision": revision, "source_dirty": bool(status.strip())}
+        return {**metadata, "git_revision": revision, "source_dirty": bool(status.strip())}
     except (OSError, subprocess.CalledProcessError):
-        return {"git_revision": None, "source_dirty": None}
+        return {**metadata, "git_revision": None, "source_dirty": None}
 
 
 def write_json(path, data):
