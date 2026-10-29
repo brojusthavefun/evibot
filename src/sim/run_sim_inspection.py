@@ -87,7 +87,7 @@ def run_simulation_inspection():
                 "confidence": r.confidence,
                 "sources": r.sources,
                 "reason": r.reason
-            } for r in evidence_records
+            } for r in sorted(evidence_records, key=lambda x: x.item_id)
         ]
     }
 

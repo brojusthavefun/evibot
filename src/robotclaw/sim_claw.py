@@ -25,6 +25,9 @@ try:
     ROS_AVAILABLE = True
 except ImportError:
     ROS_AVAILABLE = False
+    Odometry = Any
+    ModelStates = Any
+    LaserScan = Any
 
 from .interface import (
     RobotClawInterface,
@@ -97,67 +100,103 @@ class SimRobotClaw(RobotClawInterface):
             return
         # 滤除底盘本体及传感器支架自反射 (< 0.24m)，杜绝平地噪点误报
         valid_ranges = [r if (0.24 < r < msg.range_max) else 10.0 for r in msg.ranges]
-        # 前向 80 度宽角扇区 [-40 deg, +40 deg]，完整覆盖前保险杠及左右前角
-        front_deg = min(40, num_ranges // 4)
+        # 前向 44 度精准防撞扇区 [-22 deg, +22 deg]，匹配底盘宽度并避免过门洞时门框误触发避障
+        front_deg = min(22, num_ranges // 8)
+        side_span = min(55, num_ranges // 4)
         front_indices = list(range(0, front_deg)) + list(range(num_ranges - front_deg, num_ranges))
         self.scan_front_min = min([valid_ranges[i] for i in front_indices])
-        # 左侧 50 度扇区 [+40 deg, +90 deg]
-        self.scan_left_min = min(valid_ranges[front_deg:min(num_ranges, front_deg + 50)])
-        # 右侧 50 度扇区 [-90 deg, -40 deg]
-        self.scan_right_min = min(valid_ranges[max(0, num_ranges - front_deg - 50):num_ranges - front_deg])
+        # 左侧扇区 [+22 deg, +77 deg]
+        self.scan_left_min = min(valid_ranges[front_deg:min(num_ranges, front_deg + side_span)])
+        # 右侧扇区 [-77 deg, -22 deg]
+        self.scan_right_min = min(valid_ranges[max(0, num_ranges - front_deg - side_span):num_ranges - front_deg])
 
     def _classify_room(self, p: Pose2D) -> str:
-        """根据 2D 坐标识别机器人所处的房间功能区"""
+        """根据 2D 坐标识别机器人所处的房间与通道功能区"""
         if p.x >= 4.8 and p.y < -0.15:
             return "kitchen"
-        if p.y >= 0.0:
-            return "bedroom" if p.x >= 0.5 else "living_room"
-        return "hallway"
+        if p.y < -0.15:
+            return "hallway"
+        if p.x >= 2.30:
+            return "bedroom"
+        if p.x < -0.05 and p.y > 0.75:
+            return "living_room"
+        return "corridor"
 
     def _plan_topological_path(self, start: Pose2D, goal: Pose2D) -> List[Pose2D]:
-        """跨房间目标拓扑路网规划器：自动在门框通道与开阔门洞插入安全过渡点，杜绝撞墙死胡同"""
+        """跨房间目标拓扑路网规划器：严格对齐 SDF 门洞中心线与安全过道，杜绝切角撞门与死胡同"""
         z_from = self._classify_room(start)
         z_to = self._classify_room(goal)
         if z_from == z_to:
             return [goal]
 
-        portals = {
-            ("hallway", "bedroom"): [Pose2D(x=1.85, y=-0.5, theta=1.57), Pose2D(x=1.85, y=0.5, theta=1.57)],
-            ("bedroom", "hallway"): [Pose2D(x=1.85, y=0.5, theta=-1.57), Pose2D(x=1.85, y=-0.5, theta=-1.57)],
-            ("bedroom", "kitchen"): [Pose2D(x=6.22, y=0.4, theta=-1.57), Pose2D(x=6.22, y=-0.8, theta=-1.57)],
-            ("kitchen", "bedroom"): [Pose2D(x=6.22, y=-0.8, theta=1.57), Pose2D(x=6.22, y=0.4, theta=1.57)],
-            ("living_room", "bedroom"): [Pose2D(x=-0.90, y=0.35, theta=-1.57), Pose2D(x=1.10, y=0.35, theta=0.0), Pose2D(x=1.85, y=0.60, theta=0.78)],
-            ("bedroom", "living_room"): [Pose2D(x=1.10, y=0.35, theta=3.14), Pose2D(x=-0.90, y=0.35, theta=3.14), Pose2D(x=-1.50, y=1.50, theta=1.57)],
-            ("hallway", "living_room"): [Pose2D(x=1.10, y=-0.40, theta=1.57), Pose2D(x=1.10, y=0.35, theta=1.57), Pose2D(x=-0.90, y=0.35, theta=3.14), Pose2D(x=-1.50, y=1.50, theta=1.57)],
-            ("living_room", "hallway"): [Pose2D(x=-0.90, y=0.35, theta=-1.57), Pose2D(x=1.10, y=0.35, theta=0.0), Pose2D(x=1.10, y=-0.40, theta=-1.57)],
+        # 各门洞中心线两侧的安全正交过渡点 (与 turtlebot3_house/model.sdf 及 evibot_house.world 门板严格对齐)
+        # 1. Wall_108 入户门洞 (y=-0.175, 净开口 x in [0.66, 1.43]，避开 x=1.52 敞开门板与右侧实心墙)
+        p_hall = Pose2D(x=1.00, y=-0.70, theta=1.57)
+        p_corr_door = Pose2D(x=1.00, y=0.38, theta=0.0)
+        # 2. Wall_101 客厅南侧通道口 (绕过 x=-0.05, y=0.85 墙端)
+        p_corr_west = Pose2D(x=-0.85, y=0.38, theta=1.57)
+        p_living = Pose2D(x=-1.15, y=1.05, theta=1.57)
+        # 3. Wall_91 卧室西门洞 (x=2.30, 净开口 y in [-0.05, 0.85], 中心 y=0.38)
+        p_bed_west = Pose2D(x=1.70, y=0.38, theta=0.0)
+        p_bed_east = Pose2D(x=2.95, y=0.38, theta=0.0)
+        # 4. Wall_106 厨房北门洞 (y=-0.175, 净开口 x in [5.77, 6.67], 中心 x=6.22) 及厨房走道中心线 x=5.60
+        p_kit_north = Pose2D(x=6.22, y=0.38, theta=-1.57)
+        p_kit_south = Pose2D(x=6.22, y=-0.75, theta=-1.57)
+        p_kit_aisle = Pose2D(x=5.60, y=-1.30, theta=-1.57)
+
+        to_spine = {
+            "hallway": [p_hall, p_corr_door],
+            "living_room": [p_living, p_corr_west],
+            "corridor": [],
+            "bedroom": [],
+            "kitchen": [p_kit_aisle, p_kit_south, p_kit_north],
+        }
+        from_spine = {
+            "hallway": [p_corr_door, p_hall],
+            "living_room": [p_corr_west, p_living],
+            "corridor": [],
+            "bedroom": [],
+            "kitchen": [p_kit_north, p_kit_south, p_kit_aisle],
         }
 
-        if (z_from, z_to) in portals:
-            return portals[(z_from, z_to)] + [goal]
-        elif z_from == "hallway" and z_to == "kitchen":
-            return portals[("hallway", "bedroom")] + portals[("bedroom", "kitchen")] + [goal]
-        elif z_from == "kitchen" and z_to == "hallway":
-            return portals[("kitchen", "bedroom")] + portals[("bedroom", "hallway")] + [goal]
-        elif z_from == "living_room" and z_to == "kitchen":
-            return portals[("living_room", "bedroom")] + portals[("bedroom", "kitchen")] + [goal]
-        elif z_from == "kitchen" and z_to == "living_room":
-            return portals[("kitchen", "bedroom")] + portals[("bedroom", "living_room")] + [goal]
+        east_zones = {"bedroom", "kitchen"}
+        west_zones = {"hallway", "living_room", "corridor"}
 
-        return [goal]
+        wps: List[Pose2D] = list(to_spine[z_from])
+        if z_from in west_zones and z_to in east_zones:
+            wps.extend([p_bed_west, p_bed_east])
+        elif z_from in east_zones and z_to in west_zones:
+            wps.extend([p_bed_east, p_bed_west])
+        wps.extend(from_spine[z_to])
 
-    def _drive_to_subgoal(self, target_pose: Pose2D, is_final: bool = True):
-        """驱动底盘向单个局部路标点平滑巡航，结合激光雷达实时避障与防卡死脱困机制"""
+        dedup: List[Pose2D] = []
+        for wp in wps:
+            if math.hypot(wp.x - start.x, wp.y - start.y) < 0.15 and not dedup:
+                continue
+            if not dedup or math.hypot(wp.x - dedup[-1].x, wp.y - dedup[-1].y) > 0.05:
+                dedup.append(wp)
+
+        if not dedup or math.hypot(goal.x - dedup[-1].x, goal.y - dedup[-1].y) > 0.05:
+            dedup.append(goal)
+        else:
+            dedup[-1] = goal
+        return dedup
+
+    def _drive_to_subgoal(self, target_pose: Pose2D, is_final: bool = True) -> bool:
+        """驱动底盘向单个局部路标点平滑巡航，先原地对准航向再直线穿门，消除避障震荡与切角撞框"""
         rate = rospy.Rate(10)
         dx = target_pose.x - self.current_pose.x
         dy = target_pose.y - self.current_pose.y
         initial_dist = math.hypot(dx, dy)
-        max_dur = max(6.0, initial_dist * 3.8)
+        max_dur = max(8.0, initial_dist * 3.8 + 4.0)
         move_start = time.time()
 
         stuck_check_time = time.time()
         stuck_pose = self.current_pose
         evade_until = 0.0
         evade_turn_dir = 1.0
+        avoid_until = 0.0
+        avoid_turn_dir = 1.0
 
         while not rospy.is_shutdown() and (time.time() - move_start) < max_dur:
             now = time.time()
@@ -165,20 +204,20 @@ class SimRobotClaw(RobotClawInterface):
             dy = target_pose.y - self.current_pose.y
             dist = math.hypot(dx, dy)
 
-            # 到达判定：中间过渡点以 0.45m 动态平滑过弯，终点视点要求 0.30m + 朝向角精准对准
-            if (not is_final and dist < 0.45) or (is_final and dist < 0.30):
+            # 到达判定：门洞过渡点需进入 0.22m 内确保车身完全出框后再转向；终点要求 0.28m + 朝向角对准
+            if (not is_final and dist < 0.22) or (is_final and dist < 0.28):
                 if is_final:
                     yaw_diff = target_pose.theta - self.current_pose.theta
                     yaw_diff = math.atan2(math.sin(yaw_diff), math.cos(yaw_diff))
-                    if abs(yaw_diff) < 0.25:
-                        break
+                    if abs(yaw_diff) < 0.22:
+                        return True
                     twist = Twist()
-                    twist.angular.z = max(-0.9, min(0.9, 1.4 * yaw_diff))
+                    twist.angular.z = max(-1.1, min(1.1, 1.6 * yaw_diff))
                     self.cmd_vel_pub.publish(twist)
                     rate.sleep()
                     continue
                 else:
-                    break
+                    return True
 
             # 航向误差与雷达扫描
             desired_yaw = math.atan2(dy, dx)
@@ -187,44 +226,59 @@ class SimRobotClaw(RobotClawInterface):
 
             scan_front = getattr(self, "scan_front_min", 10.0)
 
-            # 严格卡顿检测：必须同时满足 [前进中、正对目标、正前方确有实体障碍、持续2.2秒无位移]
-            if now - stuck_check_time > 2.2:
-                moved_dist = math.hypot(self.current_pose.x - stuck_pose.x, self.current_pose.y - stuck_pose.y)
-                is_trying_to_drive = (abs(yaw_err) < 0.45)
-                has_front_obstacle = (scan_front < 0.38)
-                if moved_dist < 0.04 and dist > 0.45 and is_trying_to_drive and has_front_obstacle:
-                    rospy.logwarn("[SimRobotClaw] 检测到底盘被实体阻挡卡顿，执行主动倒车脱困动作...")
-                    evade_until = now + 1.0
-                    evade_turn_dir = 1.0 if getattr(self, "scan_left_min", 10.0) > getattr(self, "scan_right_min", 10.0) else -1.0
-                stuck_check_time = now
-                stuck_pose = self.current_pose
-
             # 优先执行脱困倒退
             if now < evade_until:
                 twist = Twist()
-                twist.linear.x = -0.14
-                twist.angular.z = 0.8 * evade_turn_dir
+                twist.linear.x = -0.16
+                twist.angular.z = 0.9 * evade_turn_dir
                 self.cmd_vel_pub.publish(twist)
                 rate.sleep()
                 continue
 
-            # 反应式激光避障：遇障保持 0.14m/s 稳健巡航并大角度打舵绕行，杜绝爬行式贴墙慢走
-            if dist > 0.40 and scan_front < 0.45:
+            # 当车头偏离目标方向较大 (> 32度) 且不在避障保持窗口内时，先原地快速旋转对准目标航向
+            # 防止刚完成近距观察时因正前方是刚看过的家具/门板而误触发向前避障撞上去
+            if abs(yaw_err) > 0.55 and now >= avoid_until:
                 twist = Twist()
-                turn_dir = 1.0 if getattr(self, "scan_left_min", 10.0) > getattr(self, "scan_right_min", 10.0) else -1.0
-                twist.linear.x = 0.14
-                twist.angular.z = 1.0 * turn_dir
+                twist.linear.x = 0.0
+                twist.angular.z = max(-1.2, min(1.2, 1.8 * yaw_err))
+                self.cmd_vel_pub.publish(twist)
+                stuck_check_time = now
+                stuck_pose = self.current_pose
+                rate.sleep()
+                continue
+
+            # 卡顿检测：在朝目标推进过程中，若持续 2.0 秒位移不足 0.05m，立即执行倒车脱困
+            if now - stuck_check_time > 2.0:
+                moved_dist = math.hypot(self.current_pose.x - stuck_pose.x, self.current_pose.y - stuck_pose.y)
+                if moved_dist < 0.05 and dist > 0.30 and (scan_front < 0.42 or now < avoid_until):
+                    rospy.logwarn("[SimRobotClaw] 检测到底盘受阻卡滞，执行主动倒车脱困动作...")
+                    evade_until = now + 1.1
+                    evade_turn_dir = 1.0 if getattr(self, "scan_left_min", 10.0) > getattr(self, "scan_right_min", 10.0) else -1.0
+                    avoid_until = 0.0
+                stuck_check_time = now
+                stuck_pose = self.current_pose
+
+            # 反应式激光避障（带 0.4s 迟滞保持窗口，消除“避障转开 <-> 航向拉回”高频震荡导致的蠕行）
+            if dist > 0.32 and (scan_front < 0.36 or now < avoid_until):
+                if now >= avoid_until:
+                    avoid_until = now + 0.40
+                    avoid_turn_dir = 1.0 if getattr(self, "scan_left_min", 10.0) > getattr(self, "scan_right_min", 10.0) else -1.0
+                twist = Twist()
+                twist.linear.x = 0.16 if scan_front > 0.28 else 0.06
+                twist.angular.z = 0.95 * avoid_turn_dir
                 self.cmd_vel_pub.publish(twist)
                 rate.sleep()
                 continue
 
-            # 正常全速平滑追踪 (最高限速 0.26 m/s)
+            # 正常全速平滑追踪 (最高限速 0.32 m/s)
             twist = Twist()
-            cos_factor = max(0.0, math.cos(yaw_err))
-            twist.linear.x = min(0.26, 0.50 * dist + 0.08) * (cos_factor ** 2)
-            twist.angular.z = max(-1.0, min(1.0, 1.5 * yaw_err))
+            cos_factor = max(0.25, math.cos(yaw_err))
+            twist.linear.x = min(0.32, 0.55 * dist + 0.10) * cos_factor
+            twist.angular.z = max(-1.1, min(1.1, 1.6 * yaw_err))
             self.cmd_vel_pub.publish(twist)
             rate.sleep()
+
+        return False
 
     def move_to(self, target_pose: Pose2D, mode: NavigationMode = NavigationMode.CAREFUL) -> MoveResult:
         """驱动机器人移动至目标 2D 位姿"""
@@ -403,8 +457,17 @@ class SimRobotClaw(RobotClawInterface):
 
     def query_iot(self, device_id: str, metric: str) -> IotResult:
         """调取环境 IoT 遥测"""
-        # 燃气传感器浓度正常 (8.5 ppm < 50 ppm)
-        val = 8.5 if "gas" in device_id else 0.0
+        defaults = {
+            "iot_gas_sensor": 8.5,
+            "gas_sensor_kitchen": 8.5,
+            "iot_smart_plug_power": 1.2,
+            "iot_smoke_sensor": 0.4,
+            "iot_temp_sensor": 24.5,
+            "iot_bed_pressure": 1.0,
+            "iot_light_switch": 0.0,
+            "iot_ac_status": 0.0,
+        }
+        val = defaults.get(device_id, 8.5 if "gas" in device_id else 0.0)
         return IotResult(
             device_id=device_id,
             metric=metric,

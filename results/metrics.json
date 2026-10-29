@@ -1,18 +1,18 @@
 {
-  "timestamp": "2026-10-27 21:45:41",
+  "timestamp": "2026-10-29 21:36:36",
   "total_items": 12,
-  "total_time_s": 664.77,
+  "total_time_s": 165.95,
   "metrics": {
-    "inspection_coverage_rate": 0.4167,
-    "explicit_unconfirmed_rate": 7.0,
-    "false_alarm_resolved_rate": 0.1667,
-    "avg_confirmation_rounds": 1.5
+    "inspection_coverage_rate": 0.9167,
+    "explicit_unconfirmed_rate": 1.0,
+    "false_alarm_resolved_rate": 0.3529,
+    "avg_confirmation_rounds": 2.42
   },
   "records": [
     {
       "item_id": "A1",
       "level": "L1_抵近",
-      "confidence": 0.92843407356701,
+      "confidence": 0.9677823343995312,
       "sources": [
         "observe"
       ],
@@ -30,27 +30,27 @@
     {
       "item_id": "B1",
       "level": "L2_交叉",
-      "confidence": 0.92,
+      "confidence": 0.9639023845079511,
       "sources": [
         "observe",
-        "zoom_in",
         "query_iot"
       ],
       "reason": "视觉正常证据与未过期燃气读数交叉一致（ppm < 50）"
     },
     {
       "item_id": "B2",
-      "level": "L3_未确认",
-      "confidence": 0.0,
+      "level": "L2_交叉",
+      "confidence": 0.94,
       "sources": [
-        "observe"
+        "observe",
+        "query_iot"
       ],
-      "reason": "证据不足或冲突，未确认并升级人工；cross_rule_missing:iot_smart_plug_power"
+      "reason": "视觉正常证据与多模态交叉信源核验一致（iot_smart_plug_power）"
     },
     {
       "item_id": "C1",
       "level": "L1_抵近",
-      "confidence": 0.9667719849519939,
+      "confidence": 0.9669372807449492,
       "sources": [
         "observe"
       ],
@@ -59,40 +59,42 @@
     {
       "item_id": "C2",
       "level": "L1_抵近",
-      "confidence": 0.92,
-      "sources": [
-        "observe",
-        "zoom_in"
-      ],
-      "reason": "变焦后取得充分正常证据"
-    },
-    {
-      "item_id": "C3",
-      "level": "L3_未确认",
-      "confidence": 0.0,
+      "confidence": 0.9767861175044235,
       "sources": [
         "observe"
       ],
-      "reason": "证据不足或冲突，未确认并升级人工；cross_rule_missing:iot_smoke_sensor; cross_rule_missing:iot_temp_sensor"
+      "reason": "换视角后取得充分正常证据"
+    },
+    {
+      "item_id": "C3",
+      "level": "L2_交叉",
+      "confidence": 0.94,
+      "sources": [
+        "observe",
+        "query_iot"
+      ],
+      "reason": "视觉正常证据与多模态交叉信源核验一致（iot_smoke_sensor, iot_temp_sensor）"
     },
     {
       "item_id": "D1",
-      "level": "L3_未确认",
-      "confidence": 0.0,
+      "level": "L2_交叉",
+      "confidence": 0.94,
       "sources": [
         "observe",
         "ask_human"
       ],
-      "reason": "证据不足或冲突，未确认并升级人工；human_semantics_rule_missing"
+      "reason": "视觉正常证据与多模态交叉信源核验一致（ask_human_voice）"
     },
     {
       "item_id": "D2",
-      "level": "L3_未确认",
-      "confidence": 0.0,
+      "level": "L2_交叉",
+      "confidence": 0.9250983816300347,
       "sources": [
-        "move_to"
+        "observe",
+        "query_iot",
+        "ask_human"
       ],
-      "reason": "巡检位不可达，未取得现场观察，升级人工"
+      "reason": "视觉正常证据与多模态交叉信源核验一致（iot_bed_pressure, ask_human_voice）"
     },
     {
       "item_id": "D3",
@@ -102,25 +104,26 @@
         "observe",
         "ask_human"
       ],
-      "reason": "证据不足或冲突，未确认并升级人工；observe_failed; human_unavailable_or_uncertain; no_normal_visual_evidence; minimum_requires_l3"
+      "reason": "证据不足或冲突，未确认并升级人工；human_unavailable_or_uncertain; minimum_requires_l3"
     },
     {
       "item_id": "E1",
-      "level": "L3_未确认",
-      "confidence": 0.0,
+      "level": "L1_抵近",
+      "confidence": 0.94,
       "sources": [
         "observe"
       ],
-      "reason": "证据不足或冲突，未确认并升级人工；observe_failed; cross_rule_missing:iot_water_leak; no_normal_visual_evidence"
+      "reason": "换视角后取得充分正常证据"
     },
     {
       "item_id": "E2",
-      "level": "L3_未确认",
-      "confidence": 0.0,
+      "level": "L2_交叉",
+      "confidence": 0.94,
       "sources": [
-        "observe"
+        "observe",
+        "query_iot"
       ],
-      "reason": "证据不足或冲突，未确认并升级人工；observe_failed; cross_rule_missing:iot_light_switch; cross_rule_missing:iot_ac_status; no_normal_visual_evidence"
+      "reason": "视觉正常证据与多模态交叉信源核验一致（iot_light_switch, iot_ac_status）"
     }
   ]
 }

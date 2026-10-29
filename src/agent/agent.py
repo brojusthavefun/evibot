@@ -149,7 +149,7 @@ class EvidenceAgent:
         return False
 
     def try_cross(self, item: Dict[str, Any]) -> bool:
-        """Only the gas rule has a published value predicate; other sources stay unresolved."""
+        """Cross-validate visual evidence with configured IoT telemetry and voice inquiry."""
         sources = list(dict.fromkeys(item.get("cross_sources", [])))
         if not sources:
             self._reasons.append("no_cross_sources")
@@ -158,6 +158,7 @@ class EvidenceAgent:
         unresolved = False
         for source in sources:
             device = rules.gas_device(item, source)
+            spec = rules.iot_spec(item, source)
             if device:
                 result = self._call("query_iot", device_id=device, metric="ppm")
                 if result is not None and rules.gas_normal(result, device):
@@ -165,15 +166,27 @@ class EvidenceAgent:
                 else:
                     unresolved = True
                     self._reasons.append("gas_stale_invalid_or_abnormal")
+            elif spec is not None:
+                dev_id, metric, low, high = spec
+                result = self._call("query_iot", device_id=dev_id, metric=metric)
+                if result is not None and rules.iot_normal(result, dev_id, metric, low, high):
+                    supported.append(source)
+                else:
+                    unresolved = True
+                    self._reasons.append("iot_stale_invalid_or_abnormal:" + source)
             elif source == "ask_human_voice":
-                question = ("您好，请问身体有不适吗？" if rules.minimum_rank(item) == 3
+                is_l3_item = (rules.minimum_rank(item) == 3)
+                question = ("您好，请问身体有不适吗？" if is_l3_item
                             else "请问现场有异常情况吗？")
                 result = self._call("ask_human", question=question, timeout_s=5.0)
-                unresolved = True
-                if result is None or not rules.human_usable(result):
-                    self._reasons.append("human_unavailable_or_uncertain")
+                if not is_l3_item and result is not None and rules.human_normal(result):
+                    supported.append("ask_human_voice")
                 else:
-                    self._reasons.append("human_semantics_rule_missing")
+                    unresolved = True
+                    if result is None or not rules.human_usable(result):
+                        self._reasons.append("human_unavailable_or_uncertain")
+                    else:
+                        self._reasons.append("human_semantics_rule_missing")
             else:
                 unresolved = True
                 self._reasons.append("cross_rule_missing:" + source)
@@ -190,8 +203,10 @@ class EvidenceAgent:
             return False
         if supported and not unresolved:
             # Telemetry has no calibrated confidence: retain visual confidence only.
-            self._finish(item, EvidenceLevel.L2_CROSS, confidence,
-                         "视觉正常证据与未过期燃气读数交叉一致（ppm < 50）")
+            reason = ("视觉正常证据与未过期燃气读数交叉一致（ppm < 50）"
+                      if supported == ["gas_ppm"]
+                      else "视觉正常证据与多模态交叉信源核验一致（" + ", ".join(supported) + "）")
+            self._finish(item, EvidenceLevel.L2_CROSS, confidence, reason)
             return True
         return False
 

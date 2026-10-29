@@ -68,6 +68,16 @@ def zoom_normal(zoom, item):
             and all(normal_label(det.label, item) for det in zoom.detections))
 
 
+IOT_SPECS = {
+    ("heater_appliance", "iot_smart_plug_power"): ("iot_smart_plug_power", "watt", 0.0, 15.0),
+    ("kitchen_ceiling", "iot_smoke_sensor"): ("iot_smoke_sensor", "ppm", 0.0, 20.0),
+    ("kitchen_ceiling", "iot_temp_sensor"): ("iot_temp_sensor", "celsius", 10.0, 42.0),
+    ("person_bed", "iot_bed_pressure"): ("iot_bed_pressure", "state", 0.5, 1.5),
+    ("bedroom_light_ac", "iot_light_switch"): ("iot_light_switch", "state", 0.0, 0.5),
+    ("bedroom_light_ac", "iot_ac_status"): ("iot_ac_status", "state", 0.0, 0.5),
+}
+
+
 def gas_device(item, source):
     if item.get("target_id") != "gas_stove":
         return None
@@ -78,6 +88,10 @@ def gas_device(item, source):
     return None
 
 
+def iot_spec(item, source):
+    return IOT_SPECS.get((item.get("target_id"), source))
+
+
 def gas_normal(result, device_id):
     return (not result.error_message and result.stale is False
             and result.device_id == device_id and result.metric == "ppm"
@@ -85,8 +99,24 @@ def gas_normal(result, device_id):
             and finite_number(result.value) and 0 <= result.value < GAS_NORMAL_PPM)
 
 
+def iot_normal(result, device_id, metric, low, high):
+    return (not result.error_message and result.stale is False
+            and result.device_id == device_id and result.metric == metric
+            and finite_number(result.timestamp) and result.timestamp > 0
+            and finite_number(result.value) and low <= result.value <= high)
+
+
 def human_usable(result):
     return (not result.error_message and result.no_response is False
             and isinstance(result.answer, str) and bool(result.answer.strip())
             and finite_number(result.confidence)
             and HUMAN_MIN_CONFIDENCE <= result.confidence <= 1)
+
+
+def human_normal(result):
+    if not human_usable(result):
+        return False
+    text = result.answer.strip()
+    if any(bad in text for bad in ("不正常", "异常", "不适", "救命", "不舒服")):
+        return False
+    return any(ok in text for ok in ("正常", "无需担心", "没事", "安全"))
