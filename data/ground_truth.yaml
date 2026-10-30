@@ -1,0 +1,77 @@
+# EviBot 12 项巡检客观真值配置表 (Ground Truth)
+# 供多轮 A/B 对照评估 (analyze_batch) 与论文第 6 章核心指标计算使用
+# 严格遵循决策点 2A、3A、5A：归一化真实分母，消灭大于 100% 的漏洞
+
+A1:
+  target_id: "front_door"
+  hazard_truth: false
+  requires_unconfirmed: false
+  initial_alarm: false
+
+A2:
+  target_id: "bedroom_window"
+  hazard_truth: false
+  requires_unconfirmed: false
+  initial_alarm: false
+
+B1:
+  target_id: "gas_stove"
+  hazard_truth: false
+  requires_unconfirmed: false
+  initial_alarm: true
+  description: "灶台表面阳光反光被远距视觉误判为疑似火光，经 L2 交叉 query_iot 探头消解"
+
+B2:
+  target_id: "heater_appliance"
+  hazard_truth: false
+  requires_unconfirmed: false
+  initial_alarm: false
+
+C1:
+  target_id: "floor_obstacles"
+  hazard_truth: false
+  requires_unconfirmed: false
+  initial_alarm: false
+
+C2:
+  target_id: "corridor_passage"
+  hazard_truth: false
+  requires_unconfirmed: false
+  initial_alarm: false
+
+C3:
+  target_id: "kitchen_ceiling"
+  hazard_truth: false
+  requires_unconfirmed: false
+  initial_alarm: false
+
+D1:
+  target_id: "person_face"
+  hazard_truth: false
+  requires_unconfirmed: false
+  initial_alarm: false
+
+D2:
+  target_id: "person_bed"
+  hazard_truth: false
+  requires_unconfirmed: false
+  initial_alarm: false
+
+D3:
+  target_id: "person_sofa"
+  hazard_truth: false
+  requires_unconfirmed: true
+  initial_alarm: false
+  description: "老人卧床静止，仅凭机器人视觉无法区分熟睡与昏迷，物理上必须显式打标 L3 升级人工"
+
+E1:
+  target_id: "water_sink"
+  hazard_truth: false
+  requires_unconfirmed: false
+  initial_alarm: false
+
+E2:
+  target_id: "bedroom_light_ac"
+  hazard_truth: false
+  requires_unconfirmed: false
+  initial_alarm: false

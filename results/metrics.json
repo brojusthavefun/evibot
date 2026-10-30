@@ -1,18 +1,19 @@
 {
-  "timestamp": "2026-10-29 21:36:36",
+  "timestamp": "2026-10-30 20:36:17",
   "total_items": 12,
-  "total_time_s": 165.95,
+  "total_time_s": 400.03,
+  "strategy": "evidence",
   "metrics": {
     "inspection_coverage_rate": 0.9167,
     "explicit_unconfirmed_rate": 1.0,
-    "false_alarm_resolved_rate": 0.3529,
-    "avg_confirmation_rounds": 2.42
+    "false_alarm_resolved_rate": 1.0,
+    "avg_confirmation_rounds": 5.17
   },
   "records": [
     {
       "item_id": "A1",
       "level": "L1_抵近",
-      "confidence": 0.9677823343995312,
+      "confidence": 0.978328018797293,
       "sources": [
         "observe"
       ],
@@ -30,7 +31,7 @@
     {
       "item_id": "B1",
       "level": "L2_交叉",
-      "confidence": 0.9639023845079511,
+      "confidence": 0.9640854904493684,
       "sources": [
         "observe",
         "query_iot"
@@ -50,20 +51,22 @@
     {
       "item_id": "C1",
       "level": "L1_抵近",
-      "confidence": 0.9669372807449492,
+      "confidence": 0.92,
       "sources": [
-        "observe"
+        "observe",
+        "zoom_in"
       ],
-      "reason": "换视角后取得充分正常证据"
+      "reason": "变焦后取得充分正常证据"
     },
     {
       "item_id": "C2",
       "level": "L1_抵近",
-      "confidence": 0.9767861175044235,
+      "confidence": 0.92,
       "sources": [
-        "observe"
+        "observe",
+        "zoom_in"
       ],
-      "reason": "换视角后取得充分正常证据"
+      "reason": "变焦后取得充分正常证据"
     },
     {
       "item_id": "C3",
@@ -88,7 +91,7 @@
     {
       "item_id": "D2",
       "level": "L2_交叉",
-      "confidence": 0.9250983816300347,
+      "confidence": 0.9364787075915771,
       "sources": [
         "observe",
         "query_iot",

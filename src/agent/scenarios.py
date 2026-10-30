@@ -1,11 +1,36 @@
 """Deterministic mock scenarios; real inspection checklist is not modified."""
 
 import time
+from copy import deepcopy
 
 from src.robotclaw.interface import AskHumanResult, DetectionItem, IotResult, ObserveResult, ZoomResult
 
 
 SCENARIOS = ("l0", "l1", "l2", "l3")
+
+
+def mock_algorithm_profile(items):
+    """Synthetic math inputs only; not sensor calibration or robot parameters."""
+    if isinstance(items, dict):
+        items = [items]
+    predictions = {}
+    for item in items:
+        for index, view in enumerate(item.get("alt_views", [])):
+            key = view.get("label", "view_" + str(index))
+            predictions[key] = [
+                {"probability": 0.5, "posterior": {"normal": 0.9, "hazard": 0.1}},
+                {"probability": 0.5, "posterior": {"normal": 0.1, "hazard": 0.9}}]
+    return {"algorithm": {
+        "nbv": {"provenance": "synthetic chapter5 unit-test fixture; not calibrated",
+                "cost": {"alpha": 1.0, "beta": 1.0, "gamma": 1.0, "settle_s": 0.1},
+                "rounds": [{"prior": {"normal": 0.5, "hazard": 0.5},
+                            "predictions": deepcopy(predictions)} for _ in range(2)]},
+        "fusion": {"provenance": "synthetic independent masses; not sensor confidence",
+                   "independent_sources": True,
+                   "normal_masses": {
+                       "visual": {"normal": 0.8, "hazard": 0.0, "unknown": 0.2},
+                       "gas_sensor_kitchen": {"normal": 0.7, "hazard": 0.0, "unknown": 0.3},
+                       "iot_gas_sensor": {"normal": 0.7, "hazard": 0.0, "unknown": 0.3}}}}}
 
 
 def configure_scenario(claw, name):

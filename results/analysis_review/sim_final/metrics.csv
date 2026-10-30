@@ -1,0 +1,11 @@
+﻿group_id,mode,algorithm_version,run_id,strategy,seed,metric,value,numerator,denominator,status
+fb5e2dc0e0b8,ros_gazebo,chapter5-table-v1,73fbafc8825e493ba356a7694d41891e,evidence,0,inspection_coverage_rate,0.9166666666666666,11,12,ok
+fb5e2dc0e0b8,ros_gazebo,chapter5-table-v1,73fbafc8825e493ba356a7694d41891e,evidence,0,explicit_unconfirmed_rate,1.0,1,1,ok
+fb5e2dc0e0b8,ros_gazebo,chapter5-table-v1,73fbafc8825e493ba356a7694d41891e,evidence,0,false_alarm_resolution_rate,1.0,1,1,ok
+fb5e2dc0e0b8,ros_gazebo,chapter5-table-v1,73fbafc8825e493ba356a7694d41891e,evidence,0,avg_tool_calls,5.166666666666667,62,12,ok
+fb5e2dc0e0b8,ros_gazebo,chapter5-table-v1,73fbafc8825e493ba356a7694d41891e,evidence,0,over_escalation_rate,0.0,0,11,ok
+fb5e2dc0e0b8,ros_gazebo,chapter5-table-v1,e09c984d07704f5581ab49e139137ba3,fixed_glance,0,inspection_coverage_rate,0.0,0,12,ok
+fb5e2dc0e0b8,ros_gazebo,chapter5-table-v1,e09c984d07704f5581ab49e139137ba3,fixed_glance,0,explicit_unconfirmed_rate,1.0,1,1,ok
+fb5e2dc0e0b8,ros_gazebo,chapter5-table-v1,e09c984d07704f5581ab49e139137ba3,fixed_glance,0,false_alarm_resolution_rate,0.0,0,1,ok
+fb5e2dc0e0b8,ros_gazebo,chapter5-table-v1,e09c984d07704f5581ab49e139137ba3,fixed_glance,0,avg_tool_calls,2.0,24,12,ok
+fb5e2dc0e0b8,ros_gazebo,chapter5-table-v1,e09c984d07704f5581ab49e139137ba3,fixed_glance,0,over_escalation_rate,1.0,11,11,ok

@@ -1,0 +1,2046 @@
+{
+  "schema_version": 3,
+  "run_id": "e09c984d07704f5581ab49e139137ba3",
+  "exported_at": "2026-10-30T12:33:12.664991+00:00",
+  "mode": "ros_gazebo",
+  "strategy": "fixed_glance",
+  "seed": 0,
+  "algorithm_version": "chapter5-table-v1",
+  "scenario": {
+    "checklist": [
+      {
+        "id": "C2",
+        "name": "逃生通道/走廊被堵",
+        "room": "hallway",
+        "target_id": "corridor_passage",
+        "pose": {
+          "x": -0.52,
+          "y": -0.75,
+          "theta": -2.39
+        },
+        "alt_views": [
+          {
+            "pose": {
+              "x": -0.1,
+              "y": -0.75,
+              "theta": -2.68
+            },
+            "label": "corridor_reverse_check"
+          }
+        ],
+        "cross_sources": [
+          "lidar_clearance_scan"
+        ],
+        "min_level": "L1_抵近"
+      },
+      {
+        "id": "C1",
+        "name": "地面散落障碍物",
+        "room": "hallway",
+        "target_id": "floor_obstacles",
+        "pose": {
+          "x": -0.52,
+          "y": -1.2,
+          "theta": 3.14
+        },
+        "alt_views": [
+          {
+            "pose": {
+              "x": 0.0,
+              "y": -1.2,
+              "theta": 3.14
+            },
+            "label": "floor_obstacle_reverse"
+          }
+        ],
+        "cross_sources": [
+          "lidar_scan_low"
+        ],
+        "min_level": "L1_抵近"
+      },
+      {
+        "id": "E2",
+        "name": "照明/空调异常开启",
+        "room": "hallway",
+        "target_id": "bedroom_light_ac",
+        "pose": {
+          "x": -0.5,
+          "y": -2.5,
+          "theta": 1.57
+        },
+        "alt_views": [
+          {
+            "pose": {
+              "x": -0.3,
+              "y": -2.1,
+              "theta": 0.0
+            },
+            "label": "ac_indicator_close"
+          }
+        ],
+        "cross_sources": [
+          "iot_light_switch",
+          "iot_ac_status"
+        ],
+        "min_level": "L2_交叉"
+      },
+      {
+        "id": "A1",
+        "name": "入户门未关/未锁",
+        "room": "hallway",
+        "target_id": "front_door",
+        "pose": {
+          "x": 0.9,
+          "y": -0.8,
+          "theta": 0.6
+        },
+        "alt_views": [
+          {
+            "pose": {
+              "x": 1.1,
+              "y": -1.2,
+              "theta": 1.1
+            },
+            "label": "door_frame_side"
+          },
+          {
+            "pose": {
+              "x": 0.7,
+              "y": -0.5,
+              "theta": 0.35
+            },
+            "label": "door_lock_close"
+          }
+        ],
+        "cross_sources": [
+          "iot_door_contact"
+        ],
+        "min_level": "L1_抵近"
+      },
+      {
+        "id": "D1",
+        "name": "陌生人员/异常逗留",
+        "room": "living_room",
+        "target_id": "person_face",
+        "pose": {
+          "x": -1.5,
+          "y": 1.5,
+          "theta": 1.57
+        },
+        "alt_views": [
+          {
+            "pose": {
+              "x": -1.2,
+              "y": 1.8,
+              "theta": 2.35
+            },
+            "label": "person_side_face"
+          },
+          {
+            "pose": {
+              "x": -1.8,
+              "y": 1.2,
+              "theta": 1.1
+            },
+            "label": "person_front_close"
+          }
+        ],
+        "cross_sources": [
+          "ask_human_voice"
+        ],
+        "min_level": "L2_交叉"
+      },
+      {
+        "id": "D2",
+        "name": "重点关注人员不在预期位",
+        "room": "bedroom",
+        "target_id": "person_bed",
+        "pose": {
+          "x": 2.95,
+          "y": 1.75,
+          "theta": 0.54
+        },
+        "alt_views": [
+          {
+            "pose": {
+              "x": 3.25,
+              "y": 1.75,
+              "theta": 0.62
+            },
+            "label": "bed_blind_corner"
+          }
+        ],
+        "cross_sources": [
+          "iot_bed_pressure",
+          "ask_human_voice"
+        ],
+        "min_level": "L2_交叉"
+      },
+      {
+        "id": "D3",
+        "name": "人员长时间静止(跌倒/昏迷)",
+        "room": "bedroom",
+        "target_id": "person_sofa",
+        "pose": {
+          "x": 2.95,
+          "y": 1.75,
+          "theta": 0.54
+        },
+        "alt_views": [
+          {
+            "pose": {
+              "x": 3.1,
+              "y": 1.5,
+              "theta": 0.65
+            },
+            "label": "bed_lying_close"
+          }
+        ],
+        "cross_sources": [
+          "ask_human_voice"
+        ],
+        "min_level": "L3_未确认"
+      },
+      {
+        "id": "A2",
+        "name": "窗户/阳台门未关",
+        "room": "bedroom",
+        "target_id": "bedroom_window",
+        "pose": {
+          "x": 4.4,
+          "y": 1.8,
+          "theta": 0.0
+        },
+        "alt_views": [
+          {
+            "pose": {
+              "x": 4.7,
+              "y": 1.6,
+              "theta": 0.5
+            },
+            "label": "window_angle_side"
+          }
+        ],
+        "cross_sources": [
+          "iot_window_sensor",
+          "iot_wind_rain"
+        ],
+        "min_level": "L1_抵近"
+      },
+      {
+        "id": "B2",
+        "name": "大功率电器未断电",
+        "room": "kitchen",
+        "target_id": "heater_appliance",
+        "pose": {
+          "x": 5.6,
+          "y": -2.3,
+          "theta": 0.0
+        },
+        "alt_views": [
+          {
+            "pose": {
+              "x": 5.6,
+              "y": -2.0,
+              "theta": -0.45
+            },
+            "label": "heater_led_close"
+          }
+        ],
+        "cross_sources": [
+          "iot_smart_plug_power"
+        ],
+        "min_level": "L2_交叉"
+      },
+      {
+        "id": "C3",
+        "name": "室内烟雾/明火",
+        "room": "kitchen",
+        "target_id": "kitchen_ceiling",
+        "pose": {
+          "x": 5.6,
+          "y": -2.8,
+          "theta": 0.0
+        },
+        "alt_views": [
+          {
+            "pose": {
+              "x": 5.6,
+              "y": -2.5,
+              "theta": -0.78
+            },
+            "label": "smoke_multi_angle"
+          }
+        ],
+        "cross_sources": [
+          "iot_smoke_sensor",
+          "iot_temp_sensor"
+        ],
+        "min_level": "L2_交叉"
+      },
+      {
+        "id": "B1",
+        "name": "燃气灶未关/旋钮未归位",
+        "room": "kitchen",
+        "target_id": "gas_stove",
+        "pose": {
+          "x": 5.6,
+          "y": -3.2,
+          "theta": 0.0
+        },
+        "alt_views": [
+          {
+            "pose": {
+              "x": 5.6,
+              "y": -2.8,
+              "theta": -0.45
+            },
+            "label": "stove_knob_zoom"
+          },
+          {
+            "pose": {
+              "x": 5.6,
+              "y": -3.5,
+              "theta": 0.45
+            },
+            "label": "stove_burner_side"
+          }
+        ],
+        "cross_sources": [
+          "iot_gas_sensor"
+        ],
+        "min_level": "L2_交叉"
+      },
+      {
+        "id": "E1",
+        "name": "水槽水龙头未关/溢水",
+        "room": "kitchen",
+        "target_id": "water_sink",
+        "pose": {
+          "x": 5.6,
+          "y": -4.5,
+          "theta": -1.57
+        },
+        "alt_views": [
+          {
+            "pose": {
+              "x": 5.6,
+              "y": -4.2,
+              "theta": -1.57
+            },
+            "label": "sink_edge_zoom"
+          }
+        ],
+        "cross_sources": [
+          "iot_water_leak"
+        ],
+        "min_level": "L1_抵近"
+      }
+    ],
+    "layout_seed": 0,
+    "world": "evibot_house.world"
+  },
+  "scenario_fingerprint": "a54edaa8761eef716e3c5f72ceb223c8021e465616aa61f82b105e95747da75e",
+  "configuration": {
+    "robot_id": "turtlebot3-waffle-pi",
+    "mobility": "differential",
+    "body": {
+      "length_m": 0.281,
+      "width_m": 0.306,
+      "height_m": 0.141
+    },
+    "max_speed_mps": 0.26,
+    "payload_kg": 30.0,
+    "pan_tilt": "none",
+    "camera": {
+      "model": "Raspberry Pi Camera v2",
+      "fov_h_deg": 62.2,
+      "fov_v_deg": 48.8,
+      "mount_height_m": 0.1,
+      "min_range_m": 0.2,
+      "max_range_m": 5.0
+    },
+    "lidar": {
+      "type": "LDS-01",
+      "mount_height_m": 0.17,
+      "scan_freq_hz": 5,
+      "range_m": 3.5
+    },
+    "audio": {
+      "mic_array_elements": 0,
+      "speaker": false
+    },
+    "manipulator": "none",
+    "compute": {
+      "soc": "Raspberry Pi 3 Model B+",
+      "cpu": "4x Cortex-A53",
+      "npu_tops": 0.0
+    }
+  },
+  "configuration_fingerprint": "23d5880a26d78020e83c488d7a0ac46e0ef7784a3f140d621f4b0a70eebc5e69",
+  "source": {
+    "source_fingerprint": "f8fd5bdcd38ac42238b3efe48dc43528725549d84ad7be8ccb767bd4843d2690",
+    "python_version": "3.8.10",
+    "git_revision": "cffa04f07ffc4533eb4d864fd362a1318e0a6594",
+    "source_dirty": true
+  },
+  "duration_s": 217.6118562221527,
+  "truth": {
+    "A1": {
+      "target_id": "front_door",
+      "hazard_truth": false,
+      "requires_unconfirmed": false,
+      "initial_alarm": false
+    },
+    "A2": {
+      "target_id": "bedroom_window",
+      "hazard_truth": false,
+      "requires_unconfirmed": false,
+      "initial_alarm": false
+    },
+    "B1": {
+      "target_id": "gas_stove",
+      "hazard_truth": false,
+      "requires_unconfirmed": false,
+      "initial_alarm": true,
+      "description": "灶台表面阳光反光被远距视觉误判为疑似火光，经 L2 交叉 query_iot 探头消解"
+    },
+    "B2": {
+      "target_id": "heater_appliance",
+      "hazard_truth": false,
+      "requires_unconfirmed": false,
+      "initial_alarm": false
+    },
+    "C1": {
+      "target_id": "floor_obstacles",
+      "hazard_truth": false,
+      "requires_unconfirmed": false,
+      "initial_alarm": false
+    },
+    "C2": {
+      "target_id": "corridor_passage",
+      "hazard_truth": false,
+      "requires_unconfirmed": false,
+      "initial_alarm": false
+    },
+    "C3": {
+      "target_id": "kitchen_ceiling",
+      "hazard_truth": false,
+      "requires_unconfirmed": false,
+      "initial_alarm": false
+    },
+    "D1": {
+      "target_id": "person_face",
+      "hazard_truth": false,
+      "requires_unconfirmed": false,
+      "initial_alarm": false
+    },
+    "D2": {
+      "target_id": "person_bed",
+      "hazard_truth": false,
+      "requires_unconfirmed": false,
+      "initial_alarm": false
+    },
+    "D3": {
+      "target_id": "person_sofa",
+      "hazard_truth": false,
+      "requires_unconfirmed": true,
+      "initial_alarm": false,
+      "description": "老人卧床静止，仅凭机器人视觉无法区分熟睡与昏迷，物理上必须显式打标 L3 升级人工"
+    },
+    "E1": {
+      "target_id": "water_sink",
+      "hazard_truth": false,
+      "requires_unconfirmed": false,
+      "initial_alarm": false
+    },
+    "E2": {
+      "target_id": "bedroom_light_ac",
+      "hazard_truth": false,
+      "requires_unconfirmed": false,
+      "initial_alarm": false
+    }
+  },
+  "records": [
+    {
+      "item_id": "C2",
+      "level": "L3_未确认",
+      "confidence": 0.0,
+      "sources": [
+        "observe"
+      ],
+      "timestamp": 1793363384.3391645,
+      "reason": "证据不足或冲突，未确认并升级人工；visual_insufficient; verification_disabled_by_strategy",
+      "details": {
+        "trace": [
+          {
+            "step": 1,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": -0.52,
+                "y": -0.75,
+                "theta": -2.39
+              },
+              "mode": "fast"
+            },
+            "timestamp": 1793363375.0137606,
+            "result": {
+              "reached": true,
+              "cost": 8.654939651489258,
+              "final_pose": {
+                "x": -0.714972582662651,
+                "y": -0.7232680000911111,
+                "theta": -2.1911377110663954
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 2,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "corridor_passage"
+            },
+            "timestamp": 1793363383.6687942,
+            "result": {
+              "detections": [
+                {
+                  "label": "corridor_passage_too_close",
+                  "confidence": 0.72,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "corridor_passage",
+                "status": "too_close"
+              },
+              "occlusion": 0.35,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          }
+        ],
+        "reason_codes": [
+          "visual_insufficient",
+          "verification_disabled_by_strategy"
+        ],
+        "approach_attempts": 0,
+        "tool_calls": 2,
+        "min_level": "L1_抵近",
+        "algorithm_version": "chapter5-table-v1",
+        "spec_reference": "docs/chapter5_algorithm_design.md@56cb685",
+        "budget": {
+          "used": 1,
+          "limit": 3
+        },
+        "nbv_decisions": [],
+        "fusion": null,
+        "thresholds": {
+          "L0": 0.85,
+          "L1": 0.9,
+          "L2": 0.92,
+          "ds_conflict": 0.35
+        },
+        "observation": {
+          "detections": [
+            {
+              "label": "corridor_passage_too_close",
+              "confidence": 0.72,
+              "bbox": [
+                0.25,
+                0.25,
+                0.75,
+                0.75
+              ],
+              "depth": 1.8
+            }
+          ],
+          "scene_graph": {
+            "target": "corridor_passage",
+            "status": "too_close"
+          },
+          "occlusion": 0.35,
+          "raw_frame_id": null,
+          "is_valid": true,
+          "error_message": null
+        },
+        "escalation_ticket": {
+          "ticket_id": "C2:1793363384339158726",
+          "item_id": "C2",
+          "status": "needs_human_review",
+          "reason_codes": [
+            "visual_insufficient",
+            "verification_disabled_by_strategy"
+          ],
+          "budget": {
+            "used": 1,
+            "limit": 3
+          },
+          "evidence_steps": [
+            1,
+            2
+          ]
+        }
+      },
+      "resolved_as_false_alarm": false
+    },
+    {
+      "item_id": "C1",
+      "level": "L3_未确认",
+      "confidence": 0.0,
+      "sources": [
+        "observe"
+      ],
+      "timestamp": 1793363391.2765524,
+      "reason": "证据不足或冲突，未确认并升级人工；visual_insufficient; verification_disabled_by_strategy",
+      "details": {
+        "trace": [
+          {
+            "step": 1,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": -0.52,
+                "y": -1.2,
+                "theta": 3.14
+              },
+              "mode": "fast"
+            },
+            "timestamp": 1793363384.3446326,
+            "result": {
+              "reached": true,
+              "cost": 6.190521240234375,
+              "final_pose": {
+                "x": -0.602997569451359,
+                "y": -1.0736864721870532,
+                "theta": -2.934887169883077
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 2,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "floor_obstacles"
+            },
+            "timestamp": 1793363390.5352595,
+            "result": {
+              "detections": [
+                {
+                  "label": "floor_obstacles_too_close",
+                  "confidence": 0.72,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "floor_obstacles",
+                "status": "too_close"
+              },
+              "occlusion": 0.35,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          }
+        ],
+        "reason_codes": [
+          "visual_insufficient",
+          "verification_disabled_by_strategy"
+        ],
+        "approach_attempts": 0,
+        "tool_calls": 2,
+        "min_level": "L1_抵近",
+        "algorithm_version": "chapter5-table-v1",
+        "spec_reference": "docs/chapter5_algorithm_design.md@56cb685",
+        "budget": {
+          "used": 1,
+          "limit": 3
+        },
+        "nbv_decisions": [],
+        "fusion": null,
+        "thresholds": {
+          "L0": 0.85,
+          "L1": 0.9,
+          "L2": 0.92,
+          "ds_conflict": 0.35
+        },
+        "observation": {
+          "detections": [
+            {
+              "label": "floor_obstacles_too_close",
+              "confidence": 0.72,
+              "bbox": [
+                0.25,
+                0.25,
+                0.75,
+                0.75
+              ],
+              "depth": 1.8
+            }
+          ],
+          "scene_graph": {
+            "target": "floor_obstacles",
+            "status": "too_close"
+          },
+          "occlusion": 0.35,
+          "raw_frame_id": null,
+          "is_valid": true,
+          "error_message": null
+        },
+        "escalation_ticket": {
+          "ticket_id": "C1:1793363391276548151",
+          "item_id": "C1",
+          "status": "needs_human_review",
+          "reason_codes": [
+            "visual_insufficient",
+            "verification_disabled_by_strategy"
+          ],
+          "budget": {
+            "used": 1,
+            "limit": 3
+          },
+          "evidence_steps": [
+            1,
+            2
+          ]
+        }
+      },
+      "resolved_as_false_alarm": false
+    },
+    {
+      "item_id": "E2",
+      "level": "L3_未确认",
+      "confidence": 0.0,
+      "sources": [
+        "observe"
+      ],
+      "timestamp": 1793363401.392689,
+      "reason": "证据不足或冲突，未确认并升级人工；verification_disabled_by_strategy",
+      "details": {
+        "trace": [
+          {
+            "step": 1,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": -0.5,
+                "y": -2.5,
+                "theta": 1.57
+              },
+              "mode": "fast"
+            },
+            "timestamp": 1793363391.279967,
+            "result": {
+              "reached": true,
+              "cost": 9.442899942398071,
+              "final_pose": {
+                "x": -0.4984405575442959,
+                "y": -2.335538658644565,
+                "theta": -2.171814750390164
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 2,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "bedroom_light_ac"
+            },
+            "timestamp": 1793363400.7229793,
+            "result": {
+              "detections": [
+                {
+                  "label": "bedroom_light_ac_clear",
+                  "confidence": 0.94,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "bedroom_light_ac",
+                "status": "clear"
+              },
+              "occlusion": 0.05,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          }
+        ],
+        "reason_codes": [
+          "verification_disabled_by_strategy"
+        ],
+        "approach_attempts": 0,
+        "tool_calls": 2,
+        "min_level": "L2_交叉",
+        "algorithm_version": "chapter5-table-v1",
+        "spec_reference": "docs/chapter5_algorithm_design.md@56cb685",
+        "budget": {
+          "used": 1,
+          "limit": 3
+        },
+        "nbv_decisions": [],
+        "fusion": null,
+        "thresholds": {
+          "L0": 0.85,
+          "L1": 0.9,
+          "L2": 0.92,
+          "ds_conflict": 0.35
+        },
+        "observation": {
+          "detections": [
+            {
+              "label": "bedroom_light_ac_clear",
+              "confidence": 0.94,
+              "bbox": [
+                0.25,
+                0.25,
+                0.75,
+                0.75
+              ],
+              "depth": 1.8
+            }
+          ],
+          "scene_graph": {
+            "target": "bedroom_light_ac",
+            "status": "clear"
+          },
+          "occlusion": 0.05,
+          "raw_frame_id": null,
+          "is_valid": true,
+          "error_message": null
+        },
+        "escalation_ticket": {
+          "ticket_id": "E2:1793363401392683949",
+          "item_id": "E2",
+          "status": "needs_human_review",
+          "reason_codes": [
+            "verification_disabled_by_strategy"
+          ],
+          "budget": {
+            "used": 1,
+            "limit": 3
+          },
+          "evidence_steps": [
+            1,
+            2
+          ]
+        }
+      },
+      "resolved_as_false_alarm": false
+    },
+    {
+      "item_id": "A1",
+      "level": "L3_未确认",
+      "confidence": 0.0,
+      "sources": [
+        "observe"
+      ],
+      "timestamp": 1793363414.2126138,
+      "reason": "证据不足或冲突，未确认并升级人工；verification_disabled_by_strategy",
+      "details": {
+        "trace": [
+          {
+            "step": 1,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": 0.9,
+                "y": -0.8,
+                "theta": 0.6
+              },
+              "mode": "fast"
+            },
+            "timestamp": 1793363401.395356,
+            "result": {
+              "reached": true,
+              "cost": 12.056084632873535,
+              "final_pose": {
+                "x": 0.6859793217605424,
+                "y": -1.0410128028279035,
+                "theta": 0.8398914611173924
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 2,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "front_door"
+            },
+            "timestamp": 1793363413.4520586,
+            "result": {
+              "detections": [
+                {
+                  "label": "door_closed",
+                  "confidence": 0.975865571558821,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "front_door",
+                "status": "clear",
+                "door_state": "closed_and_locked"
+              },
+              "occlusion": 0.043307542752943184,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          }
+        ],
+        "reason_codes": [
+          "verification_disabled_by_strategy"
+        ],
+        "approach_attempts": 0,
+        "tool_calls": 2,
+        "min_level": "L1_抵近",
+        "algorithm_version": "chapter5-table-v1",
+        "spec_reference": "docs/chapter5_algorithm_design.md@56cb685",
+        "budget": {
+          "used": 1,
+          "limit": 3
+        },
+        "nbv_decisions": [],
+        "fusion": null,
+        "thresholds": {
+          "L0": 0.85,
+          "L1": 0.9,
+          "L2": 0.92,
+          "ds_conflict": 0.35
+        },
+        "observation": {
+          "detections": [
+            {
+              "label": "door_closed",
+              "confidence": 0.975865571558821,
+              "bbox": [
+                0.25,
+                0.25,
+                0.75,
+                0.75
+              ],
+              "depth": 1.8
+            }
+          ],
+          "scene_graph": {
+            "target": "front_door",
+            "status": "clear",
+            "door_state": "closed_and_locked"
+          },
+          "occlusion": 0.043307542752943184,
+          "raw_frame_id": null,
+          "is_valid": true,
+          "error_message": null
+        },
+        "escalation_ticket": {
+          "ticket_id": "A1:1793363414212608378",
+          "item_id": "A1",
+          "status": "needs_human_review",
+          "reason_codes": [
+            "verification_disabled_by_strategy"
+          ],
+          "budget": {
+            "used": 1,
+            "limit": 3
+          },
+          "evidence_steps": [
+            1,
+            2
+          ]
+        }
+      },
+      "resolved_as_false_alarm": false
+    },
+    {
+      "item_id": "D1",
+      "level": "L3_未确认",
+      "confidence": 0.0,
+      "sources": [
+        "observe"
+      ],
+      "timestamp": 1793363442.7046583,
+      "reason": "证据不足或冲突，未确认并升级人工；verification_disabled_by_strategy",
+      "details": {
+        "trace": [
+          {
+            "step": 1,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": -1.5,
+                "y": 1.5,
+                "theta": 1.57
+              },
+              "mode": "fast"
+            },
+            "timestamp": 1793363414.2184336,
+            "result": {
+              "reached": true,
+              "cost": 27.685644388198853,
+              "final_pose": {
+                "x": -1.4016035130793623,
+                "y": 1.3747226175652703,
+                "theta": 1.7762960657406492
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 2,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "person_face"
+            },
+            "timestamp": 1793363441.904297,
+            "result": {
+              "detections": [
+                {
+                  "label": "person_face_clear",
+                  "confidence": 0.94,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "person_face",
+                "status": "clear"
+              },
+              "occlusion": 0.05,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          }
+        ],
+        "reason_codes": [
+          "verification_disabled_by_strategy"
+        ],
+        "approach_attempts": 0,
+        "tool_calls": 2,
+        "min_level": "L2_交叉",
+        "algorithm_version": "chapter5-table-v1",
+        "spec_reference": "docs/chapter5_algorithm_design.md@56cb685",
+        "budget": {
+          "used": 1,
+          "limit": 3
+        },
+        "nbv_decisions": [],
+        "fusion": null,
+        "thresholds": {
+          "L0": 0.85,
+          "L1": 0.9,
+          "L2": 0.92,
+          "ds_conflict": 0.35
+        },
+        "observation": {
+          "detections": [
+            {
+              "label": "person_face_clear",
+              "confidence": 0.94,
+              "bbox": [
+                0.25,
+                0.25,
+                0.75,
+                0.75
+              ],
+              "depth": 1.8
+            }
+          ],
+          "scene_graph": {
+            "target": "person_face",
+            "status": "clear"
+          },
+          "occlusion": 0.05,
+          "raw_frame_id": null,
+          "is_valid": true,
+          "error_message": null
+        },
+        "escalation_ticket": {
+          "ticket_id": "D1:1793363442704650972",
+          "item_id": "D1",
+          "status": "needs_human_review",
+          "reason_codes": [
+            "verification_disabled_by_strategy"
+          ],
+          "budget": {
+            "used": 1,
+            "limit": 3
+          },
+          "evidence_steps": [
+            1,
+            2
+          ]
+        }
+      },
+      "resolved_as_false_alarm": false
+    },
+    {
+      "item_id": "D2",
+      "level": "L3_未确认",
+      "confidence": 0.0,
+      "sources": [
+        "observe"
+      ],
+      "timestamp": 1793363481.4245763,
+      "reason": "证据不足或冲突，未确认并升级人工；visual_insufficient; verification_disabled_by_strategy",
+      "details": {
+        "trace": [
+          {
+            "step": 1,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": 2.95,
+                "y": 1.75,
+                "theta": 0.54
+              },
+              "mode": "fast"
+            },
+            "timestamp": 1793363442.7090728,
+            "result": {
+              "reached": true,
+              "cost": 37.987244606018066,
+              "final_pose": {
+                "x": 2.9529409288385753,
+                "y": 1.6658166547933901,
+                "theta": 1.1673044637420373
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 2,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "person_bed"
+            },
+            "timestamp": 1793363480.6965854,
+            "result": {
+              "detections": [
+                {
+                  "label": "person_bed_out_of_fov",
+                  "confidence": 0.1,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "person_bed",
+                "status": "out_of_fov"
+              },
+              "occlusion": 1.0,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          }
+        ],
+        "reason_codes": [
+          "visual_insufficient",
+          "verification_disabled_by_strategy"
+        ],
+        "approach_attempts": 0,
+        "tool_calls": 2,
+        "min_level": "L2_交叉",
+        "algorithm_version": "chapter5-table-v1",
+        "spec_reference": "docs/chapter5_algorithm_design.md@56cb685",
+        "budget": {
+          "used": 1,
+          "limit": 3
+        },
+        "nbv_decisions": [],
+        "fusion": null,
+        "thresholds": {
+          "L0": 0.85,
+          "L1": 0.9,
+          "L2": 0.92,
+          "ds_conflict": 0.35
+        },
+        "observation": {
+          "detections": [
+            {
+              "label": "person_bed_out_of_fov",
+              "confidence": 0.1,
+              "bbox": [
+                0.25,
+                0.25,
+                0.75,
+                0.75
+              ],
+              "depth": 1.8
+            }
+          ],
+          "scene_graph": {
+            "target": "person_bed",
+            "status": "out_of_fov"
+          },
+          "occlusion": 1.0,
+          "raw_frame_id": null,
+          "is_valid": true,
+          "error_message": null
+        },
+        "escalation_ticket": {
+          "ticket_id": "D2:1793363481424570949",
+          "item_id": "D2",
+          "status": "needs_human_review",
+          "reason_codes": [
+            "visual_insufficient",
+            "verification_disabled_by_strategy"
+          ],
+          "budget": {
+            "used": 1,
+            "limit": 3
+          },
+          "evidence_steps": [
+            1,
+            2
+          ]
+        }
+      },
+      "resolved_as_false_alarm": false
+    },
+    {
+      "item_id": "D3",
+      "level": "L3_未确认",
+      "confidence": 0.0,
+      "sources": [
+        "observe"
+      ],
+      "timestamp": 1793363484.3038158,
+      "reason": "证据不足或冲突，未确认并升级人工；visual_insufficient; verification_disabled_by_strategy; minimum_requires_l3",
+      "details": {
+        "trace": [
+          {
+            "step": 1,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": 2.95,
+                "y": 1.75,
+                "theta": 0.54
+              },
+              "mode": "fast"
+            },
+            "timestamp": 1793363481.4282336,
+            "result": {
+              "reached": true,
+              "cost": 2.218816041946411,
+              "final_pose": {
+                "x": 2.962141611541803,
+                "y": 1.6995452815516754,
+                "theta": 0.7469172966306684
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 2,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "person_sofa"
+            },
+            "timestamp": 1793363483.6471524,
+            "result": {
+              "detections": [
+                {
+                  "label": "person_sofa_far_glare_suspected",
+                  "confidence": 0.808014557405283,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "person_sofa",
+                "status": "far_glare_suspected"
+              },
+              "occlusion": 0.16078689833524523,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          }
+        ],
+        "reason_codes": [
+          "visual_insufficient",
+          "verification_disabled_by_strategy",
+          "minimum_requires_l3"
+        ],
+        "approach_attempts": 0,
+        "tool_calls": 2,
+        "min_level": "L3_未确认",
+        "algorithm_version": "chapter5-table-v1",
+        "spec_reference": "docs/chapter5_algorithm_design.md@56cb685",
+        "budget": {
+          "used": 1,
+          "limit": 3
+        },
+        "nbv_decisions": [],
+        "fusion": null,
+        "thresholds": {
+          "L0": 0.85,
+          "L1": 0.9,
+          "L2": 0.92,
+          "ds_conflict": 0.35
+        },
+        "observation": {
+          "detections": [
+            {
+              "label": "person_sofa_far_glare_suspected",
+              "confidence": 0.808014557405283,
+              "bbox": [
+                0.25,
+                0.25,
+                0.75,
+                0.75
+              ],
+              "depth": 1.8
+            }
+          ],
+          "scene_graph": {
+            "target": "person_sofa",
+            "status": "far_glare_suspected"
+          },
+          "occlusion": 0.16078689833524523,
+          "raw_frame_id": null,
+          "is_valid": true,
+          "error_message": null
+        },
+        "escalation_ticket": {
+          "ticket_id": "D3:1793363484303812717",
+          "item_id": "D3",
+          "status": "needs_human_review",
+          "reason_codes": [
+            "visual_insufficient",
+            "verification_disabled_by_strategy",
+            "minimum_requires_l3"
+          ],
+          "budget": {
+            "used": 1,
+            "limit": 3
+          },
+          "evidence_steps": [
+            1,
+            2
+          ]
+        }
+      },
+      "resolved_as_false_alarm": false
+    },
+    {
+      "item_id": "A2",
+      "level": "L3_未确认",
+      "confidence": 0.0,
+      "sources": [
+        "observe"
+      ],
+      "timestamp": 1793363494.0250616,
+      "reason": "证据不足或冲突，未确认并升级人工；verification_disabled_by_strategy",
+      "details": {
+        "trace": [
+          {
+            "step": 1,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": 4.4,
+                "y": 1.8,
+                "theta": 0.0
+              },
+              "mode": "fast"
+            },
+            "timestamp": 1793363484.3075833,
+            "result": {
+              "reached": true,
+              "cost": 8.95740556716919,
+              "final_pose": {
+                "x": 4.1498758009874175,
+                "y": 1.8393983954018345,
+                "theta": 0.19034158453896147
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 2,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "bedroom_window"
+            },
+            "timestamp": 1793363493.2651107,
+            "result": {
+              "detections": [
+                {
+                  "label": "bedroom_window_clear",
+                  "confidence": 0.94,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "bedroom_window",
+                "status": "clear"
+              },
+              "occlusion": 0.05,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          }
+        ],
+        "reason_codes": [
+          "verification_disabled_by_strategy"
+        ],
+        "approach_attempts": 0,
+        "tool_calls": 2,
+        "min_level": "L1_抵近",
+        "algorithm_version": "chapter5-table-v1",
+        "spec_reference": "docs/chapter5_algorithm_design.md@56cb685",
+        "budget": {
+          "used": 1,
+          "limit": 3
+        },
+        "nbv_decisions": [],
+        "fusion": null,
+        "thresholds": {
+          "L0": 0.85,
+          "L1": 0.9,
+          "L2": 0.92,
+          "ds_conflict": 0.35
+        },
+        "observation": {
+          "detections": [
+            {
+              "label": "bedroom_window_clear",
+              "confidence": 0.94,
+              "bbox": [
+                0.25,
+                0.25,
+                0.75,
+                0.75
+              ],
+              "depth": 1.8
+            }
+          ],
+          "scene_graph": {
+            "target": "bedroom_window",
+            "status": "clear"
+          },
+          "occlusion": 0.05,
+          "raw_frame_id": null,
+          "is_valid": true,
+          "error_message": null
+        },
+        "escalation_ticket": {
+          "ticket_id": "A2:1793363494025057879",
+          "item_id": "A2",
+          "status": "needs_human_review",
+          "reason_codes": [
+            "verification_disabled_by_strategy"
+          ],
+          "budget": {
+            "used": 1,
+            "limit": 3
+          },
+          "evidence_steps": [
+            1,
+            2
+          ]
+        }
+      },
+      "resolved_as_false_alarm": false
+    },
+    {
+      "item_id": "B2",
+      "level": "L3_未确认",
+      "confidence": 0.0,
+      "sources": [
+        "observe"
+      ],
+      "timestamp": 1793363539.9837167,
+      "reason": "证据不足或冲突，未确认并升级人工；verification_disabled_by_strategy",
+      "details": {
+        "trace": [
+          {
+            "step": 1,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": 5.6,
+                "y": -2.3,
+                "theta": 0.0
+              },
+              "mode": "fast"
+            },
+            "timestamp": 1793363494.0272377,
+            "result": {
+              "reached": true,
+              "cost": 45.2843804359436,
+              "final_pose": {
+                "x": 5.778693182863758,
+                "y": 0.12842134685196777,
+                "theta": -1.3522058105347279
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 2,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "heater_appliance"
+            },
+            "timestamp": 1793363539.3117428,
+            "result": {
+              "detections": [
+                {
+                  "label": "heater_appliance_clear",
+                  "confidence": 0.94,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "heater_appliance",
+                "status": "clear"
+              },
+              "occlusion": 0.05,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          }
+        ],
+        "reason_codes": [
+          "verification_disabled_by_strategy"
+        ],
+        "approach_attempts": 0,
+        "tool_calls": 2,
+        "min_level": "L2_交叉",
+        "algorithm_version": "chapter5-table-v1",
+        "spec_reference": "docs/chapter5_algorithm_design.md@56cb685",
+        "budget": {
+          "used": 1,
+          "limit": 3
+        },
+        "nbv_decisions": [],
+        "fusion": null,
+        "thresholds": {
+          "L0": 0.85,
+          "L1": 0.9,
+          "L2": 0.92,
+          "ds_conflict": 0.35
+        },
+        "observation": {
+          "detections": [
+            {
+              "label": "heater_appliance_clear",
+              "confidence": 0.94,
+              "bbox": [
+                0.25,
+                0.25,
+                0.75,
+                0.75
+              ],
+              "depth": 1.8
+            }
+          ],
+          "scene_graph": {
+            "target": "heater_appliance",
+            "status": "clear"
+          },
+          "occlusion": 0.05,
+          "raw_frame_id": null,
+          "is_valid": true,
+          "error_message": null
+        },
+        "escalation_ticket": {
+          "ticket_id": "B2:1793363539983712237",
+          "item_id": "B2",
+          "status": "needs_human_review",
+          "reason_codes": [
+            "verification_disabled_by_strategy"
+          ],
+          "budget": {
+            "used": 1,
+            "limit": 3
+          },
+          "evidence_steps": [
+            1,
+            2
+          ]
+        }
+      },
+      "resolved_as_false_alarm": false
+    },
+    {
+      "item_id": "C3",
+      "level": "L3_未确认",
+      "confidence": 0.0,
+      "sources": [
+        "observe"
+      ],
+      "timestamp": 1793363577.4080422,
+      "reason": "证据不足或冲突，未确认并升级人工；verification_disabled_by_strategy",
+      "details": {
+        "trace": [
+          {
+            "step": 1,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": 5.6,
+                "y": -2.8,
+                "theta": 0.0
+              },
+              "mode": "fast"
+            },
+            "timestamp": 1793363539.9865108,
+            "result": {
+              "reached": true,
+              "cost": 36.72685647010803,
+              "final_pose": {
+                "x": 5.5176687104750535,
+                "y": -2.9691891742073167,
+                "theta": -2.244149735026268
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 2,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "kitchen_ceiling"
+            },
+            "timestamp": 1793363576.7134905,
+            "result": {
+              "detections": [
+                {
+                  "label": "kitchen_ceiling_clear",
+                  "confidence": 0.94,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "kitchen_ceiling",
+                "status": "clear"
+              },
+              "occlusion": 0.05,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          }
+        ],
+        "reason_codes": [
+          "verification_disabled_by_strategy"
+        ],
+        "approach_attempts": 0,
+        "tool_calls": 2,
+        "min_level": "L2_交叉",
+        "algorithm_version": "chapter5-table-v1",
+        "spec_reference": "docs/chapter5_algorithm_design.md@56cb685",
+        "budget": {
+          "used": 1,
+          "limit": 3
+        },
+        "nbv_decisions": [],
+        "fusion": null,
+        "thresholds": {
+          "L0": 0.85,
+          "L1": 0.9,
+          "L2": 0.92,
+          "ds_conflict": 0.35
+        },
+        "observation": {
+          "detections": [
+            {
+              "label": "kitchen_ceiling_clear",
+              "confidence": 0.94,
+              "bbox": [
+                0.25,
+                0.25,
+                0.75,
+                0.75
+              ],
+              "depth": 1.8
+            }
+          ],
+          "scene_graph": {
+            "target": "kitchen_ceiling",
+            "status": "clear"
+          },
+          "occlusion": 0.05,
+          "raw_frame_id": null,
+          "is_valid": true,
+          "error_message": null
+        },
+        "escalation_ticket": {
+          "ticket_id": "C3:1793363577408036445",
+          "item_id": "C3",
+          "status": "needs_human_review",
+          "reason_codes": [
+            "verification_disabled_by_strategy"
+          ],
+          "budget": {
+            "used": 1,
+            "limit": 3
+          },
+          "evidence_steps": [
+            1,
+            2
+          ]
+        }
+      },
+      "resolved_as_false_alarm": false
+    },
+    {
+      "item_id": "B1",
+      "level": "L3_未确认",
+      "confidence": 0.0,
+      "sources": [
+        "observe"
+      ],
+      "timestamp": 1793363583.8125858,
+      "reason": "证据不足或冲突，未确认并升级人工；verification_disabled_by_strategy",
+      "details": {
+        "trace": [
+          {
+            "step": 1,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": 5.6,
+                "y": -3.2,
+                "theta": 0.0
+              },
+              "mode": "fast"
+            },
+            "timestamp": 1793363577.4112148,
+            "result": {
+              "reached": true,
+              "cost": 5.750505685806274,
+              "final_pose": {
+                "x": 5.377527108934357,
+                "y": -3.1427090363233523,
+                "theta": -0.1757679324788043
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 2,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "gas_stove"
+            },
+            "timestamp": 1793363583.1619835,
+            "result": {
+              "detections": [
+                {
+                  "label": "knob_off",
+                  "confidence": 0.9254618747232689,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "gas_stove",
+                "status": "clear"
+              },
+              "occlusion": 0.08363050022138485,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          }
+        ],
+        "reason_codes": [
+          "verification_disabled_by_strategy"
+        ],
+        "approach_attempts": 0,
+        "tool_calls": 2,
+        "min_level": "L2_交叉",
+        "algorithm_version": "chapter5-table-v1",
+        "spec_reference": "docs/chapter5_algorithm_design.md@56cb685",
+        "budget": {
+          "used": 1,
+          "limit": 3
+        },
+        "nbv_decisions": [],
+        "fusion": null,
+        "thresholds": {
+          "L0": 0.85,
+          "L1": 0.9,
+          "L2": 0.92,
+          "ds_conflict": 0.35
+        },
+        "observation": {
+          "detections": [
+            {
+              "label": "knob_off",
+              "confidence": 0.9254618747232689,
+              "bbox": [
+                0.25,
+                0.25,
+                0.75,
+                0.75
+              ],
+              "depth": 1.8
+            }
+          ],
+          "scene_graph": {
+            "target": "gas_stove",
+            "status": "clear"
+          },
+          "occlusion": 0.08363050022138485,
+          "raw_frame_id": null,
+          "is_valid": true,
+          "error_message": null
+        },
+        "escalation_ticket": {
+          "ticket_id": "B1:1793363583812387159",
+          "item_id": "B1",
+          "status": "needs_human_review",
+          "reason_codes": [
+            "verification_disabled_by_strategy"
+          ],
+          "budget": {
+            "used": 1,
+            "limit": 3
+          },
+          "evidence_steps": [
+            1,
+            2
+          ]
+        }
+      },
+      "resolved_as_false_alarm": false
+    },
+    {
+      "item_id": "E1",
+      "level": "L3_未确认",
+      "confidence": 0.0,
+      "sources": [
+        "observe"
+      ],
+      "timestamp": 1793363592.6236107,
+      "reason": "证据不足或冲突，未确认并升级人工；verification_disabled_by_strategy",
+      "details": {
+        "trace": [
+          {
+            "step": 1,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": 5.6,
+                "y": -4.5,
+                "theta": -1.57
+              },
+              "mode": "fast"
+            },
+            "timestamp": 1793363583.8153052,
+            "result": {
+              "reached": true,
+              "cost": 8.154987573623657,
+              "final_pose": {
+                "x": 5.5165724745313955,
+                "y": -4.24551056486142,
+                "theta": -1.498433579557067
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 2,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "water_sink"
+            },
+            "timestamp": 1793363591.9703932,
+            "result": {
+              "detections": [
+                {
+                  "label": "water_sink_clear",
+                  "confidence": 0.94,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "water_sink",
+                "status": "clear"
+              },
+              "occlusion": 0.05,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          }
+        ],
+        "reason_codes": [
+          "verification_disabled_by_strategy"
+        ],
+        "approach_attempts": 0,
+        "tool_calls": 2,
+        "min_level": "L1_抵近",
+        "algorithm_version": "chapter5-table-v1",
+        "spec_reference": "docs/chapter5_algorithm_design.md@56cb685",
+        "budget": {
+          "used": 1,
+          "limit": 3
+        },
+        "nbv_decisions": [],
+        "fusion": null,
+        "thresholds": {
+          "L0": 0.85,
+          "L1": 0.9,
+          "L2": 0.92,
+          "ds_conflict": 0.35
+        },
+        "observation": {
+          "detections": [
+            {
+              "label": "water_sink_clear",
+              "confidence": 0.94,
+              "bbox": [
+                0.25,
+                0.25,
+                0.75,
+                0.75
+              ],
+              "depth": 1.8
+            }
+          ],
+          "scene_graph": {
+            "target": "water_sink",
+            "status": "clear"
+          },
+          "occlusion": 0.05,
+          "raw_frame_id": null,
+          "is_valid": true,
+          "error_message": null
+        },
+        "escalation_ticket": {
+          "ticket_id": "E1:1793363592623607674",
+          "item_id": "E1",
+          "status": "needs_human_review",
+          "reason_codes": [
+            "verification_disabled_by_strategy"
+          ],
+          "budget": {
+            "used": 1,
+            "limit": 3
+          },
+          "evidence_steps": [
+            1,
+            2
+          ]
+        }
+      },
+      "resolved_as_false_alarm": false
+    }
+  ],
+  "metrics": {
+    "inspection_coverage_rate": {
+      "value": 0.0,
+      "numerator": 0,
+      "denominator": 12,
+      "status": "ok"
+    },
+    "explicit_unconfirmed_rate": {
+      "value": 1.0,
+      "numerator": 1,
+      "denominator": 1,
+      "status": "ok"
+    },
+    "over_escalation_rate": {
+      "value": 1.0,
+      "numerator": 11,
+      "denominator": 11,
+      "status": "ok"
+    },
+    "false_alarm_resolution_rate": {
+      "value": 0.0,
+      "numerator": 0,
+      "denominator": 1,
+      "status": "ok"
+    },
+    "avg_tool_calls": {
+      "value": 2.0,
+      "numerator": 24,
+      "denominator": 12,
+      "status": "ok"
+    }
+  }
+}

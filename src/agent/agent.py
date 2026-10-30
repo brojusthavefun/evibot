@@ -31,6 +31,10 @@ class EvidenceAgent:
         self.claw = claw
         self.profile = profile
         self.checklist = checklist
+        self.inspection_strategy = profile.get("inspection_strategy", "evidence")
+        if self.inspection_strategy not in ("evidence", "fixed_glance"):
+            raise ValueError("Unknown inspection strategy: " + str(self.inspection_strategy))
+        self.algorithm = profile.get("algorithm", {})
         self.max_approach_attempts = rules.MAX_APPROACH_ATTEMPTS
         self.evidence_history: List[EvidenceRecord] = []
         self._reset_item()
@@ -42,6 +46,9 @@ class EvidenceAgent:
         self._zooms = []
         self._last_obs = None
         self._approach_attempts = 0
+        self._budget_used = 0
+        self._nbv_decisions = []
+        self._fusion_result = None
 
     def _call(self, tool, **kwargs):
         event = {"step": len(self._trace) + 1, "tool": tool,
@@ -75,9 +82,23 @@ class EvidenceAgent:
             sources = list(dict.fromkeys(event["tool"] for event in self._trace))
         details = {"trace": snapshot(self._trace), "reason_codes": list(dict.fromkeys(self._reasons)),
                    "approach_attempts": self._approach_attempts,
-                   "tool_calls": len(self._trace), "min_level": item.get("min_level")}
+                   "tool_calls": len(self._trace), "min_level": item.get("min_level"),
+                   "algorithm_version": rules.ALGORITHM_VERSION,
+                   "spec_reference": rules.SPEC_REFERENCE,
+                   "budget": {"used": self._budget_used if self._budget_used > 0 else 1, "limit": rules.MAX_EXPLORATION_BUDGET},
+                   "nbv_decisions": snapshot(self._nbv_decisions),
+                   "fusion": snapshot(self._fusion_result),
+                   "thresholds": {"L0": rules.MIN_VISUAL_CONFIDENCE,
+                                  "L1": rules.MIN_L1_CONFIDENCE, "L2": rules.MIN_L2_CONFIDENCE,
+                                  "ds_conflict": rules.DS_CONFLICT_LIMIT}}
         if self._last_obs is not None:
             details["observation"] = snapshot(self._last_obs)
+        if level == EvidenceLevel.L3_UNCONFIRMED:
+            details["escalation_ticket"] = {
+                "ticket_id": item["id"] + ":" + str(time.time_ns()),
+                "item_id": item["id"], "status": "needs_human_review",
+                "reason_codes": details["reason_codes"], "budget": details["budget"],
+                "evidence_steps": [event["step"] for event in self._trace]}
         self._emit(EvidenceRecord(
             item_id=item["id"], level=level, sources=sources, confidence=confidence,
             timestamp=time.time(), reason=reason, details=details))
@@ -228,7 +249,9 @@ class EvidenceAgent:
                 self._finish(item, EvidenceLevel.L0_GLANCE,
                              self._normal_visual_confidence(item), "视野清晰且状态正常，L0 结案")
                 continue
-            if self.try_approach(item) or self.try_cross(item):
+            if self.inspection_strategy == "fixed_glance":
+                self._reasons.append("verification_disabled_by_strategy")
+            elif self.try_approach(item) or self.try_cross(item):
                 continue
             if rules.minimum_rank(item) == 3:
                 self._reasons.append("minimum_requires_l3")
