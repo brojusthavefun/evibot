@@ -16,7 +16,7 @@ MODES = ("mock", "ros_gazebo", "offline", "unknown")
 
 
 def export_run(path, records, *, mode, strategy, seed, scenario, profile,
-               truth=None, source=None, duration_s=None):
+               truth=None, source=None, duration_s=None, execution=None):
     if mode not in MODES or strategy not in STRATEGIES:
         raise ValueError("Declare a supported mode and strategy")
     if not isinstance(seed, int) or isinstance(seed, bool) or seed < 0:
@@ -58,6 +58,8 @@ def export_run(path, records, *, mode, strategy, seed, scenario, profile,
     source = deepcopy(source) if source is not None else revision_metadata()
     if not isinstance(source, dict):
         raise ValueError("Source metadata must be an object")
+    if execution is not None and not isinstance(execution, dict):
+        raise ValueError("Execution metadata must be an object")
     document = {"schema_version": 3, "run_id": uuid.uuid4().hex,
                 "exported_at": datetime.now(timezone.utc).isoformat(),
                 "mode": mode, "strategy": strategy, "seed": seed,
@@ -66,6 +68,8 @@ def export_run(path, records, *, mode, strategy, seed, scenario, profile,
                 "configuration": configuration, "configuration_fingerprint": fingerprint(configuration),
                 "source": source,
                 "duration_s": duration_s, "truth": deepcopy(truth), "records": rows, "metrics": metrics}
+    if execution is not None:
+        document["execution"] = deepcopy(execution)
     encoded = json.dumps(document, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
