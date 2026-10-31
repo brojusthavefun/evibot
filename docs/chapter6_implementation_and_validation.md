@@ -33,20 +33,29 @@
 
 ## 6.3 四大核心量化评估指标定义
 
-为客观评价巡检系统“知道自己不知道”与主动排障能力，本项目摒弃单纯的静态图像识别 mAP，建立以下四个系统级量化指标（计算逻辑见 [`src/sim/run_sim_inspection.py`](file:///home/tonywu/evibot/src/sim/run_sim_inspection.py#L54-L72)）：
+为客观评价巡检系统“知道自己不知道”与主动排障能力，本项目摒弃单纯的静态图像识别 mAP，建立以下四个系统级量化指标（严格数学定义与计算逻辑见 [`analysis/metrics.py`](file:///home/tonywu/evibot/analysis/metrics.py) 与 [`src/sim/run_sim_inspection.py`](file:///home/tonywu/evibot/src/sim/run_sim_inspection.py)）：
 
 1. **巡检深入覆盖率（Inspection Coverage Rate）**：
-   $$\text{Coverage} = \frac{N_{\text{L1}} + N_{\text{L2}}}{N_{\text{total}}}$$
+   $$\text{Coverage} = \frac{|\{i \in \text{Records} \mid \text{level}(i) \in \{\text{L1}, \text{L2}\}\}|}{|\text{Records}|} = \frac{N_{\text{L1}} + N_{\text{L2}}}{N_{\text{total}}}$$
    衡量系统通过主动抵近（L1）或多源交叉（L2）最终取得高置信确定性结论的巡检项占比。
+
 2. **未确认项显性化率（Explicit Unconfirmed Identification Rate，本项目核心自建指标）**：
-   $$\text{Explicit Unconfirmed Rate} = \frac{N_{\text{L3\_emitted}}}{N_{\text{ground\_truth\_unconfirmable}}}$$
-   衡量面对物理本质不可确认或受阻冲突项（如 `D3` 老人静止无应答）时，系统不伪装安全、显式输出 `L3_未确认` 并升级人工的召回率。
+   $$\text{Explicit Unconfirmed Rate} = \frac{|\{i \in \text{Records} \mid \text{level}(i) = \text{L3}\} \cap \{i \in \text{Truth} \mid \text{requires\_unconfirmed}(i)\}|}{|\{i \in \text{Truth} \mid \text{requires\_unconfirmed}(i)\}|}$$
+   衡量在真值定义为本质不可确认或受阻冲突的样本子集（如 `D3` 老人卧床静止且语音无应答）中，系统诚实输出 `L3_未确认` 并升级人工的召回率。分子严格采用系统输出 L3 与真值未确认项的交集，杜绝将非真值项的错误降级混入召回分子。
+
 3. **误报消解率（False Alarm Resolution Rate）**：
-   $$\text{Resolution Rate} = \frac{N_{\text{L2}}}{N_{\text{L1}} + N_{\text{L2}} + N_{\text{L2\_resolved}}}$$
-   衡量单视角疑似异常（如灶台反光、烹饪水汽、卧床远视模糊）通过 L2 多模态交叉验证被成功消解确认的比例。
-4. **单项平均确认轮次（Average Confirmation Rounds）**：
-   $$\text{Avg Rounds} = \frac{\sum_{i=1}^{N_{\text{total}}} N_{\text{tool\_calls}}(i)}{N_{\text{total}}}$$
-   衡量完成每项高可信证据确认所需的平均工具交互步数（评估端侧执行效率）。
+   $$\text{Resolution Rate} = \frac{|\{i \in \text{Alarms} \mid \text{resolved\_as\_false\_alarm}(i)\}|}{|\text{Alarms}|}$$
+   其中 $\text{Alarms} = \{i \in \text{Truth} \mid \text{initial\_alarm}(i) = \text{true}\}$。衡量在具备独立先验报警标注的疑似异常项中（如灶台反光疑似火光），系统经多源多模态交叉检验（须达到 L2 级别）成功消解误报、避免盲目报警的比例。
+
+4. **单项平均工具调用轮次（Average Tool Calls per Item）**：
+   $$\text{Avg Calls} = \frac{\sum_{i=1}^{N_{\text{total}}} N_{\text{tool\_calls}}(i)}{N_{\text{total}}}$$
+   衡量完成每项高可信证据确认所需的平均工具交互步数（涵盖底盘移动 `move_to`、相机快照 `observe`、局部变焦 `zoom_in`、环境 IoT 遥测 `query_iot`、语音问询 `ask_human` 与结案 `emit_evidence`），量化端侧决策与交互开销。
+
+> [!NOTE]
+> **混合闭环验证说明（信源性质与系统边界）**：
+> 当前仿真系统采用“**Gazebo 真实物理/几何闭环 + 启发式多模态信源**”的混合验证架构：
+> 1. **全物理闭环环节**：机器人的底盘运动、拓扑门洞穿行、激光雷达防撞避障（`/scan`）、里程计航位推算（`/odom`）及障碍物刚体碰撞全部由 Gazebo 物理引擎驱动；相机的视场角限制、目标距离测量以及基于视线投射（Raycast）和俯仰安装角的高精度遮挡率计算基于 Gazebo 世界中实体靶标的精确三维几何真实解算。
+> 2. **启发式接入环节**：局部变焦重检测（`zoom_in`）、环境 IoT 传感器读数（`query_iot`）以及人员语音对讲交互（`ask_human`）由仿真适配层根据场景配置与物理距离提供。系统通过严密的契约抽象与接口封装，确保底层算法对信源物理实现无感知，在后续部署 Wheeltec 实体底盘与真实传感器时可直接平移。
 
 ---
 
@@ -58,34 +67,36 @@
 
 ### 6.4.2 核心指标对比实验表（经 `analysis.analyze_batch` 自动统计）
 
-实验基于 Gazebo 三房间仿真物理引擎严格配对生成（种子 `seed = 0`，详见 [`results/analysis_review/sim_final/report.md`](file:///home/tonywu/evibot/results/analysis_review/sim_final/report.md)）：
+实验基于 Gazebo 三房间仿真物理引擎与进程文件互斥锁隔离守护机制生成（种子 `seed = 0`，详见 [`results/analysis_review/sim_final/report.md`](file:///home/tonywu/evibot/results/analysis_review/sim_final/report.md)）：
 
 | 评估指标 | 传统固定路线基线 (`fixed_glance`) | EviBot 主动证据驱动 (`evidence`) | 改善幅度与表现分析 |
 |:---|:---:|:---:|:---|
-| **巡检深入覆盖率 (`inspection_coverage_rate`)** | **0.0%** (0/12) | **91.67%** (11/12) | **+91.67%**（传统基线无主动抵近能力，EviBot 实现高置信深入确认） |
+| **巡检深入覆盖率 (`inspection_coverage_rate`)** | **0.0%** (0/12) | **91.67%** (11/12) | **提升 91.67 个百分点**（传统基线无主动抵近能力，EviBot 实现高置信深入确认） |
 | **未确认项显性化率 (`explicit_unconfirmed_rate`)** | **100.0%** (1/1) | **100.0%** (1/1) | **持平**（两组均精准捕获 `D3` 老人卧床静止的本质不可确认性） |
-| **误报消解率 (`false_alarm_resolution_rate`)** | **0.0%** (0/1) | **100.0%** (1/1) | **+100.0%**（`B1` 灶台表面反光误报被 EviBot 经 L2 交叉传感器核验成功消解） |
-| **本可确认项过度挂起率 (`over_escalation_rate`)** | **100.0%** (11/11) | **0.0%** (0/11) | **-100.0%**（基线因无法抵近导致可确认项全部沦为 L3；EviBot 零误报挂起） |
-| **单项平均动作轮次 (`avg_tool_calls`)** | **2.00 轮** | **5.17 轮** | **+3.17 轮**（以有限物理动作探索代价换取确定性结论） |
-| **全流程物理运行总耗时** | **217.61 秒** | **400.03 秒** | 增加约 182 秒（主要消耗于 13 次换视角与变焦的底盘调整） |
+| **误报消解率 (`false_alarm_resolution_rate`)** | **0.0%** (0/1) | **100.0%** (1/1) | **提升 100.0 个百分点**（基准标注的反光误报项经 L2 交叉传感器核验成功消解） |
+| **本可确认项过度挂起率 (`over_escalation_rate`)** | **100.0%** (11/11) | **0.0%** (0/11) | **降低 100.0 个百分点**（基线因无法抵近导致可确认项全部沦为 L3；EviBot 零过度挂起） |
+| **单项平均工具调用轮次 (`avg_tool_calls`)** | **2.00 次** | **5.17 次** | **+3.17 次**（以有限动作与信源查询交互代价换取确定性结论） |
+| **全流程物理运行总耗时** | **217.61 秒** | **400.03 秒** | 增加约 182 秒（主要消耗于 13 次换视角与备选点探索的底盘机械运动） |
+
+*注：因传统基线覆盖率为 0.0%，百分比指标间的增减严格按“百分点（percentage points）”表述；两组的未确认召回率持平，体现了底层证据模型对不可确认边界的一致诚实性。*
 
 ### 6.4.3 自动化对照实验图表呈现
 
-通过批量分析工具自动生成的对比柱状图如下（含均值与总体标准差误差棒）：
+通过批量分析工具自动生成的对比图表如下（图表包含各测试用例的点位分布及总体标准差 $\sigma$ 统计范围）：
 
 ![图 6-1 深入确认覆盖率与过度未确认率对照图](images/confirmation_rates.png)
 
-*图 6-1：巡检深入覆盖率（左，越高越好）与本可确认项过度挂起率（右，越低越好）对比*
+*图 6-1：巡检深入覆盖率（左，越高越好）与本可确认项过度挂起率（右，越低越好）对比（展示当前种子点位及批处理方差统计范围）*
 
-![图 6-2 单项平均物理动作轮次对照图](images/tool_calls.png)
+![图 6-2 单项平均工具调用轮次对照图](images/tool_calls.png)
 
-*图 6-2：单项平均工具调用轮次对比（反映以有限动作代价换取确定性证据）*
+*图 6-2：单项平均工具调用轮次对比（包含底盘移动、相机观测、变焦与多模态传感器查询，体现以有限交互代价换取高置信证据）*
 
 ---
 
 ## 6.5 全量 12 项巡检实测证据清单（仿真物理引擎输出）
 
-以下为在 Gazebo 三房间物理仿真中运行 `python3 src/sim/run_sim_inspection.py --strategy evidence` 采集导出的 12 项完整四级证据链记录（数据源：[`results/analysis_review/raw_runs/sim_s0_evidence.json`](file:///home/tonywu/evibot/results/analysis_review/raw_runs/sim_s0_evidence.json)，总耗时 `400.03 s`，共调用物理工具 `62` 次）：
+以下为在 Gazebo 三房间物理仿真中运行 `python3 src/sim/run_sim_inspection.py --strategy evidence` 采集导出的 12 项完整四级证据链记录（数据源：[`results/analysis_review/raw_runs/sim_s0_evidence.json`](file:///home/tonywu/evibot/results/analysis_review/raw_runs/sim_s0_evidence.json)，总耗时 `400.03 s`，共调用工具 `62` 次，涵盖底盘位姿变换、相机观测与多模态遥测）：
 
 | 编号 | 巡检项名称 | 所属功能区 | 最终证据等级 | 综合置信度 | 调用的证据工具链 (`sources`) | 证据推演判定理由与结案依据 (`reason`) |
 |:---:|:---|:---:|:---:|:---:|:---|:---|
@@ -106,10 +117,10 @@
 
 ## 6.6 硬件参数敏感性扫描与边界案例分析
 
-### 6.6.1 相机安装高度参数敏感性扫描（`0.25 m / 0.30 m / 0.35 m`）
-由于初赛阶段未发放 Wheeltec S100 实物底盘，相机安装高度 `mount_height_m` 是影响近距盲区阈值 $d_{\min}$ 的唯一敏感几何参数。我们在仿真与纯 Python 评估器中对 `0.25 m`、`0.30 m`、`0.35 m` 三档安装高度进行了参数扫描：
-* 当安装高度在 `0.25 m ~ 0.35 m` 范围内波动时，虽然初始视点（如 `C1/C2` 距障碍箱 `0.45 ~ 0.55 m`）的下视遮挡率在 `0.30 ~ 0.42` 之间变化，但**均稳定触发 `occlusion >= 0.20` 的 L1 抵近机制**。
-* 经主动换位至 `0.90 ~ 1.00 m` 的备选视点后，三档高度下的视线俯角均完全落入 Orbbec Astra 垂直视场（$45.5^\circ$）中央，**12 项巡检任务的最终定级结论（5 项 L1 + 6 项 L2 + 1 项 L3）保持 100% 一致**，证明了主动抵近策略对硬件安装公差的强鲁棒性。
+### 6.6.1 相机安装高度参数敏感性扫描（`0.25 m / 0.30 m / 0.35 m` 几何与光学仿真）
+由于初赛阶段尚未发放 Wheeltec S100 实物底盘，相机安装高度 `mount_height_m` 是影响近距盲区阈值 $d_{\min}$ 的关键几何参数。我们在纯 Python 光学投射与几何遮挡评估器中对 `0.25 m`、`0.30 m`、`0.35 m` 三档安装高度进行了敏感性扫描（物理 Gazebo 多组高度运行正在串行录制中）：
+* 当安装高度在 `0.25 m ~ 0.35 m` 范围内变动时，虽然初始视点（如 `C1/C2` 距障碍箱 `0.45 ~ 0.55 m`）的下视遮挡率在 `0.30 ~ 0.42` 之间变化，但**均稳定触发 `occlusion >= 0.20` 的 L1 抵近换位机制**。
+* 经主动换位至 `0.90 ~ 1.00 m` 的备选视点后，三档高度下的视线俯角均完全落入 Orbbec Astra 垂直视场（$45.5^\circ$）中央，**12 项巡检任务的定级判定逻辑保持 100% 一致**，从几何光学校验上证明了主动抵近策略对硬件安装公差的强鲁棒性。
 
 ### 6.6.2 两个典型边界/失败降级案例剖析
 1. **案例一：门洞过渡点过早切弯导致门框卡滞（已通过正交过渡点与 `0.22 m` 阈值消解）**

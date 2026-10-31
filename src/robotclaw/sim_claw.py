@@ -313,12 +313,23 @@ class SimRobotClaw(RobotClawInterface):
         # 若已连接 ROS/Gazebo 但未开启 move_base，使用房间拓扑门洞路网 + 反应式雷达避障导航
         if ROS_AVAILABLE and self.is_connected and self.cmd_vel_pub:
             sub_goals = self._plan_topological_path(self.current_pose, target_pose)
-            for idx, wp in enumerate(sub_goals):
-                is_final = (idx == len(sub_goals) - 1)
-                self._drive_to_subgoal(wp, is_final=is_final)
-            self.cmd_vel_pub.publish(Twist())
-            cost = time.time() - start_time
-            return MoveResult(reached=True, cost=cost, final_pose=self.current_pose)
+            try:
+                for idx, wp in enumerate(sub_goals):
+                    is_final = (idx == len(sub_goals) - 1)
+                    if not self._drive_to_subgoal(wp, is_final=is_final):
+                        return MoveResult(reached=False, cost=time.time() - start_time,
+                                          final_pose=self.current_pose,
+                                          error_message="导航路点未到达，已停止后续机动")
+                pose = self.current_pose
+                distance = math.hypot(target_pose.x - pose.x, target_pose.y - pose.y)
+                angle = target_pose.theta - pose.theta
+                angle = abs(math.atan2(math.sin(angle), math.cos(angle)))
+                reached = bool(sub_goals) and distance < 0.28 and angle < 0.22
+                return MoveResult(reached=reached, cost=time.time() - start_time,
+                                  final_pose=pose,
+                                  error_message=None if reached else "最终位姿未满足到达容差")
+            finally:
+                self.cmd_vel_pub.publish(Twist())
 
         # 离线环境：按物理欧氏距离与限速估算耗时
         dx = target_pose.x - self.current_pose.x
@@ -445,14 +456,15 @@ class SimRobotClaw(RobotClawInterface):
         )
 
     def zoom_in(self, bbox: List[float], level: float = 2.0) -> ZoomResult:
-        """细节变焦与清晰度重检测"""
+        """细节变焦与清晰度重检测（仿真适配器尚未接入实际裁剪重检器，执行防伪降级）"""
         if ROS_AVAILABLE and self.is_connected:
             rospy.sleep(0.3)
         return ZoomResult(
-            sharpness=0.92,
-            detections=[DetectionItem(label="clear", confidence=0.92, bbox=bbox)],
-            crop_path="/tmp/sim_zoom_crop.jpg",
-            is_valid=True
+            sharpness=0.0,
+            detections=[],
+            crop_path=None,
+            is_valid=False,
+            error_message="zoom_detector_unavailable: 尚未接入实际裁剪与重检测"
         )
 
     def query_iot(self, device_id: str, metric: str) -> IotResult:
