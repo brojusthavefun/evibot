@@ -1,0 +1,2581 @@
+{
+  "schema_version": 3,
+  "run_id": "4e3723bb7edd4e558f9a381aa4b43381",
+  "exported_at": "2026-10-31T12:20:05.059311+00:00",
+  "mode": "ros_gazebo",
+  "strategy": "evidence",
+  "seed": 0,
+  "algorithm_version": "chapter5-table-v1",
+  "scenario": {
+    "checklist": [
+      {
+        "id": "C2",
+        "name": "逃生通道/走廊被堵",
+        "room": "hallway",
+        "target_id": "corridor_passage",
+        "pose": {
+          "x": -0.52,
+          "y": -0.75,
+          "theta": -2.39
+        },
+        "alt_views": [
+          {
+            "pose": {
+              "x": -0.1,
+              "y": -0.75,
+              "theta": -2.68
+            },
+            "label": "corridor_reverse_check"
+          }
+        ],
+        "cross_sources": [
+          "lidar_clearance_scan"
+        ],
+        "min_level": "L1_抵近"
+      },
+      {
+        "id": "C1",
+        "name": "地面散落障碍物",
+        "room": "hallway",
+        "target_id": "floor_obstacles",
+        "pose": {
+          "x": -0.52,
+          "y": -1.2,
+          "theta": 3.14
+        },
+        "alt_views": [
+          {
+            "pose": {
+              "x": 0.0,
+              "y": -1.2,
+              "theta": 3.14
+            },
+            "label": "floor_obstacle_reverse"
+          }
+        ],
+        "cross_sources": [
+          "lidar_scan_low"
+        ],
+        "min_level": "L1_抵近"
+      },
+      {
+        "id": "E2",
+        "name": "照明/空调异常开启",
+        "room": "hallway",
+        "target_id": "bedroom_light_ac",
+        "pose": {
+          "x": -0.5,
+          "y": -2.5,
+          "theta": 1.57
+        },
+        "alt_views": [
+          {
+            "pose": {
+              "x": -0.3,
+              "y": -2.1,
+              "theta": 0.0
+            },
+            "label": "ac_indicator_close"
+          }
+        ],
+        "cross_sources": [
+          "iot_light_switch",
+          "iot_ac_status"
+        ],
+        "min_level": "L2_交叉"
+      },
+      {
+        "id": "A1",
+        "name": "入户门未关/未锁",
+        "room": "hallway",
+        "target_id": "front_door",
+        "pose": {
+          "x": 0.9,
+          "y": -0.8,
+          "theta": 0.6
+        },
+        "alt_views": [
+          {
+            "pose": {
+              "x": 1.1,
+              "y": -1.2,
+              "theta": 1.1
+            },
+            "label": "door_frame_side"
+          },
+          {
+            "pose": {
+              "x": 0.7,
+              "y": -0.5,
+              "theta": 0.35
+            },
+            "label": "door_lock_close"
+          }
+        ],
+        "cross_sources": [
+          "iot_door_contact"
+        ],
+        "min_level": "L1_抵近"
+      },
+      {
+        "id": "D1",
+        "name": "陌生人员/异常逗留",
+        "room": "living_room",
+        "target_id": "person_face",
+        "pose": {
+          "x": -1.5,
+          "y": 1.5,
+          "theta": 1.57
+        },
+        "alt_views": [
+          {
+            "pose": {
+              "x": -1.2,
+              "y": 1.8,
+              "theta": 2.35
+            },
+            "label": "person_side_face"
+          },
+          {
+            "pose": {
+              "x": -1.8,
+              "y": 1.2,
+              "theta": 1.1
+            },
+            "label": "person_front_close"
+          }
+        ],
+        "cross_sources": [
+          "ask_human_voice"
+        ],
+        "min_level": "L2_交叉"
+      },
+      {
+        "id": "D2",
+        "name": "重点关注人员不在预期位",
+        "room": "bedroom",
+        "target_id": "person_bed",
+        "pose": {
+          "x": 2.95,
+          "y": 1.75,
+          "theta": 0.54
+        },
+        "alt_views": [
+          {
+            "pose": {
+              "x": 3.25,
+              "y": 1.75,
+              "theta": 0.62
+            },
+            "label": "bed_blind_corner"
+          }
+        ],
+        "cross_sources": [
+          "iot_bed_pressure",
+          "ask_human_voice"
+        ],
+        "min_level": "L2_交叉"
+      },
+      {
+        "id": "D3",
+        "name": "人员长时间静止(跌倒/昏迷)",
+        "room": "bedroom",
+        "target_id": "person_sofa",
+        "pose": {
+          "x": 2.95,
+          "y": 1.75,
+          "theta": 0.54
+        },
+        "alt_views": [
+          {
+            "pose": {
+              "x": 3.1,
+              "y": 1.5,
+              "theta": 0.65
+            },
+            "label": "bed_lying_close"
+          }
+        ],
+        "cross_sources": [
+          "ask_human_voice"
+        ],
+        "min_level": "L3_未确认"
+      },
+      {
+        "id": "A2",
+        "name": "窗户/阳台门未关",
+        "room": "bedroom",
+        "target_id": "bedroom_window",
+        "pose": {
+          "x": 4.4,
+          "y": 1.8,
+          "theta": 0.0
+        },
+        "alt_views": [
+          {
+            "pose": {
+              "x": 4.7,
+              "y": 1.6,
+              "theta": 0.5
+            },
+            "label": "window_angle_side"
+          }
+        ],
+        "cross_sources": [
+          "iot_window_sensor",
+          "iot_wind_rain"
+        ],
+        "min_level": "L1_抵近"
+      },
+      {
+        "id": "B2",
+        "name": "大功率电器未断电",
+        "room": "kitchen",
+        "target_id": "heater_appliance",
+        "pose": {
+          "x": 5.6,
+          "y": -2.3,
+          "theta": 0.0
+        },
+        "alt_views": [
+          {
+            "pose": {
+              "x": 5.6,
+              "y": -2.0,
+              "theta": -0.45
+            },
+            "label": "heater_led_close"
+          }
+        ],
+        "cross_sources": [
+          "iot_smart_plug_power"
+        ],
+        "min_level": "L2_交叉"
+      },
+      {
+        "id": "C3",
+        "name": "室内烟雾/明火",
+        "room": "kitchen",
+        "target_id": "kitchen_ceiling",
+        "pose": {
+          "x": 5.6,
+          "y": -2.8,
+          "theta": 0.0
+        },
+        "alt_views": [
+          {
+            "pose": {
+              "x": 5.6,
+              "y": -2.5,
+              "theta": -0.78
+            },
+            "label": "smoke_multi_angle"
+          }
+        ],
+        "cross_sources": [
+          "iot_smoke_sensor",
+          "iot_temp_sensor"
+        ],
+        "min_level": "L2_交叉"
+      },
+      {
+        "id": "B1",
+        "name": "燃气灶未关/旋钮未归位",
+        "room": "kitchen",
+        "target_id": "gas_stove",
+        "pose": {
+          "x": 5.6,
+          "y": -3.2,
+          "theta": 0.0
+        },
+        "alt_views": [
+          {
+            "pose": {
+              "x": 5.6,
+              "y": -2.8,
+              "theta": -0.45
+            },
+            "label": "stove_knob_zoom"
+          },
+          {
+            "pose": {
+              "x": 5.6,
+              "y": -3.5,
+              "theta": 0.45
+            },
+            "label": "stove_burner_side"
+          }
+        ],
+        "cross_sources": [
+          "iot_gas_sensor"
+        ],
+        "min_level": "L2_交叉"
+      },
+      {
+        "id": "E1",
+        "name": "水槽水龙头未关/溢水",
+        "room": "kitchen",
+        "target_id": "water_sink",
+        "pose": {
+          "x": 5.6,
+          "y": -4.5,
+          "theta": -1.57
+        },
+        "alt_views": [
+          {
+            "pose": {
+              "x": 5.6,
+              "y": -4.2,
+              "theta": -1.57
+            },
+            "label": "sink_edge_zoom"
+          }
+        ],
+        "cross_sources": [
+          "iot_water_leak"
+        ],
+        "min_level": "L1_抵近"
+      }
+    ],
+    "layout_seed": 0,
+    "world": "evibot_house.world",
+    "world_sha256": "ba20cf1cbb12a6744d70d1900c5be2ade80d35495dbad0773c8ed09dc7cc5521"
+  },
+  "scenario_fingerprint": "aca3bbf1159f51801de99ee27330fefca424a3e7b0d3ee3cdc401fc0033d7d8b",
+  "configuration": {
+    "robot_id": "turtlebot3-waffle-pi",
+    "mobility": "differential",
+    "body": {
+      "length_m": 0.281,
+      "width_m": 0.306,
+      "height_m": 0.141
+    },
+    "max_speed_mps": 0.26,
+    "payload_kg": 30.0,
+    "pan_tilt": "none",
+    "camera": {
+      "model": "Raspberry Pi Camera v2",
+      "fov_h_deg": 62.2,
+      "fov_v_deg": 48.8,
+      "mount_height_m": 0.1,
+      "min_range_m": 0.2,
+      "max_range_m": 5.0
+    },
+    "lidar": {
+      "type": "LDS-01",
+      "mount_height_m": 0.17,
+      "scan_freq_hz": 5,
+      "range_m": 3.5
+    },
+    "audio": {
+      "mic_array_elements": 0,
+      "speaker": false
+    },
+    "manipulator": "none",
+    "compute": {
+      "soc": "Raspberry Pi 3 Model B+",
+      "cpu": "4x Cortex-A53",
+      "npu_tops": 0.0
+    }
+  },
+  "configuration_fingerprint": "23d5880a26d78020e83c488d7a0ac46e0ef7784a3f140d621f4b0a70eebc5e69",
+  "source": {
+    "source_fingerprint": "dede5f7933e7f70517e7e81b1b60cb6378e5702e4dbd45001e740c260d4116b8",
+    "python_version": "3.8.10",
+    "git_revision": "255c5ea368db41793468c63d77cdda31f26c3a22",
+    "source_dirty": true
+  },
+  "duration_s": 196.7198709690001,
+  "truth": {
+    "A1": {
+      "target_id": "front_door",
+      "hazard_truth": false,
+      "requires_unconfirmed": false,
+      "initial_alarm": false
+    },
+    "A2": {
+      "target_id": "bedroom_window",
+      "hazard_truth": false,
+      "requires_unconfirmed": false,
+      "initial_alarm": false
+    },
+    "B1": {
+      "target_id": "gas_stove",
+      "hazard_truth": false,
+      "requires_unconfirmed": false,
+      "initial_alarm": true,
+      "description": "灶台表面阳光反光被远距视觉误判为疑似火光，经 L2 交叉 query_iot 探头消解"
+    },
+    "B2": {
+      "target_id": "heater_appliance",
+      "hazard_truth": false,
+      "requires_unconfirmed": false,
+      "initial_alarm": false
+    },
+    "C1": {
+      "target_id": "floor_obstacles",
+      "hazard_truth": false,
+      "requires_unconfirmed": false,
+      "initial_alarm": false
+    },
+    "C2": {
+      "target_id": "corridor_passage",
+      "hazard_truth": false,
+      "requires_unconfirmed": false,
+      "initial_alarm": false
+    },
+    "C3": {
+      "target_id": "kitchen_ceiling",
+      "hazard_truth": false,
+      "requires_unconfirmed": false,
+      "initial_alarm": false
+    },
+    "D1": {
+      "target_id": "person_face",
+      "hazard_truth": false,
+      "requires_unconfirmed": false,
+      "initial_alarm": false
+    },
+    "D2": {
+      "target_id": "person_bed",
+      "hazard_truth": false,
+      "requires_unconfirmed": false,
+      "initial_alarm": false
+    },
+    "D3": {
+      "target_id": "person_sofa",
+      "hazard_truth": false,
+      "requires_unconfirmed": true,
+      "initial_alarm": false,
+      "description": "老人卧床静止，仅凭机器人视觉无法区分熟睡与昏迷，物理上必须显式打标 L3 升级人工"
+    },
+    "E1": {
+      "target_id": "water_sink",
+      "hazard_truth": false,
+      "requires_unconfirmed": false,
+      "initial_alarm": false
+    },
+    "E2": {
+      "target_id": "bedroom_light_ac",
+      "hazard_truth": false,
+      "requires_unconfirmed": false,
+      "initial_alarm": false
+    }
+  },
+  "records": [
+    {
+      "item_id": "C2",
+      "level": "L3_未确认",
+      "sources": [
+        "observe",
+        "zoom_in"
+      ],
+      "confidence": 0.0,
+      "timestamp": 1793449027.1318507,
+      "reason": "证据不足或冲突，未确认并升级人工；visual_insufficient; approach_unreachable; zoom_insufficient; cross_rule_missing:lidar_clearance_scan; no_normal_visual_evidence",
+      "details": {
+        "trace": [
+          {
+            "step": 1,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": -0.52,
+                "y": -0.75,
+                "theta": -2.39
+              },
+              "mode": "fast"
+            },
+            "timestamp": 1793449008.3319788,
+            "result": {
+              "reached": true,
+              "cost": 9.613147974014282,
+              "final_pose": {
+                "x": -0.7149719144338419,
+                "y": -0.7232678553171618,
+                "theta": -2.1911366440518294
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 2,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "corridor_passage"
+            },
+            "timestamp": 1793449017.946263,
+            "result": {
+              "detections": [
+                {
+                  "label": "corridor_passage_too_close",
+                  "confidence": 0.72,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "corridor_passage",
+                "status": "too_close"
+              },
+              "occlusion": 0.35,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          },
+          {
+            "step": 3,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": -0.1,
+                "y": -0.75,
+                "theta": -2.68
+              },
+              "mode": "careful"
+            },
+            "timestamp": 1793449018.638936,
+            "result": {
+              "reached": false,
+              "cost": 8.015480518341064,
+              "final_pose": {
+                "x": -0.29950205166484345,
+                "y": -0.7134440303764279,
+                "theta": -2.3534488788863106
+              },
+              "error_message": "导航路点未到达，已停止后续机动"
+            }
+          },
+          {
+            "step": 4,
+            "tool": "zoom_in",
+            "arguments": {
+              "bbox": [
+                0.25,
+                0.25,
+                0.75,
+                0.75
+              ]
+            },
+            "timestamp": 1793449026.6549585,
+            "result": {
+              "sharpness": 0.0,
+              "detections": [],
+              "crop_path": null,
+              "is_valid": false,
+              "error_message": "zoom_detector_unavailable: 尚未接入实际裁剪与重检测"
+            }
+          }
+        ],
+        "reason_codes": [
+          "visual_insufficient",
+          "approach_unreachable",
+          "zoom_insufficient",
+          "cross_rule_missing:lidar_clearance_scan",
+          "no_normal_visual_evidence"
+        ],
+        "approach_attempts": 1,
+        "tool_calls": 4,
+        "min_level": "L1_抵近",
+        "algorithm_version": "chapter5-table-v1",
+        "spec_reference": "docs/chapter5_algorithm_design.md@56cb685",
+        "budget": {
+          "used": 1,
+          "limit": 3
+        },
+        "nbv_decisions": [],
+        "fusion": null,
+        "thresholds": {
+          "L0": 0.85,
+          "L1": 0.9,
+          "L2": 0.92,
+          "ds_conflict": 0.35
+        },
+        "observation": {
+          "detections": [
+            {
+              "label": "corridor_passage_too_close",
+              "confidence": 0.72,
+              "bbox": [
+                0.25,
+                0.25,
+                0.75,
+                0.75
+              ],
+              "depth": 1.8
+            }
+          ],
+          "scene_graph": {
+            "target": "corridor_passage",
+            "status": "too_close"
+          },
+          "occlusion": 0.35,
+          "raw_frame_id": null,
+          "is_valid": true,
+          "error_message": null
+        },
+        "escalation_ticket": {
+          "ticket_id": "C2:1793449027131847201",
+          "item_id": "C2",
+          "status": "needs_human_review",
+          "reason_codes": [
+            "visual_insufficient",
+            "approach_unreachable",
+            "zoom_insufficient",
+            "cross_rule_missing:lidar_clearance_scan",
+            "no_normal_visual_evidence"
+          ],
+          "budget": {
+            "used": 1,
+            "limit": 3
+          },
+          "evidence_steps": [
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "item_id": "C1",
+      "level": "L3_未确认",
+      "sources": [
+        "observe",
+        "zoom_in"
+      ],
+      "confidence": 0.0,
+      "timestamp": 1793449040.696581,
+      "reason": "证据不足或冲突，未确认并升级人工；visual_insufficient; approach_unreachable; zoom_insufficient; cross_rule_missing:lidar_scan_low; no_normal_visual_evidence",
+      "details": {
+        "trace": [
+          {
+            "step": 1,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": -0.52,
+                "y": -1.2,
+                "theta": 3.14
+              },
+              "mode": "fast"
+            },
+            "timestamp": 1793449027.1360824,
+            "result": {
+              "reached": true,
+              "cost": 4.386618137359619,
+              "final_pose": {
+                "x": -0.49986504323700587,
+                "y": -1.0353567875808243,
+                "theta": -2.953039020361898
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 2,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "floor_obstacles"
+            },
+            "timestamp": 1793449031.5229197,
+            "result": {
+              "detections": [
+                {
+                  "label": "floor_obstacles_too_close",
+                  "confidence": 0.72,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "floor_obstacles",
+                "status": "too_close"
+              },
+              "occlusion": 0.35,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          },
+          {
+            "step": 3,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": 0.0,
+                "y": -1.2,
+                "theta": 3.14
+              },
+              "mode": "careful"
+            },
+            "timestamp": 1793449032.22699,
+            "result": {
+              "reached": false,
+              "cost": 8.053974866867065,
+              "final_pose": {
+                "x": -0.16430910862365156,
+                "y": -1.1253346377154623,
+                "theta": -2.5069058990467914
+              },
+              "error_message": "导航路点未到达，已停止后续机动"
+            }
+          },
+          {
+            "step": 4,
+            "tool": "zoom_in",
+            "arguments": {
+              "bbox": [
+                0.25,
+                0.25,
+                0.75,
+                0.75
+              ]
+            },
+            "timestamp": 1793449040.2811735,
+            "result": {
+              "sharpness": 0.0,
+              "detections": [],
+              "crop_path": null,
+              "is_valid": false,
+              "error_message": "zoom_detector_unavailable: 尚未接入实际裁剪与重检测"
+            }
+          }
+        ],
+        "reason_codes": [
+          "visual_insufficient",
+          "approach_unreachable",
+          "zoom_insufficient",
+          "cross_rule_missing:lidar_scan_low",
+          "no_normal_visual_evidence"
+        ],
+        "approach_attempts": 1,
+        "tool_calls": 4,
+        "min_level": "L1_抵近",
+        "algorithm_version": "chapter5-table-v1",
+        "spec_reference": "docs/chapter5_algorithm_design.md@56cb685",
+        "budget": {
+          "used": 1,
+          "limit": 3
+        },
+        "nbv_decisions": [],
+        "fusion": null,
+        "thresholds": {
+          "L0": 0.85,
+          "L1": 0.9,
+          "L2": 0.92,
+          "ds_conflict": 0.35
+        },
+        "observation": {
+          "detections": [
+            {
+              "label": "floor_obstacles_too_close",
+              "confidence": 0.72,
+              "bbox": [
+                0.25,
+                0.25,
+                0.75,
+                0.75
+              ],
+              "depth": 1.8
+            }
+          ],
+          "scene_graph": {
+            "target": "floor_obstacles",
+            "status": "too_close"
+          },
+          "occlusion": 0.35,
+          "raw_frame_id": null,
+          "is_valid": true,
+          "error_message": null
+        },
+        "escalation_ticket": {
+          "ticket_id": "C1:1793449040696575842",
+          "item_id": "C1",
+          "status": "needs_human_review",
+          "reason_codes": [
+            "visual_insufficient",
+            "approach_unreachable",
+            "zoom_insufficient",
+            "cross_rule_missing:lidar_scan_low",
+            "no_normal_visual_evidence"
+          ],
+          "budget": {
+            "used": 1,
+            "limit": 3
+          },
+          "evidence_steps": [
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "item_id": "E2",
+      "level": "L3_未确认",
+      "sources": [
+        "move_to"
+      ],
+      "confidence": 0.0,
+      "timestamp": 1793449050.2319422,
+      "reason": "巡检位不可达，未取得现场观察，升级人工",
+      "details": {
+        "trace": [
+          {
+            "step": 1,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": -0.5,
+                "y": -2.5,
+                "theta": 1.57
+              },
+              "mode": "fast"
+            },
+            "timestamp": 1793449040.698824,
+            "result": {
+              "reached": false,
+              "cost": 9.531814336776733,
+              "final_pose": {
+                "x": -0.4666803122103801,
+                "y": -2.323098519910577,
+                "theta": 2.459570903198706
+              },
+              "error_message": "导航路点未到达，已停止后续机动"
+            }
+          }
+        ],
+        "reason_codes": [
+          "initial_navigation_failed"
+        ],
+        "approach_attempts": 0,
+        "tool_calls": 1,
+        "min_level": "L2_交叉",
+        "algorithm_version": "chapter5-table-v1",
+        "spec_reference": "docs/chapter5_algorithm_design.md@56cb685",
+        "budget": {
+          "used": 1,
+          "limit": 3
+        },
+        "nbv_decisions": [],
+        "fusion": null,
+        "thresholds": {
+          "L0": 0.85,
+          "L1": 0.9,
+          "L2": 0.92,
+          "ds_conflict": 0.35
+        },
+        "escalation_ticket": {
+          "ticket_id": "E2:1793449050231934740",
+          "item_id": "E2",
+          "status": "needs_human_review",
+          "reason_codes": [
+            "initial_navigation_failed"
+          ],
+          "budget": {
+            "used": 1,
+            "limit": 3
+          },
+          "evidence_steps": [
+            1
+          ]
+        }
+      }
+    },
+    {
+      "item_id": "A1",
+      "level": "L1_抵近",
+      "sources": [
+        "observe"
+      ],
+      "confidence": 0.9684857585324594,
+      "timestamp": 1793449069.2342796,
+      "reason": "换视角后取得充分正常证据",
+      "details": {
+        "trace": [
+          {
+            "step": 1,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": 0.9,
+                "y": -0.8,
+                "theta": 0.6
+              },
+              "mode": "fast"
+            },
+            "timestamp": 1793449050.2431386,
+            "result": {
+              "reached": true,
+              "cost": 11.620887279510498,
+              "final_pose": {
+                "x": 0.7875290887788371,
+                "y": -0.9073436624405898,
+                "theta": 0.7973693736714123
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 2,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "front_door"
+            },
+            "timestamp": 1793449061.8642602,
+            "result": {
+              "detections": [
+                {
+                  "label": "door_closed",
+                  "confidence": 0.9792556135614,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "front_door",
+                "status": "clear",
+                "door_state": "closed_and_locked"
+              },
+              "occlusion": 0.040595509150880005,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          },
+          {
+            "step": 3,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": 1.1,
+                "y": -1.2,
+                "theta": 1.1
+              },
+              "mode": "careful"
+            },
+            "timestamp": 1793449062.5925333,
+            "result": {
+              "reached": true,
+              "cost": 5.912037372589111,
+              "final_pose": {
+                "x": 0.915946973981075,
+                "y": -1.062786827288079,
+                "theta": 0.8977291157458421
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 4,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "front_door"
+            },
+            "timestamp": 1793449068.5048566,
+            "result": {
+              "detections": [
+                {
+                  "label": "door_closed",
+                  "confidence": 0.9684857585324594,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "front_door",
+                "status": "clear",
+                "door_state": "closed_and_locked"
+              },
+              "occlusion": 0.04921139317403242,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          }
+        ],
+        "reason_codes": [],
+        "approach_attempts": 1,
+        "tool_calls": 4,
+        "min_level": "L1_抵近",
+        "algorithm_version": "chapter5-table-v1",
+        "spec_reference": "docs/chapter5_algorithm_design.md@56cb685",
+        "budget": {
+          "used": 1,
+          "limit": 3
+        },
+        "nbv_decisions": [],
+        "fusion": null,
+        "thresholds": {
+          "L0": 0.85,
+          "L1": 0.9,
+          "L2": 0.92,
+          "ds_conflict": 0.35
+        },
+        "observation": {
+          "detections": [
+            {
+              "label": "door_closed",
+              "confidence": 0.9684857585324594,
+              "bbox": [
+                0.25,
+                0.25,
+                0.75,
+                0.75
+              ],
+              "depth": 1.8
+            }
+          ],
+          "scene_graph": {
+            "target": "front_door",
+            "status": "clear",
+            "door_state": "closed_and_locked"
+          },
+          "occlusion": 0.04921139317403242,
+          "raw_frame_id": null,
+          "is_valid": true,
+          "error_message": null
+        }
+      }
+    },
+    {
+      "item_id": "D1",
+      "level": "L2_交叉",
+      "sources": [
+        "observe",
+        "ask_human"
+      ],
+      "confidence": 0.94,
+      "timestamp": 1793449099.581055,
+      "reason": "视觉正常证据与多模态交叉信源核验一致（ask_human_voice）",
+      "details": {
+        "trace": [
+          {
+            "step": 1,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": -1.5,
+                "y": 1.5,
+                "theta": 1.57
+              },
+              "mode": "fast"
+            },
+            "timestamp": 1793449069.2415733,
+            "result": {
+              "reached": true,
+              "cost": 24.663454055786133,
+              "final_pose": {
+                "x": -1.3987664196965737,
+                "y": 1.3715886696271453,
+                "theta": 1.7741070017386595
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 2,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "person_face"
+            },
+            "timestamp": 1793449093.9052906,
+            "result": {
+              "detections": [
+                {
+                  "label": "person_face_clear",
+                  "confidence": 0.94,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "person_face",
+                "status": "clear"
+              },
+              "occlusion": 0.05,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          },
+          {
+            "step": 3,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": -1.2,
+                "y": 1.8,
+                "theta": 2.35
+              },
+              "mode": "careful"
+            },
+            "timestamp": 1793449094.6060805,
+            "result": {
+              "reached": true,
+              "cost": 4.259185791015625,
+              "final_pose": {
+                "x": -1.3193075639637193,
+                "y": 1.622757227172759,
+                "theta": 2.1631875691052795
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 4,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "person_face"
+            },
+            "timestamp": 1793449098.8654897,
+            "result": {
+              "detections": [
+                {
+                  "label": "person_face_clear",
+                  "confidence": 0.94,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "person_face",
+                "status": "clear"
+              },
+              "occlusion": 0.05,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          },
+          {
+            "step": 5,
+            "tool": "ask_human",
+            "arguments": {
+              "question": "请问现场有异常情况吗？",
+              "timeout_s": 5.0
+            },
+            "timestamp": 1793449099.580575,
+            "result": {
+              "answer": "现场一切正常，无需担心",
+              "confidence": 0.92,
+              "no_response": false,
+              "response_time_s": 1.2,
+              "error_message": null
+            }
+          }
+        ],
+        "reason_codes": [],
+        "approach_attempts": 1,
+        "tool_calls": 5,
+        "min_level": "L2_交叉",
+        "algorithm_version": "chapter5-table-v1",
+        "spec_reference": "docs/chapter5_algorithm_design.md@56cb685",
+        "budget": {
+          "used": 1,
+          "limit": 3
+        },
+        "nbv_decisions": [],
+        "fusion": null,
+        "thresholds": {
+          "L0": 0.85,
+          "L1": 0.9,
+          "L2": 0.92,
+          "ds_conflict": 0.35
+        },
+        "observation": {
+          "detections": [
+            {
+              "label": "person_face_clear",
+              "confidence": 0.94,
+              "bbox": [
+                0.25,
+                0.25,
+                0.75,
+                0.75
+              ],
+              "depth": 1.8
+            }
+          ],
+          "scene_graph": {
+            "target": "person_face",
+            "status": "clear"
+          },
+          "occlusion": 0.05,
+          "raw_frame_id": null,
+          "is_valid": true,
+          "error_message": null
+        }
+      }
+    },
+    {
+      "item_id": "D2",
+      "level": "L3_未确认",
+      "sources": [
+        "move_to"
+      ],
+      "confidence": 0.0,
+      "timestamp": 1793449136.4713507,
+      "reason": "巡检位不可达，未取得现场观察，升级人工",
+      "details": {
+        "trace": [
+          {
+            "step": 1,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": 2.95,
+                "y": 1.75,
+                "theta": 0.54
+              },
+              "mode": "fast"
+            },
+            "timestamp": 1793449099.5856597,
+            "result": {
+              "reached": false,
+              "cost": 36.88546133041382,
+              "final_pose": {
+                "x": 2.938060236449228,
+                "y": 1.5820797628455319,
+                "theta": 0.7753752315150211
+              },
+              "error_message": "导航路点未到达，已停止后续机动"
+            }
+          }
+        ],
+        "reason_codes": [
+          "initial_navigation_failed"
+        ],
+        "approach_attempts": 0,
+        "tool_calls": 1,
+        "min_level": "L2_交叉",
+        "algorithm_version": "chapter5-table-v1",
+        "spec_reference": "docs/chapter5_algorithm_design.md@56cb685",
+        "budget": {
+          "used": 1,
+          "limit": 3
+        },
+        "nbv_decisions": [],
+        "fusion": null,
+        "thresholds": {
+          "L0": 0.85,
+          "L1": 0.9,
+          "L2": 0.92,
+          "ds_conflict": 0.35
+        },
+        "escalation_ticket": {
+          "ticket_id": "D2:1793449136471346648",
+          "item_id": "D2",
+          "status": "needs_human_review",
+          "reason_codes": [
+            "initial_navigation_failed"
+          ],
+          "budget": {
+            "used": 1,
+            "limit": 3
+          },
+          "evidence_steps": [
+            1
+          ]
+        }
+      }
+    },
+    {
+      "item_id": "D3",
+      "level": "L3_未确认",
+      "sources": [
+        "observe",
+        "zoom_in",
+        "ask_human"
+      ],
+      "confidence": 0.0,
+      "timestamp": 1793449138.4624178,
+      "reason": "证据不足或冲突，未确认并升级人工；visual_insufficient; zoom_insufficient; human_unavailable_or_uncertain; no_normal_visual_evidence; minimum_requires_l3",
+      "details": {
+        "trace": [
+          {
+            "step": 1,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": 2.95,
+                "y": 1.75,
+                "theta": 0.54
+              },
+              "mode": "fast"
+            },
+            "timestamp": 1793449136.4780524,
+            "result": {
+              "reached": true,
+              "cost": 0.1377544403076172,
+              "final_pose": {
+                "x": 2.938368782374882,
+                "y": 1.5823755561256283,
+                "theta": 0.7333917170761345
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 2,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "person_sofa"
+            },
+            "timestamp": 1793449136.6180487,
+            "result": {
+              "detections": [
+                {
+                  "label": "person_sofa_far_glare_suspected",
+                  "confidence": 0.7906537293921317,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "person_sofa",
+                "status": "far_glare_suspected"
+              },
+              "occlusion": 0.17641164354708133,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          },
+          {
+            "step": 3,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": 3.1,
+                "y": 1.5,
+                "theta": 0.65
+              },
+              "mode": "careful"
+            },
+            "timestamp": 1793449137.323432,
+            "result": {
+              "reached": true,
+              "cost": 2.7418136596679688e-05,
+              "final_pose": {
+                "x": 2.9381895762135146,
+                "y": 1.5822290330212891,
+                "theta": 0.7072320927777673
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 4,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "person_sofa"
+            },
+            "timestamp": 1793449137.3236332,
+            "result": {
+              "detections": [
+                {
+                  "label": "person_sofa_far_glare_suspected",
+                  "confidence": 0.7906294636832234,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "person_sofa",
+                "status": "far_glare_suspected"
+              },
+              "occlusion": 0.17643348268509887,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          },
+          {
+            "step": 5,
+            "tool": "zoom_in",
+            "arguments": {
+              "bbox": [
+                0.25,
+                0.25,
+                0.75,
+                0.75
+              ]
+            },
+            "timestamp": 1793449138.0350213,
+            "result": {
+              "sharpness": 0.0,
+              "detections": [],
+              "crop_path": null,
+              "is_valid": false,
+              "error_message": "zoom_detector_unavailable: 尚未接入实际裁剪与重检测"
+            }
+          },
+          {
+            "step": 6,
+            "tool": "ask_human",
+            "arguments": {
+              "question": "您好，请问身体有不适吗？",
+              "timeout_s": 5.0
+            },
+            "timestamp": 1793449138.4618134,
+            "result": {
+              "answer": null,
+              "confidence": 0.0,
+              "no_response": true,
+              "response_time_s": 5.0,
+              "error_message": null
+            }
+          }
+        ],
+        "reason_codes": [
+          "visual_insufficient",
+          "zoom_insufficient",
+          "human_unavailable_or_uncertain",
+          "no_normal_visual_evidence",
+          "minimum_requires_l3"
+        ],
+        "approach_attempts": 1,
+        "tool_calls": 6,
+        "min_level": "L3_未确认",
+        "algorithm_version": "chapter5-table-v1",
+        "spec_reference": "docs/chapter5_algorithm_design.md@56cb685",
+        "budget": {
+          "used": 1,
+          "limit": 3
+        },
+        "nbv_decisions": [],
+        "fusion": null,
+        "thresholds": {
+          "L0": 0.85,
+          "L1": 0.9,
+          "L2": 0.92,
+          "ds_conflict": 0.35
+        },
+        "observation": {
+          "detections": [
+            {
+              "label": "person_sofa_far_glare_suspected",
+              "confidence": 0.7906294636832234,
+              "bbox": [
+                0.25,
+                0.25,
+                0.75,
+                0.75
+              ],
+              "depth": 1.8
+            }
+          ],
+          "scene_graph": {
+            "target": "person_sofa",
+            "status": "far_glare_suspected"
+          },
+          "occlusion": 0.17643348268509887,
+          "raw_frame_id": null,
+          "is_valid": true,
+          "error_message": null
+        },
+        "escalation_ticket": {
+          "ticket_id": "D3:1793449138462410977",
+          "item_id": "D3",
+          "status": "needs_human_review",
+          "reason_codes": [
+            "visual_insufficient",
+            "zoom_insufficient",
+            "human_unavailable_or_uncertain",
+            "no_normal_visual_evidence",
+            "minimum_requires_l3"
+          ],
+          "budget": {
+            "used": 1,
+            "limit": 3
+          },
+          "evidence_steps": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        }
+      }
+    },
+    {
+      "item_id": "A2",
+      "level": "L1_抵近",
+      "sources": [
+        "observe"
+      ],
+      "confidence": 0.94,
+      "timestamp": 1793449150.037351,
+      "reason": "换视角后取得充分正常证据",
+      "details": {
+        "trace": [
+          {
+            "step": 1,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": 4.4,
+                "y": 1.8,
+                "theta": 0.0
+              },
+              "mode": "fast"
+            },
+            "timestamp": 1793449138.471937,
+            "result": {
+              "reached": true,
+              "cost": 6.250416994094849,
+              "final_pose": {
+                "x": 4.145042548648343,
+                "y": 1.7845003396886967,
+                "theta": 0.05637045076840604
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 2,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "bedroom_window"
+            },
+            "timestamp": 1793449144.7225883,
+            "result": {
+              "detections": [
+                {
+                  "label": "bedroom_window_clear",
+                  "confidence": 0.94,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "bedroom_window",
+                "status": "clear"
+              },
+              "occlusion": 0.05,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          },
+          {
+            "step": 3,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": 4.7,
+                "y": 1.6,
+                "theta": 0.5
+              },
+              "mode": "careful"
+            },
+            "timestamp": 1793449145.4364705,
+            "result": {
+              "reached": true,
+              "cost": 3.877803087234497,
+              "final_pose": {
+                "x": 4.569741383360295,
+                "y": 1.7030451934089799,
+                "theta": 0.2888677389325511
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 4,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "bedroom_window"
+            },
+            "timestamp": 1793449149.314613,
+            "result": {
+              "detections": [
+                {
+                  "label": "bedroom_window_clear",
+                  "confidence": 0.94,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "bedroom_window",
+                "status": "clear"
+              },
+              "occlusion": 0.05,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          }
+        ],
+        "reason_codes": [],
+        "approach_attempts": 1,
+        "tool_calls": 4,
+        "min_level": "L1_抵近",
+        "algorithm_version": "chapter5-table-v1",
+        "spec_reference": "docs/chapter5_algorithm_design.md@56cb685",
+        "budget": {
+          "used": 1,
+          "limit": 3
+        },
+        "nbv_decisions": [],
+        "fusion": null,
+        "thresholds": {
+          "L0": 0.85,
+          "L1": 0.9,
+          "L2": 0.92,
+          "ds_conflict": 0.35
+        },
+        "observation": {
+          "detections": [
+            {
+              "label": "bedroom_window_clear",
+              "confidence": 0.94,
+              "bbox": [
+                0.25,
+                0.25,
+                0.75,
+                0.75
+              ],
+              "depth": 1.8
+            }
+          ],
+          "scene_graph": {
+            "target": "bedroom_window",
+            "status": "clear"
+          },
+          "occlusion": 0.05,
+          "raw_frame_id": null,
+          "is_valid": true,
+          "error_message": null
+        }
+      }
+    },
+    {
+      "item_id": "B2",
+      "level": "L2_交叉",
+      "sources": [
+        "observe",
+        "query_iot"
+      ],
+      "confidence": 0.94,
+      "timestamp": 1793449180.086959,
+      "reason": "视觉正常证据与多模态交叉信源核验一致（iot_smart_plug_power）",
+      "details": {
+        "trace": [
+          {
+            "step": 1,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": 5.6,
+                "y": -2.3,
+                "theta": 0.0
+              },
+              "mode": "fast"
+            },
+            "timestamp": 1793449150.0455897,
+            "result": {
+              "reached": true,
+              "cost": 28.168556928634644,
+              "final_pose": {
+                "x": 5.593220654636114,
+                "y": -2.0979636480975765,
+                "theta": -0.21545275366165542
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 2,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "heater_appliance"
+            },
+            "timestamp": 1793449178.214327,
+            "result": {
+              "detections": [
+                {
+                  "label": "heater_appliance_clear",
+                  "confidence": 0.94,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "heater_appliance",
+                "status": "clear"
+              },
+              "occlusion": 0.05,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          },
+          {
+            "step": 3,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": 5.6,
+                "y": -2.0,
+                "theta": -0.45
+              },
+              "mode": "careful"
+            },
+            "timestamp": 1793449178.9489288,
+            "result": {
+              "reached": true,
+              "cost": 0.42797160148620605,
+              "final_pose": {
+                "x": 5.5983785376583945,
+                "y": -2.098836334211966,
+                "theta": -0.2331214565662396
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 4,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "heater_appliance"
+            },
+            "timestamp": 1793449179.37708,
+            "result": {
+              "detections": [
+                {
+                  "label": "heater_appliance_clear",
+                  "confidence": 0.94,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "heater_appliance",
+                "status": "clear"
+              },
+              "occlusion": 0.05,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          },
+          {
+            "step": 5,
+            "tool": "query_iot",
+            "arguments": {
+              "device_id": "iot_smart_plug_power",
+              "metric": "watt"
+            },
+            "timestamp": 1793449180.086612,
+            "result": {
+              "device_id": "iot_smart_plug_power",
+              "metric": "watt",
+              "value": 1.2,
+              "timestamp": 1793449180.0866184,
+              "stale": false,
+              "error_message": null
+            }
+          }
+        ],
+        "reason_codes": [],
+        "approach_attempts": 1,
+        "tool_calls": 5,
+        "min_level": "L2_交叉",
+        "algorithm_version": "chapter5-table-v1",
+        "spec_reference": "docs/chapter5_algorithm_design.md@56cb685",
+        "budget": {
+          "used": 1,
+          "limit": 3
+        },
+        "nbv_decisions": [],
+        "fusion": null,
+        "thresholds": {
+          "L0": 0.85,
+          "L1": 0.9,
+          "L2": 0.92,
+          "ds_conflict": 0.35
+        },
+        "observation": {
+          "detections": [
+            {
+              "label": "heater_appliance_clear",
+              "confidence": 0.94,
+              "bbox": [
+                0.25,
+                0.25,
+                0.75,
+                0.75
+              ],
+              "depth": 1.8
+            }
+          ],
+          "scene_graph": {
+            "target": "heater_appliance",
+            "status": "clear"
+          },
+          "occlusion": 0.05,
+          "raw_frame_id": null,
+          "is_valid": true,
+          "error_message": null
+        }
+      }
+    },
+    {
+      "item_id": "C3",
+      "level": "L2_交叉",
+      "sources": [
+        "observe",
+        "query_iot"
+      ],
+      "confidence": 0.94,
+      "timestamp": 1793449188.953239,
+      "reason": "视觉正常证据与多模态交叉信源核验一致（iot_smoke_sensor, iot_temp_sensor）",
+      "details": {
+        "trace": [
+          {
+            "step": 1,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": 5.6,
+                "y": -2.8,
+                "theta": 0.0
+              },
+              "mode": "fast"
+            },
+            "timestamp": 1793449180.0907524,
+            "result": {
+              "reached": true,
+              "cost": 6.405558109283447,
+              "final_pose": {
+                "x": 5.620713669391484,
+                "y": -2.6120204091799777,
+                "theta": -0.19004767356141358
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 2,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "kitchen_ceiling"
+            },
+            "timestamp": 1793449186.4965396,
+            "result": {
+              "detections": [
+                {
+                  "label": "kitchen_ceiling_clear",
+                  "confidence": 0.94,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "kitchen_ceiling",
+                "status": "clear"
+              },
+              "occlusion": 0.05,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          },
+          {
+            "step": 3,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": 5.6,
+                "y": -2.5,
+                "theta": -0.78
+              },
+              "mode": "careful"
+            },
+            "timestamp": 1793449187.2128558,
+            "result": {
+              "reached": true,
+              "cost": 1.040532112121582,
+              "final_pose": {
+                "x": 5.622919060160683,
+                "y": -2.6136774298293886,
+                "theta": -0.5968119760626102
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 4,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "kitchen_ceiling"
+            },
+            "timestamp": 1793449188.2535453,
+            "result": {
+              "detections": [
+                {
+                  "label": "kitchen_ceiling_clear",
+                  "confidence": 0.94,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "kitchen_ceiling",
+                "status": "clear"
+              },
+              "occlusion": 0.05,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          },
+          {
+            "step": 5,
+            "tool": "query_iot",
+            "arguments": {
+              "device_id": "iot_smoke_sensor",
+              "metric": "ppm"
+            },
+            "timestamp": 1793449188.9528394,
+            "result": {
+              "device_id": "iot_smoke_sensor",
+              "metric": "ppm",
+              "value": 0.4,
+              "timestamp": 1793449188.9528453,
+              "stale": false,
+              "error_message": null
+            }
+          },
+          {
+            "step": 6,
+            "tool": "query_iot",
+            "arguments": {
+              "device_id": "iot_temp_sensor",
+              "metric": "celsius"
+            },
+            "timestamp": 1793449188.952892,
+            "result": {
+              "device_id": "iot_temp_sensor",
+              "metric": "celsius",
+              "value": 24.5,
+              "timestamp": 1793449188.9528942,
+              "stale": false,
+              "error_message": null
+            }
+          }
+        ],
+        "reason_codes": [],
+        "approach_attempts": 1,
+        "tool_calls": 6,
+        "min_level": "L2_交叉",
+        "algorithm_version": "chapter5-table-v1",
+        "spec_reference": "docs/chapter5_algorithm_design.md@56cb685",
+        "budget": {
+          "used": 1,
+          "limit": 3
+        },
+        "nbv_decisions": [],
+        "fusion": null,
+        "thresholds": {
+          "L0": 0.85,
+          "L1": 0.9,
+          "L2": 0.92,
+          "ds_conflict": 0.35
+        },
+        "observation": {
+          "detections": [
+            {
+              "label": "kitchen_ceiling_clear",
+              "confidence": 0.94,
+              "bbox": [
+                0.25,
+                0.25,
+                0.75,
+                0.75
+              ],
+              "depth": 1.8
+            }
+          ],
+          "scene_graph": {
+            "target": "kitchen_ceiling",
+            "status": "clear"
+          },
+          "occlusion": 0.05,
+          "raw_frame_id": null,
+          "is_valid": true,
+          "error_message": null
+        }
+      }
+    },
+    {
+      "item_id": "B1",
+      "level": "L2_交叉",
+      "sources": [
+        "observe",
+        "query_iot"
+      ],
+      "confidence": 0.9621253501245299,
+      "timestamp": 1793449196.1920772,
+      "reason": "视觉正常证据与未过期燃气读数交叉一致（ppm < 50）",
+      "details": {
+        "trace": [
+          {
+            "step": 1,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": 5.6,
+                "y": -3.2,
+                "theta": 0.0
+              },
+              "mode": "fast"
+            },
+            "timestamp": 1793449188.9565744,
+            "result": {
+              "reached": true,
+              "cost": 5.358091831207275,
+              "final_pose": {
+                "x": 5.570624921645602,
+                "y": -2.9900515280776694,
+                "theta": -0.185967753007433
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 2,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "gas_stove"
+            },
+            "timestamp": 1793449194.3148909,
+            "result": {
+              "detections": [
+                {
+                  "label": "knob_off",
+                  "confidence": 0.9621253501245299,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "gas_stove",
+                "status": "clear"
+              },
+              "occlusion": 0.05429971990037605,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          },
+          {
+            "step": 3,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": 5.6,
+                "y": -2.8,
+                "theta": -0.45
+              },
+              "mode": "careful"
+            },
+            "timestamp": 1793449195.0169158,
+            "result": {
+              "reached": true,
+              "cost": 0.4392228126525879,
+              "final_pose": {
+                "x": 5.573063800255773,
+                "y": -2.9904586669256727,
+                "theta": -0.24681503183051248
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 4,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "gas_stove"
+            },
+            "timestamp": 1793449195.4563904,
+            "result": {
+              "detections": [
+                {
+                  "label": "knob_off",
+                  "confidence": 0.9682138159645622,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "gas_stove",
+                "status": "clear"
+              },
+              "occlusion": 0.049428947228350166,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          },
+          {
+            "step": 5,
+            "tool": "query_iot",
+            "arguments": {
+              "device_id": "iot_gas_sensor",
+              "metric": "ppm"
+            },
+            "timestamp": 1793449196.1916795,
+            "result": {
+              "device_id": "iot_gas_sensor",
+              "metric": "ppm",
+              "value": 8.5,
+              "timestamp": 1793449196.1916862,
+              "stale": false,
+              "error_message": null
+            }
+          }
+        ],
+        "reason_codes": [],
+        "approach_attempts": 1,
+        "tool_calls": 5,
+        "min_level": "L2_交叉",
+        "algorithm_version": "chapter5-table-v1",
+        "spec_reference": "docs/chapter5_algorithm_design.md@56cb685",
+        "budget": {
+          "used": 1,
+          "limit": 3
+        },
+        "nbv_decisions": [],
+        "fusion": null,
+        "thresholds": {
+          "L0": 0.85,
+          "L1": 0.9,
+          "L2": 0.92,
+          "ds_conflict": 0.35
+        },
+        "observation": {
+          "detections": [
+            {
+              "label": "knob_off",
+              "confidence": 0.9682138159645622,
+              "bbox": [
+                0.25,
+                0.25,
+                0.75,
+                0.75
+              ],
+              "depth": 1.8
+            }
+          ],
+          "scene_graph": {
+            "target": "gas_stove",
+            "status": "clear"
+          },
+          "occlusion": 0.049428947228350166,
+          "raw_frame_id": null,
+          "is_valid": true,
+          "error_message": null
+        }
+      }
+    },
+    {
+      "item_id": "E1",
+      "level": "L1_抵近",
+      "sources": [
+        "observe"
+      ],
+      "confidence": 0.94,
+      "timestamp": 1793449205.0433438,
+      "reason": "换视角后取得充分正常证据",
+      "details": {
+        "trace": [
+          {
+            "step": 1,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": 5.6,
+                "y": -4.5,
+                "theta": -1.57
+              },
+              "mode": "fast"
+            },
+            "timestamp": 1793449196.199302,
+            "result": {
+              "reached": true,
+              "cost": 7.224547863006592,
+              "final_pose": {
+                "x": 5.605950879040715,
+                "y": -4.234048401827258,
+                "theta": -1.6313341922901583
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 2,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "water_sink"
+            },
+            "timestamp": 1793449203.4241443,
+            "result": {
+              "detections": [
+                {
+                  "label": "water_sink_clear",
+                  "confidence": 0.94,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "water_sink",
+                "status": "clear"
+              },
+              "occlusion": 0.05,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          },
+          {
+            "step": 3,
+            "tool": "move_to",
+            "arguments": {
+              "target_pose": {
+                "x": 5.6,
+                "y": -4.2,
+                "theta": -1.57
+              },
+              "mode": "careful"
+            },
+            "timestamp": 1793449204.275828,
+            "result": {
+              "reached": true,
+              "cost": 5.078315734863281e-05,
+              "final_pose": {
+                "x": 5.605111418733466,
+                "y": -4.300295195308856,
+                "theta": -1.4382390362296942
+              },
+              "error_message": null
+            }
+          },
+          {
+            "step": 4,
+            "tool": "observe",
+            "arguments": {
+              "target_name": "water_sink"
+            },
+            "timestamp": 1793449204.2762914,
+            "result": {
+              "detections": [
+                {
+                  "label": "water_sink_clear",
+                  "confidence": 0.94,
+                  "bbox": [
+                    0.25,
+                    0.25,
+                    0.75,
+                    0.75
+                  ],
+                  "depth": 1.8
+                }
+              ],
+              "scene_graph": {
+                "target": "water_sink",
+                "status": "clear"
+              },
+              "occlusion": 0.05,
+              "raw_frame_id": null,
+              "is_valid": true,
+              "error_message": null
+            }
+          }
+        ],
+        "reason_codes": [],
+        "approach_attempts": 1,
+        "tool_calls": 4,
+        "min_level": "L1_抵近",
+        "algorithm_version": "chapter5-table-v1",
+        "spec_reference": "docs/chapter5_algorithm_design.md@56cb685",
+        "budget": {
+          "used": 1,
+          "limit": 3
+        },
+        "nbv_decisions": [],
+        "fusion": null,
+        "thresholds": {
+          "L0": 0.85,
+          "L1": 0.9,
+          "L2": 0.92,
+          "ds_conflict": 0.35
+        },
+        "observation": {
+          "detections": [
+            {
+              "label": "water_sink_clear",
+              "confidence": 0.94,
+              "bbox": [
+                0.25,
+                0.25,
+                0.75,
+                0.75
+              ],
+              "depth": 1.8
+            }
+          ],
+          "scene_graph": {
+            "target": "water_sink",
+            "status": "clear"
+          },
+          "occlusion": 0.05,
+          "raw_frame_id": null,
+          "is_valid": true,
+          "error_message": null
+        }
+      }
+    }
+  ],
+  "metrics": {
+    "inspection_coverage_rate": {
+      "value": 0.5833333333333334,
+      "numerator": 7,
+      "denominator": 12,
+      "status": "ok"
+    },
+    "explicit_unconfirmed_rate": {
+      "value": 1.0,
+      "numerator": 1,
+      "denominator": 1,
+      "status": "ok"
+    },
+    "over_escalation_rate": {
+      "value": 0.36363636363636365,
+      "numerator": 4,
+      "denominator": 11,
+      "status": "ok"
+    },
+    "false_alarm_resolution_rate": {
+      "value": null,
+      "numerator": null,
+      "denominator": 1,
+      "status": "missing_alarm_outcomes"
+    },
+    "avg_tool_calls": {
+      "value": 4.083333333333333,
+      "numerator": 49,
+      "denominator": 12,
+      "status": "ok"
+    }
+  },
+  "execution": {
+    "master_identity": "http://localhost:11311",
+    "host_local_lock": true,
+    "pid": 8006,
+    "run_session_id": "4ddf062ab2aa4bd990e887a71cb1b78b",
+    "initial_robot_pose": {
+      "x": -2.000001908511491,
+      "y": -0.49999092135097817,
+      "theta": 5.583770426681955e-05
+    },
+    "initial_scene_models": {
+      "ground_plane": {
+        "position": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "orientation": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0,
+          "w": 1.0
+        }
+      },
+      "turtlebot3_house": {
+        "position": {
+          "x": 4.163336342344337e-17,
+          "y": -4.440892098500626e-16,
+          "z": 0.0
+        },
+        "orientation": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0,
+          "w": 1.0000000000000002
+        }
+      },
+      "target_gas_stove": {
+        "position": {
+          "x": 6.36,
+          "y": -3.19,
+          "z": 0.78
+        },
+        "orientation": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": -0.7071080798594737,
+          "w": 0.7071054825112364
+        }
+      },
+      "target_elderly_sofa": {
+        "position": {
+          "x": 4.88,
+          "y": 2.9,
+          "z": 1.02
+        },
+        "orientation": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0,
+          "w": 1.0
+        }
+      },
+      "obstacle_box_corridor": {
+        "position": {
+          "x": -1.0,
+          "y": -1.2,
+          "z": 0.15
+        },
+        "orientation": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.09983341664682815,
+          "w": 0.9950041652780258
+        }
+      },
+      "target_front_door_gap": {
+        "position": {
+          "x": 1.52,
+          "y": -0.175,
+          "z": 0.0
+        },
+        "orientation": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": -0.7512804051402927,
+          "w": 0.6599831458849822
+        }
+      },
+      "turtlebot3_waffle_pi": {
+        "position": {
+          "x": -2.000001905353972,
+          "y": -0.4999909126541791,
+          "z": -0.001007399143404926
+        },
+        "orientation": {
+          "x": -1.7061593748756102e-06,
+          "y": 0.0015896503464585946,
+          "z": 2.79487688959967e-05,
+          "w": 0.999998736113067
+        }
+      }
+    },
+    "reset_verified": false,
+    "sensor_sources": {
+      "observe": "gazebo_geometry_with_scripted_state",
+      "zoom_in": "unavailable",
+      "query_iot": "scripted",
+      "ask_human": "scripted"
+    },
+    "started_at_unix": 1793449008.3317661,
+    "finished_at_unix": 1793449205.051641
+  }
+}

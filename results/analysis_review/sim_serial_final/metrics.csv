@@ -1,0 +1,11 @@
+﻿group_id,mode,algorithm_version,run_id,strategy,seed,metric,value,numerator,denominator,status
+75d6307bb846,ros_gazebo,chapter5-table-v1,4e3723bb7edd4e558f9a381aa4b43381,evidence,0,inspection_coverage_rate,0.5833333333333334,7,12,ok
+75d6307bb846,ros_gazebo,chapter5-table-v1,4e3723bb7edd4e558f9a381aa4b43381,evidence,0,explicit_unconfirmed_rate,1.0,1,1,ok
+75d6307bb846,ros_gazebo,chapter5-table-v1,4e3723bb7edd4e558f9a381aa4b43381,evidence,0,false_alarm_resolution_rate,,,1,missing_alarm_outcomes
+75d6307bb846,ros_gazebo,chapter5-table-v1,4e3723bb7edd4e558f9a381aa4b43381,evidence,0,avg_tool_calls,4.083333333333333,49,12,ok
+75d6307bb846,ros_gazebo,chapter5-table-v1,4e3723bb7edd4e558f9a381aa4b43381,evidence,0,over_escalation_rate,0.36363636363636365,4,11,ok
+75d6307bb846,ros_gazebo,chapter5-table-v1,cd5f8d56f7c74fa7abec63f3202e2c68,fixed_glance,0,inspection_coverage_rate,0.0,0,12,ok
+75d6307bb846,ros_gazebo,chapter5-table-v1,cd5f8d56f7c74fa7abec63f3202e2c68,fixed_glance,0,explicit_unconfirmed_rate,1.0,1,1,ok
+75d6307bb846,ros_gazebo,chapter5-table-v1,cd5f8d56f7c74fa7abec63f3202e2c68,fixed_glance,0,false_alarm_resolution_rate,,,1,missing_alarm_outcomes
+75d6307bb846,ros_gazebo,chapter5-table-v1,cd5f8d56f7c74fa7abec63f3202e2c68,fixed_glance,0,avg_tool_calls,1.75,21,12,ok
+75d6307bb846,ros_gazebo,chapter5-table-v1,cd5f8d56f7c74fa7abec63f3202e2c68,fixed_glance,0,over_escalation_rate,1.0,11,11,ok

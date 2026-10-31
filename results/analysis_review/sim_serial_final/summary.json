@@ -1,0 +1,225 @@
+{
+  "schema_version": 3,
+  "groups": [
+    {
+      "group_id": "75d6307bb846",
+      "mode": "ros_gazebo",
+      "algorithm_version": "chapter5-table-v1",
+      "configuration_fingerprint": "23d5880a26d78020e83c488d7a0ac46e0ef7784a3f140d621f4b0a70eebc5e69",
+      "source_identity": "e5508dda454e4fe69f446951374a7f8c0d3387d850de933f5e3a0d54375c723c",
+      "seeds": [
+        0
+      ],
+      "pairing": {
+        "status": "paired",
+        "issues": []
+      },
+      "strategies": [
+        {
+          "mode": "ros_gazebo",
+          "strategy": "evidence",
+          "algorithm_version": "chapter5-table-v1",
+          "seeds": [
+            0
+          ],
+          "metrics": {
+            "inspection_coverage_rate": {
+              "mean": 0.5833333333333334,
+              "variance": 0.0,
+              "stddev": 0.0,
+              "available_runs": 1,
+              "total_runs": 1,
+              "status": "ok"
+            },
+            "explicit_unconfirmed_rate": {
+              "mean": 1.0,
+              "variance": 0.0,
+              "stddev": 0.0,
+              "available_runs": 1,
+              "total_runs": 1,
+              "status": "ok"
+            },
+            "false_alarm_resolution_rate": {
+              "mean": null,
+              "variance": null,
+              "stddev": null,
+              "available_runs": 0,
+              "total_runs": 1,
+              "status": "incomplete"
+            },
+            "avg_tool_calls": {
+              "mean": 4.083333333333333,
+              "variance": 0.0,
+              "stddev": 0.0,
+              "available_runs": 1,
+              "total_runs": 1,
+              "status": "ok"
+            },
+            "over_escalation_rate": {
+              "mean": 0.36363636363636365,
+              "variance": 0.0,
+              "stddev": 0.0,
+              "available_runs": 1,
+              "total_runs": 1,
+              "status": "ok"
+            }
+          }
+        },
+        {
+          "mode": "ros_gazebo",
+          "strategy": "fixed_glance",
+          "algorithm_version": "chapter5-table-v1",
+          "seeds": [
+            0
+          ],
+          "metrics": {
+            "inspection_coverage_rate": {
+              "mean": 0.0,
+              "variance": 0.0,
+              "stddev": 0.0,
+              "available_runs": 1,
+              "total_runs": 1,
+              "status": "ok"
+            },
+            "explicit_unconfirmed_rate": {
+              "mean": 1.0,
+              "variance": 0.0,
+              "stddev": 0.0,
+              "available_runs": 1,
+              "total_runs": 1,
+              "status": "ok"
+            },
+            "false_alarm_resolution_rate": {
+              "mean": null,
+              "variance": null,
+              "stddev": null,
+              "available_runs": 0,
+              "total_runs": 1,
+              "status": "incomplete"
+            },
+            "avg_tool_calls": {
+              "mean": 1.75,
+              "variance": 0.0,
+              "stddev": 0.0,
+              "available_runs": 1,
+              "total_runs": 1,
+              "status": "ok"
+            },
+            "over_escalation_rate": {
+              "mean": 1.0,
+              "variance": 0.0,
+              "stddev": 0.0,
+              "available_runs": 1,
+              "total_runs": 1,
+              "status": "ok"
+            }
+          }
+        }
+      ],
+      "runs": [
+        {
+          "run_id": "4e3723bb7edd4e558f9a381aa4b43381",
+          "source_file": "/home/tonywu/evibot/results/analysis_review/raw_runs_serial/sim_s0_evidence.json",
+          "strategy": "evidence",
+          "seed": 0,
+          "scenario_fingerprint": "aca3bbf1159f51801de99ee27330fefca424a3e7b0d3ee3cdc401fc0033d7d8b",
+          "metrics": {
+            "inspection_coverage_rate": {
+              "value": 0.5833333333333334,
+              "numerator": 7,
+              "denominator": 12,
+              "status": "ok"
+            },
+            "explicit_unconfirmed_rate": {
+              "value": 1.0,
+              "numerator": 1,
+              "denominator": 1,
+              "status": "ok"
+            },
+            "over_escalation_rate": {
+              "value": 0.36363636363636365,
+              "numerator": 4,
+              "denominator": 11,
+              "status": "ok"
+            },
+            "false_alarm_resolution_rate": {
+              "value": null,
+              "numerator": null,
+              "denominator": 1,
+              "status": "missing_alarm_outcomes"
+            },
+            "avg_tool_calls": {
+              "value": 4.083333333333333,
+              "numerator": 49,
+              "denominator": 12,
+              "status": "ok"
+            }
+          }
+        },
+        {
+          "run_id": "cd5f8d56f7c74fa7abec63f3202e2c68",
+          "source_file": "/home/tonywu/evibot/results/analysis_review/raw_runs_serial/sim_s0_fixed_glance.json",
+          "strategy": "fixed_glance",
+          "seed": 0,
+          "scenario_fingerprint": "aca3bbf1159f51801de99ee27330fefca424a3e7b0d3ee3cdc401fc0033d7d8b",
+          "metrics": {
+            "inspection_coverage_rate": {
+              "value": 0.0,
+              "numerator": 0,
+              "denominator": 12,
+              "status": "ok"
+            },
+            "explicit_unconfirmed_rate": {
+              "value": 1.0,
+              "numerator": 1,
+              "denominator": 1,
+              "status": "ok"
+            },
+            "over_escalation_rate": {
+              "value": 1.0,
+              "numerator": 11,
+              "denominator": 11,
+              "status": "ok"
+            },
+            "false_alarm_resolution_rate": {
+              "value": null,
+              "numerator": null,
+              "denominator": 1,
+              "status": "missing_alarm_outcomes"
+            },
+            "avg_tool_calls": {
+              "value": 1.75,
+              "numerator": 21,
+              "denominator": 12,
+              "status": "ok"
+            }
+          }
+        }
+      ],
+      "unconfirmed_reason_counts": {
+        "verification_disabled_by_strategy": 9,
+        "visual_insufficient": 6,
+        "initial_navigation_failed": 5,
+        "zoom_insufficient": 3,
+        "no_normal_visual_evidence": 3,
+        "approach_unreachable": 2,
+        "minimum_requires_l3": 2,
+        "cross_rule_missing:lidar_clearance_scan": 1,
+        "cross_rule_missing:lidar_scan_low": 1,
+        "human_unavailable_or_uncertain": 1
+      },
+      "figures": [
+        "75d6307bb846/confirmation_rates.png",
+        "75d6307bb846/tool_calls.png"
+      ]
+    }
+  ],
+  "analysis_source": {
+    "source_fingerprint": "dede5f7933e7f70517e7e81b1b60cb6378e5702e4dbd45001e740c260d4116b8",
+    "python_version": "3.8.10",
+    "git_revision": "255c5ea368db41793468c63d77cdda31f26c3a22",
+    "source_dirty": true
+  },
+  "plots_requested": true,
+  "variance_definition": "population variance across seeds"
+}
