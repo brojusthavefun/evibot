@@ -30,8 +30,10 @@ $$\Delta \psi = \left| \text{atan2}\left(\sin(\psi_{\text{target}} - \theta),\ \
 ### 5.1.3 结合差速运动代价的 NBV 效用函数
 设候选抵近视点集合为 $\mathcal{V}_i = \{v_1, v_2, \dots, v_K\}$。对于差速驱动底盘（`mobility: differential`），从当前位姿 $\mathbf{p}_{\text{curr}}$ 机动至候选视点 $\mathbf{p}_v$ 的时间代价为：
 $$\text{Cost}(\mathbf{p}_{\text{curr}}, \mathbf{p}_v) = \frac{\|\mathbf{p}_{\text{curr}}^{(xy)} - \mathbf{p}_v^{(xy)}\|_2}{v_{\text{cruise}}} + \frac{|\Delta \theta_{\text{turn}}|}{\omega_{\text{turn}}} + \tau_{\text{dwell}}$$
-候选视点 $v$ 的预期信息增益为观测后熵减 $\text{IG}(v) = H(X_i) - H(X_i \mid Z_v) \propto (1 - O(\mathbf{p}_v)) \cdot C(\mathbf{p}_v)$。系统按单位代价信息增益比选择最优下一视点：
+候选视点 $v$ 的预期信息增益为观测后熵减 $\text{IG}(v) = H(X_i) - H(X_i \mid Z_v) \propto (1 - O(\mathbf{p}_v)) \cdot C(\mathbf{p}_v)$。系统按单位代价信息增益比评估最优下一视点（实现见 [`src/agent/nbv.py`](file:///home/tonywu/evibot/src/agent/nbv.py)）：
 $$v^* = \arg\max_{v \in \mathcal{V}_i} \frac{\text{IG}(v)}{\text{Cost}(\mathbf{p}_{\text{curr}}, \mathbf{p}_v)}$$
+
+> **工程落地衔接说明**：在初赛固定户型仿真中，系统基于上述 NBV 效用函数对各目标的候选抵近位姿完成先验评估与优选排序，并将最优候选序列固化于 [`data/checklist_12.yaml`](file:///home/tonywu/evibot/data/checklist_12.yaml) 的 `alt_views` 列表中供运行时主循环（见 5.5 节）高效按序遍历；在决赛面对临时障碍物或未知场地时，[`src/agent/nbv.py::score_views`](file:///home/tonywu/evibot/src/agent/nbv.py#L81-L108) 则直接作为在线圆周候选视点采样的实时评分引擎（详见 8.2.3 节）。
 
 ---
 

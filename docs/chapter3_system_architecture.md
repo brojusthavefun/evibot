@@ -70,10 +70,10 @@ flowchart TB
 * **解耦价值**：初赛阶段使用 Gazebo 中的 **TurtleBot3 Waffle Pi**（[`turtlebot3_waffle.yaml`](file:///home/tonywu/evibot/profiles/turtlebot3_waffle.yaml)）作为仿真代理验证平台，决赛阶段无缝切换至主办方实机 **轮趣 Wheeltec S100 (RK3588)**（[`wheeltec_s100.yaml`](file:///home/tonywu/evibot/profiles/wheeltec_s100.yaml)），上层 `EvidenceAgent` 与 `rules` 保持**零行代码修改**。
 
 ### 4. 多后端执行与仿真适配层（[`src/robotclaw/sim_claw.py`](file:///home/tonywu/evibot/src/robotclaw/sim_claw.py)、[`src/robotclaw/mock_claw.py`](file:///home/tonywu/evibot/src/robotclaw/mock_claw.py)）
-* **纯 Python Mock 后端（[`MockRobotClaw`](file:///home/tonywu/evibot/src/robotclaw/mock_claw.py)）**：支持单次预设与顺序剧本序列（`observe_sequences` 等）回放，支持无 GPU/无 ROS 环境下的毫秒级契约测试与异常注入验证（89 项自动化单测）。
+* **纯 Python Mock 后端（[`MockRobotClaw`](file:///home/tonywu/evibot/src/robotclaw/mock_claw.py)）**：支持单次预设与顺序剧本序列（`observe_sequences` 等）回放，支持无 GPU/无 ROS 环境下的毫秒级契约测试与异常注入验证（全仓库共 217 项自动化测试，含 89 项核心契约与状态机单测及 128 项评测与回归测试）。
 * **ROS 1 Noetic + Gazebo 物理仿真后端（[`SimRobotClaw`](file:///home/tonywu/evibot/src/robotclaw/sim_claw.py)）**：
   * **导航执行**：支持 `move_base` 全局规划与**内置房间拓扑门洞路网（`_plan_topological_path`）+ 激光雷达反应式避障（`_drive_to_subgoal`）**双模式无缝切换。
-  * **T4 物理真值可见性接口（`_compute_ground_truth_visibility`）**：实时订阅 `/gazebo/model_states` 与 `/odom`，根据机器人当前位姿、Orbbec Astra 相机水平视场半角（`±29.2°`）与目标欧氏距离动态解算真实物理遮挡度 `occlusion` 与置信度 `confidence`。
+  * **T4 几何可见性质量模型接口（`_compute_ground_truth_visibility`）**：实时订阅 `/gazebo/model_states` 与 `/odom`，根据机器人当前位姿、Orbbec Astra 相机水平视场半角（`±29.2°`）与目标平面欧氏距离动态解算观测遮挡度 `occlusion` 与置信度 `confidence`。
 
 ---
 

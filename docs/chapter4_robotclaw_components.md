@@ -138,4 +138,4 @@
 3. **视觉冲突一票否决机制（[`_visual_conflict`](file:///home/tonywu/evibot/src/agent/agent.py#L101-L106)）**：
    * 若某次高质量清晰观察（`occlusion < 0.20` 且 `confidence >= 0.85`）明确检测出异常特征（如 `suspected_flame`），即使后续变焦或 IoT 读数正常，系统也绝不抹除先前的清晰异常证据，直接判定 `visual_conflict` 并输出 `L3_未确认` 交由人工裁决。
 4. **全契约验证覆盖**：
-   * 通过 [`tests/test_contract.py`](file:///home/tonywu/evibot/tests/test_contract.py) 与 [`tests/test_agent_flow.py`](file:///home/tonywu/evibot/tests/test_agent_flow.py) 共 89 项自动化测试，严格校验所有工具签名一致性、非有限浮点数（`NaN/Inf`）序列化安全性以及工具异常捕获降级能力。
+   * 通过 [`tests/test_contract.py`](file:///home/tonywu/evibot/tests/test_contract.py)、[`tests/test_agent_flow.py`](file:///home/tonywu/evibot/tests/test_agent_flow.py) 等全量 **217 项**自动化测试（含 89 项核心契约与状态机单测及 128 项算法、跑批与评测校验回归测试），严格校验所有工具签名一致性、非有限浮点数（`NaN/Inf`）序列化安全性以及工具异常捕获降级能力。

@@ -66,7 +66,9 @@ flowchart LR
 
 初赛阶段，EviBot 已完成了 **L0–L3 四级规则核验闭环**（[`src/agent/agent.py`](file:///home/tonywu/evibot/src/agent/agent.py)）、**预设备用视点调度**、**硬件能力抽象**以及独立的 **NBV 视点熵减择优**（[`src/agent/nbv.py`](file:///home/tonywu/evibot/src/agent/nbv.py)）与 **Dempster-Shafer (D-S) 证据理论多源融合**（[`src/agent/fusion.py`](file:///home/tonywu/evibot/src/agent/fusion.py)）数学模块。
 
-必须明确说明的是：在初赛阶段的串行仿真基线中，系统采用预设配置顺序遍历备用视点（`alt_views`），L2 确认通过视觉业务判据与脚本多模态交叉信源的一致性逻辑判定，输出置信度保留有效正常视觉证据的下界。初赛日志不构成 NBV 连续空间动态评分、贝叶斯在线更新或 D-S 质量融合在仿真实验中已被完整驱动的结论，这些高级数学算法作为团队已完成独立单元验证的核心技术储备与演进基础。面向总决赛 **Wheeltec S100 (RK3588 + Orbbec Astra RGB-D)** 物理真机环境，在接入经过真实质量标定的多模态信源后，我们将全面激活并在真实传感器闭环下验证这些模块。系统将在保持 `RobotClaw` 6 原语契约的前提下，规划三大维度的深度演进方案：
+> [!NOTE]
+> **工程分阶段演进说明（初赛规则基线 $\to$ 决赛在线概率融合）**：
+> 在初赛阶段，NBV 熵减评分（[`nbv.py`](file:///home/tonywu/evibot/src/agent/nbv.py)）与贝叶斯/D-S 证据融合（[`fusion.py`](file:///home/tonywu/evibot/src/agent/fusion.py)）已完成独立模块实现与单元测试验证；同时，考虑到初赛仿真中的观测与 IoT 为几何质量与脚本信源、尚未具备真实物理传感器的概率分布标定，初赛串行仿真主循环（[`agent.py`](file:///home/tonywu/evibot/src/agent/agent.py)）稳健采用先验有序视点遍历（`alt_views`）与确定性物理区间合取规则（[`rules.py`](file:///home/tonywu/evibot/src/agent/rules.py)），输出置信度保留有效正常视觉证据的下界（因此初赛日志不直接作为在线连续 NBV 采样或 D-S 融合的运行证明）。进入总决赛接入 **Wheeltec S100 (RK3588 + Orbbec Astra RGB-D)** 真实多模态传感器并完成质量标定后，系统将在保持 `RobotClaw` 6 原语契约不变的前提下，全面激活在线动态 NBV 与 D-S 概率质量融合，并推进以下三大维度的深度升级：
 
 ```mermaid
 flowchart TD
@@ -161,3 +163,53 @@ flowchart TD
 
 > [!NOTE]
 > **风险控制与兜底机制**：三周开发严格遵循主线优先原则。若第一周自动拓扑模块开发不及预期，立即回退至经过初赛检验的人工标定路网，不阻塞第二周核心感知闭环；若深度点云或动态 NBV 在复杂现场发生退化，系统自动降级使用预设视点与规则级判定，确保现场演示具备确定性的保底完赛能力。
+
+---
+
+## 附录：代码工程目录结构与运行环境说明
+
+### A.1 课题核心摘要
+
+针对传统家庭巡检机器人“固定路线抓拍 + 未报错即默认安全”导致视线遮挡漏检被伪装成正常的核心痛点，本项目提出“把确认作为一等公民”的证据驱动主动巡检系统 **EviBot**。系统构建 **L0 掠过、L1 主动抵近/变焦、L2 多源交叉（IoT 遥测 + 双向语音）、L3 显式未确认** 四级证据链与有界状态机，将评价标准从单一识别率升级为结论可信度与“未确认项显性化率”。通过设计统一 `RobotClaw` 六原语工具层与声明式 `Capability Profile` 硬件能力档案，实现认知决策与底盘硬件解耦，支持从 ROS/Gazebo 三房间物理仿真向轮趣 S100（RK3588）真机平滑迁移，输出全链路可复核的结构化证据清单。
+
+### A.2 仓库目录结构
+
+```text
+evibot/
+├── data/
+│   ├── checklist_12.yaml          # 12 项可验证家庭巡检清单（空间拓扑单向动线 + 备选视点 + 交叉信源）
+│   └── ground_truth.yaml          # 仿真评测基准真值定义（含本质不可确认项 D3 标记）
+├── profiles/
+│   ├── wheeltec_s100.yaml         # 决赛目标真机（轮趣 S100 / RK3588 + Orbbec Astra）硬件能力档案
+│   └── turtlebot3_waffle.yaml     # 初赛 Gazebo 仿真代理平台（TurtleBot3 Waffle Pi）硬件能力档案
+├── src/
+│   ├── agent/
+│   │   ├── agent.py               # EvidenceAgent 四级证据寻优有界状态机主循环
+│   │   ├── rules.py               # L0-L3 证据充分性判据、多模态安全区间与冲突一票否决规则
+│   │   ├── nbv.py                 # Next-Best-View 信息熵、信息增益与差速运动代价评估模块
+│   │   └── fusion.py              # 贝叶斯更新与 Dempster-Shafer (D-S) 证据冲突消解模块
+│   ├── robotclaw/
+│   │   ├── interface.py           # RobotClaw 六大工具原语强类型契约与数据结构定义
+│   │   ├── mock_claw.py           # 纯 Python 剧本序列 Mock 适配器与审计日志包装器
+│   │   └── sim_claw.py            # ROS 1 Noetic + Gazebo 物理仿真适配器（门洞拓扑路网 + 激光避障）
+│   └── sim/
+│       ├── run_sim_inspection.py  # Gazebo 仿真巡检一键运行与成对对照实验主入口（含进程互斥锁）
+│       ├── launch/                # ROS 仿真启动文件
+│       └── worlds/                # Gazebo 三房间家庭环境与实体靶标世界文件 (evibot_house.world)
+├── analysis/
+│   ├── metrics.py                 # 四大核心指标计算引擎（深入覆盖率、未确认显性化率、过度挂起率、调用次数）
+│   ├── analyze_batch.py           # 多轮成对实验统计与自动化对比图表生成脚本
+│   └── check_experiments.py       # 实验材料完备性与配对一致性校验工具
+├── tests/                         # 全量 217 项自动化测试套件（契约测试、状态机流转、评测回归）
+├── results/                       # 仿真原始证据 JSON、审计轨迹与评测分析报告
+└── docs/                          # 初赛技术报告（第 1 章 ~ 第 8 章）与配套验证说明
+```
+
+### A.3 基础仿真环境与外部组件说明
+
+| 组件类别 | 采用方案与来源说明 | 用途说明 |
+|:---|:---|:---|
+| **核心决策与评测框架** (`src/`, `analysis/`, `tests/`) | 参赛团队自主研发 | 四级证据状态机、RobotClaw 接口层、仿真拓扑避障与跑批统计 |
+| **Gazebo 室内房屋基础结构** (`evibot_house.world`) | 基于 ROS `turtlebot3_simulations` 基础房屋结构扩展搭建 | 在门厅、客厅、卧室、厨房增设入户门缝、走廊障碍箱、燃气灶与卧床人员等 12 项巡检靶标 |
+| **仿真移动底盘模型** (`turtlebot3_waffle_pi`) | ROS `turtlebot3_description` 标准差速轮式模型 | 作为初赛物理仿真运动学与激光雷达（`/scan`）、里程计（`/odom`）验证载体 |
+| **软件运行环境** | Ubuntu 20.04 + ROS 1 Noetic + Gazebo 11 + Python 3.8 | 支撑纯 Python 契约单测与 Gazebo 三房间物理闭环仿真 |
