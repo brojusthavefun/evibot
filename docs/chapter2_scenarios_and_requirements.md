@@ -94,4 +94,4 @@ flowchart LR
 ```
 
 * **动线收益**：跨房间穿门次数由字母序的 **8 次缩减为 3 次**，全流程巡检总行程由 `~61.4 m` 缩短至 **`30.9 m`**（缩减约 `49.7%`），同时保证了报告落盘时仍按 `A1 ~ E2` 标准编号有序输出。
-* **配置文件映射**：上述空间聚类动线与各巡检点的初始视点（`pose`）、备选抵近视点（`alt_views`）及交叉信源（`cross_sources`）已完整固化于机器可读清单 [`data/checklist_12.yaml`](file:///home/tonywu/evibot/data/checklist_12.yaml)。
+* **配置文件映射**：上述空间聚类动线与各巡检点的初始视点（`pose`）、备选抵近视点（`alt_views`）及交叉信源（`cross_sources`）已完整固化于机器可读清单 [`data/checklist_12.yaml`](../data/checklist_12.yaml)。

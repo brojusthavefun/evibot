@@ -6,7 +6,7 @@
 
 传统移动机器人软件栈中，导航（如 ROS `move_base`）、视觉检测（如 YOLO/VLM 节点）与智能家居通信往往各自独立，上层逻辑只能拿到一个孤立的识别标签（如 `"normal"`），而无法获知**“这张图是在多大遮挡下拍的”、“变焦画面是否模糊”、“传感器读数是否已经过期”**。
 
-为此，EviBot 設計了 **RobotClaw 统一能力工具层**（代码定义见 [`src/robotclaw/interface.py`](file:///home/tonywu/evibot/src/robotclaw/interface.py)），遵循三大核心设计原则：
+为此，EviBot 設計了 **RobotClaw 统一能力工具层**（代码定义见 [`src/robotclaw/interface.py`](../src/robotclaw/interface.py)），遵循三大核心设计原则：
 1. **质量内嵌（Quality-Aware Return）**：每个感知与交互工具必须在返回值中显式携带可观测质量指标（`occlusion` 遮挡度、`sharpness` 清晰度、`stale` 时效性、`no_response` 响应状态），供上层判断证据是否充分。
 2. **失败显式化（Failure-as-Evidence）**：导航不可达（`reached=False`）、通信超时或传感器异常不抛出未受控崩溃，而是转化为结构化状态码记录进审计轨迹，驱动证据状态机向 `L3_未确认` 保守收敛。
 3. **唯一证据出口（Single Exit Point）**：禁止决策层直接拼凑文本报告，所有巡检结论必须通过 `emit_evidence` 封装为强类型 `EvidenceRecord` 提交。
@@ -15,7 +15,7 @@
 
 ## 4.2 六大核心工具语义定义与契约规范
 
-[`RobotClawInterface`](file:///home/tonywu/evibot/src/robotclaw/interface.py#L99-L133) 定义了上层 `EvidenceAgent` 可调用的全部 6 个原语工具：
+[`RobotClawInterface`](../src/robotclaw/interface.py) 定义了上层 `EvidenceAgent` 可调用的全部 6 个原语工具：
 
 | 工具名称 | 函数签名 | 核心职责与物理语义 | 质量与状态反馈字段 | 对应证据阶段 |
 |:---|:---|:---|:---|:---:|
@@ -108,11 +108,11 @@
 
 ## 4.4 Capability Profile 硬件能力声明与跨平台解耦机制
 
-为解决嵌入式机器人“换底盘即重写代码”的行业痛点，EviBot 将底层硬件的运动学、几何尺寸、视场角与算力约束抽离为标准化的 **Capability Profile**（位于 [`profiles/`](file:///home/tonywu/evibot/profiles/wheeltec_s100.yaml) 目录）。
+为解决嵌入式机器人“换底盘即重写代码”的行业痛点，EviBot 将底层硬件的运动学、几何尺寸、视场角与算力约束抽离为标准化的 **Capability Profile**（位于 [`profiles/`](../profiles/wheeltec_s100.yaml) 目录）。
 
 ### 仿真代理平台 vs 决赛目标真机参数对照表
 
-| 能力维度 | 配置键名 | 初赛 Gazebo 仿真代理平台 ([`turtlebot3_waffle.yaml`](file:///home/tonywu/evibot/profiles/turtlebot3_waffle.yaml)) | 决赛目标真机平台 ([`wheeltec_s100.yaml`](file:///home/tonywu/evibot/profiles/wheeltec_s100.yaml)) | 对上层策略与适配层的影响 |
+| 能力维度 | 配置键名 | 初赛 Gazebo 仿真代理平台 ([`turtlebot3_waffle.yaml`](../profiles/turtlebot3_waffle.yaml)) | 决赛目标真机平台 ([`wheeltec_s100.yaml`](../profiles/wheeltec_s100.yaml)) | 对上层策略与适配层的影响 |
 |:---|:---|:---|:---|:---|
 | **平台标识** | `robot_id` | `turtlebot3-waffle-pi` | `wheeltec-s100-rk3588` | 自动标记证据日志硬件来源 |
 | **运动构型** | `mobility` | `differential`（差速双轮） | `differential`（差速双轮，无横移） | 换视角前需先原地旋转对准目标航向（`abs(yaw_err) > 0.55` 原地掉头） |
@@ -127,15 +127,15 @@
 
 ## 4.5 工具选择策略与防呆安全机制
 
-在 [`EvidenceAgent`](file:///home/tonywu/evibot/src/agent/agent.py) 调用 RobotClaw 六工具时，内置了四重工程防呆与工具调度策略：
+在 [`EvidenceAgent`](../src/agent/agent.py) 调用 RobotClaw 六工具时，内置了四重工程防呆与工具调度策略：
 
-1. **先机动换位、后局部变焦的渐进式 L1 策略（[`try_approach`](file:///home/tonywu/evibot/src/agent/agent.py#L108-L149)）**：
+1. **先机动换位、后局部变焦的渐进式 L1 策略（[`try_approach`](../src/agent/agent.py)）**：
    * 当初始视点存在几何遮挡（`occlusion >= 0.20`）或距离过远/过近导致置信度不足（`confidence < 0.85`）时，优先遍历 `alt_views` 调用 `move_to(..., mode=CAREFUL)` + `observe()`（最多 `MAX_APPROACH_ATTEMPTS = 2` 次），从物理空间上消除遮挡。
    * 仅当换视角后仍需确认微小部件（如 `B1` 燃气旋钮刻度、`D2/D3` 远端床榻细节）且当前观测包含合法边界框 `bbox` 时，才触发一次 `zoom_in(bbox)`。
-2. **目标绑定的多源交叉分派策略（[`try_cross`](file:///home/tonywu/evibot/src/agent/agent.py#L151-L212) 与 [`IOT_SPECS`](file:///home/tonywu/evibot/src/agent/rules.py#L71-L78)）**：
+2. **目标绑定的多源交叉分派策略（[`try_cross`](../src/agent/agent.py) 与 [`IOT_SPECS`](../src/agent/rules.py)）**：
    * 严格按 `(target_id, source)` 二元组匹配传感器设备与量纲（如 `gas_stove` 绑定 `ppm < 50`、`heater_appliance` 绑定 `watt <= 15`、`kitchen_ceiling` 绑定烟感 `ppm <= 20` 与温度 `10~42 °C`）。
    * 若配置了未定义判据的信源或传感器返回 `stale=True`，严禁静默忽略，立即标记 `unresolved = True` 并记录 `cross_rule_missing` 或 `iot_stale_invalid_or_abnormal`，强制转入 `L3_未确认`。
-3. **视觉冲突一票否决机制（[`_visual_conflict`](file:///home/tonywu/evibot/src/agent/agent.py#L101-L106)）**：
+3. **视觉冲突一票否决机制（[`_visual_conflict`](../src/agent/agent.py)）**：
    * 若某次高质量清晰观察（`occlusion < 0.20` 且 `confidence >= 0.85`）明确检测出异常特征（如 `suspected_flame`），即使后续变焦或 IoT 读数正常，系统也绝不抹除先前的清晰异常证据，直接判定 `visual_conflict` 并输出 `L3_未确认` 交由人工裁决。
 4. **全契约验证覆盖**：
-   * 通过 [`tests/test_contract.py`](file:///home/tonywu/evibot/tests/test_contract.py)、[`tests/test_agent_flow.py`](file:///home/tonywu/evibot/tests/test_agent_flow.py) 等全量 **217 项**自动化测试（含 89 项核心契约与状态机单测及 128 项算法、跑批与评测校验回归测试），严格校验所有工具签名一致性、非有限浮点数（`NaN/Inf`）序列化安全性以及工具异常捕获降级能力。
+   * 通过 [`tests/test_contract.py`](../tests/test_contract.py)、[`tests/test_agent_flow.py`](../tests/test_agent_flow.py) 等全量 **217 项**自动化测试（含 89 项核心契约与状态机单测及 128 项算法、跑批与评测校验回归测试），严格校验所有工具签名一致性、非有限浮点数（`NaN/Inf`）序列化安全性以及工具异常捕获降级能力。

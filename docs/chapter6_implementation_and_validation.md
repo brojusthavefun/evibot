@@ -4,7 +4,7 @@
 
 ## 6.1 Gazebo 三房间家庭仿真环境与真值靶标构建
 
-为在初赛阶段严格验证 EviBot 的主动抵近、多源交叉与显式未确认机制，我们在 **ROS 1 Noetic + Gazebo 11** 环境下构建了高还原度的家庭多房间物理仿真世界 [`src/sim/worlds/evibot_house.world`](file:///home/tonywu/evibot/src/sim/worlds/evibot_house.world)（基于 `turtlebot3_house` 建筑结构扩展），并在门厅走廊、客厅、卧室与厨房四个核心功能区精准部署了赛题关键物理靶标：
+为在初赛阶段严格验证 EviBot 的主动抵近、多源交叉与显式未确认机制，我们在 **ROS 1 Noetic + Gazebo 11** 环境下构建了高还原度的家庭多房间物理仿真世界 [`src/sim/worlds/evibot_house.world`](../src/sim/worlds/evibot_house.world)（基于 `turtlebot3_house` 建筑结构扩展），并在门厅走廊、客厅、卧室与厨房四个核心功能区精准部署了赛题关键物理靶标：
 
 | 实体模型名称 (`model_name`) | 对应巡检项 | 世界坐标 `(x, y, z, yaw)` | 几何与物理碰撞特性 | 设计的感知挑战与盲区陷阱 |
 |:---|:---:|:---|:---|:---|
@@ -17,14 +17,14 @@
 
 ## 6.2 跨房间门洞拓扑导航与激光反应式避障实现
 
-在 [`src/robotclaw/sim_claw.py`](file:///home/tonywu/evibot/src/robotclaw/sim_claw.py) 中，为保证机器人在狭窄家庭门洞（净宽仅 `0.75 ~ 0.90 m`）与密集家具间稳定穿行，实现了**双层混合导航架构**：
+在 [`src/robotclaw/sim_claw.py`](../src/robotclaw/sim_claw.py) 中，为保证机器人在狭窄家庭门洞（净宽仅 `0.75 ~ 0.90 m`）与密集家具间稳定穿行，实现了**双层混合导航架构**：
 
-1. **门洞中轴线正交拓扑规划器（[`_plan_topological_path`](file:///home/tonywu/evibot/src/robotclaw/sim_claw.py#L125-L185)）**：
+1. **门洞中轴线正交拓扑规划器（[`_plan_topological_path`](../src/robotclaw/sim_claw.py)）**：
    * 提取房屋东西向主通道轴线 `y = 0.38`，在每道门框两侧设置严格对齐 SDF 碰撞体净空中心的正交过渡点：
      * 入户门洞（`Wall_108`）：`(1.00, -0.70) <-> (1.00, 0.38)`（避开 `x = 1.52` 敞开门板与右侧实心墙）
      * 卧室西门洞（`Wall_91`）：`(1.70, 0.38) <-> (2.95, 0.38)`
      * 厨房北门洞与走道（`Wall_106`）：`(6.22, 0.38) <-> (6.22, -0.75) <-> (5.60, -1.30)`（避开厨房两张餐桌底座 `x ∈ [6.08, 6.64]`）
-2. **航向先对准 + 迟滞防震荡反应式控制律（[`_drive_to_subgoal`](file:///home/tonywu/evibot/src/robotclaw/sim_claw.py#L187-L279)）**：
+2. **航向先对准 + 迟滞防震荡反应式控制律（[`_drive_to_subgoal`](../src/robotclaw/sim_claw.py)）**：
    * **收窄前向防撞锥角**：将 `/scan` 前向防撞扇区收窄至 `±22°`（横向跨度与底盘 `0.306 m` 宽度精准匹配），消除穿门时两侧门框擦边引发的误打舵。
    * **先原地转向再直线穿门**：当航向误差 $|\text{yaw\_err}| > 0.55\text{ rad}$ 时先原地快速旋转对准目标方向，并将门洞过渡点切换半径收紧至 `0.22 m`，确保车身完全驶出门框后再转向下一段。
    * **0.40s 避障迟滞窗口（Hysteresis）**：消除“避障转开 $\leftrightarrow$ 航向拉回减速”的高频震荡（Chattering），巡航速度稳定在 `0.26 ~ 0.32 m/s`。
@@ -33,7 +33,7 @@
 
 ## 6.3 四大核心量化评估指标定义
 
-为客观评价巡检系统“知道自己不知道”与主动排障能力，本项目摒弃单纯的静态图像识别 mAP，建立以下四个系统级量化指标（严格数学定义与计算逻辑见 [`analysis/metrics.py`](file:///home/tonywu/evibot/analysis/metrics.py) 与 [`src/sim/run_sim_inspection.py`](file:///home/tonywu/evibot/src/sim/run_sim_inspection.py)）：
+为客观评价巡检系统“知道自己不知道”与主动排障能力，本项目摒弃单纯的静态图像识别 mAP，建立以下四个系统级量化指标（严格数学定义与计算逻辑见 [`analysis/metrics.py`](../analysis/metrics.py) 与 [`src/sim/run_sim_inspection.py`](../src/sim/run_sim_inspection.py)）：
 
 1. **巡检深入覆盖率（Inspection Coverage Rate）**：
    $$\text{Coverage} = \frac{|\{i \in \text{Records} \mid \text{level}(i) \in \{\text{L1}, \text{L2}\}\}|}{|\text{Records}|} = \frac{N_{\text{L1}} + N_{\text{L2}}}{N_{\text{total}}}$$
@@ -55,7 +55,7 @@
 > **混合闭环验证说明（信源性质与系统边界）**：
 > 当前仿真系统采用“**Gazebo 真实物理运动 + 几何质量/脚本信源**”的混合闭环验证架构：
 > 1. **全物理运动闭环**：机器人的底盘差速运动、拓扑门洞穿行、激光雷达防撞避障（`/scan`）、里程计航位推算（`/odom`）及障碍物刚体碰撞全部由 Gazebo 物理引擎实时驱动，真实反映狭窄通道通行与末端位姿控制误差。
-> 2. **几何质量模型与脚本信源接入**：已映射目标的观测质量（`occlusion` 与 `confidence`）由 Gazebo 实时位姿下的目标平面距离、相机水平视场角（`±29.2°`）及分段几何模型动态解算（见 [`SimRobotClaw._compute_ground_truth_visibility`](file:///home/tonywu/evibot/src/robotclaw/sim_claw.py#L329-L371)），未映射目标和部分状态标签采用脚本规则（当前阶段尚未接入完整 3D 障碍物光线求交、垂直视场建模或实拍图像检测器）；细节变焦 `zoom_in` 明确返回不可用并触发防伪降级；环境 IoT 传感器读数（`query_iot`）与语音交互（`ask_human`）由仿真适配层根据场景配置提供。当前实验聚焦于验证真实导航控制、工具调度、证据推演规则和故障安全（Fail-Safe）降级路径，不作为真实图像识别精度或实际危险检出率的证明。
+> 2. **几何质量模型与脚本信源接入**：已映射目标的观测质量（`occlusion` 与 `confidence`）由 Gazebo 实时位姿下的目标平面距离、相机水平视场角（`±29.2°`）及分段几何模型动态解算（见 [`SimRobotClaw._compute_ground_truth_visibility`](../src/robotclaw/sim_claw.py)），未映射目标和部分状态标签采用脚本规则（当前阶段尚未接入完整 3D 障碍物光线求交、垂直视场建模或实拍图像检测器）；细节变焦 `zoom_in` 明确返回不可用并触发防伪降级；环境 IoT 传感器读数（`query_iot`）与语音交互（`ask_human`）由仿真适配层根据场景配置提供。当前实验聚焦于验证真实导航控制、工具调度、证据推演规则和故障安全（Fail-Safe）降级路径，不作为真实图像识别精度或实际危险检出率的证明。
 
 ---
 
@@ -67,7 +67,7 @@
 
 ### 6.4.2 核心指标对比实验表（经 `analysis.analyze_batch` 自动统计）
 
-实验基于 Gazebo 三房间仿真物理引擎与进程文件互斥锁隔离守护机制生成（单布局种子 `seed = 0` 严格串行执行，详见 [`results/analysis_review/sim_serial_final/report.md`](file:///home/tonywu/evibot/results/analysis_review/sim_serial_final/report.md)）：
+实验基于 Gazebo 三房间仿真物理引擎与进程文件互斥锁隔离守护机制生成（单布局种子 `seed = 0` 严格串行执行，详见 [`results/analysis_review/sim_serial_final/report.md`](../results/analysis_review/sim_serial_final/report.md)）：
 
 | 评估指标 | 传统固定路线基线 (`fixed_glance`) | EviBot 主动证据驱动 (`evidence`) | 改善幅度与表现分析 |
 |:---|:---:|:---:|:---|
@@ -96,7 +96,7 @@
 
 ## 6.5 全量 12 项巡检实测证据清单（仿真物理引擎输出）
 
-以下为在 Gazebo 三房间物理仿真中运行 `python3 src/sim/run_sim_inspection.py --strategy evidence` 采集导出的 12 项完整四级证据链记录（数据源：[`results/analysis_review/raw_runs_serial/sim_s0_evidence.json`](file:///home/tonywu/evibot/results/analysis_review/raw_runs_serial/sim_s0_evidence.json)，总耗时 `196.72 s`，共调用工具 `49` 次，涵盖底盘位姿变换、相机观测与多模态遥测）：
+以下为在 Gazebo 三房间物理仿真中运行 `python3 src/sim/run_sim_inspection.py --strategy evidence` 采集导出的 12 项完整四级证据链记录（数据源：[`results/analysis_review/raw_runs_serial/sim_s0_evidence.json`](../results/analysis_review/raw_runs_serial/sim_s0_evidence.json)，总耗时 `196.72 s`，共调用工具 `49` 次，涵盖底盘位姿变换、相机观测与多模态遥测）：
 
 | 编号 | 巡检项名称 | 所属功能区 | 最终证据等级 | 综合置信度 | 调用的证据工具链 (`sources`) | 证据推演判定理由与结案依据 (`reason`) |
 |:---:|:---|:---:|:---:|:---:|:---|:---|
@@ -133,5 +133,5 @@
    * **现象复现**：在 `D2`（卧室床头）与 `E2`（门厅转角）执行 `move_to` 时，由于周围家具密集或通道拐角收窄，底盘到达停滞点时位置误差在 `0.28 m` 内但朝向误差超出 `0.22 rad` 刚性容差；底层适配器拒绝虚报 `reached=True`，返回 `reached=False, error_message="导航路点未到达"`。
    * **系统响应**：上层 Agent **坚决不在未到位位置盲目拍照抓采数据**，直接记录 `initial_navigation_failed` 并挂起人工，充分体现了系统的物理求实态度。
 4. **案例四：多模态传感器数据过期或异常时的安全降级（契约单测验证）**
-   * **现象复现**：在 [`tests/test_agent_flow.py::test_freshness_alone_does_not_confirm_gas`](file:///home/tonywu/evibot/tests/test_agent_flow.py#L86-L99) 中，向 `B1` 燃气传感器注入 `stale=True`、`value=50.0 ppm`、`value=NaN` 或 `OSError("sensor offline")`。
+   * **现象复现**：在 [`tests/test_agent_flow.py::test_freshness_alone_does_not_confirm_gas`](../tests/test_agent_flow.py) 中，向 `B1` 燃气传感器注入 `stale=True`、`value=50.0 ppm`、`value=NaN` 或 `OSError("sensor offline")`。
    * **系统响应**：`EvidenceAgent` 拒绝仅凭 `knob_off` 视觉结果放行，立即捕获异常并在 `details.reason_codes` 中记录 `gas_stale_invalid_or_abnormal` 或 `query_iot_failed`，将 `B1` 强制降级为 **`L3_未确认`**，验证了系统在硬件单点故障下的故障安全特性。

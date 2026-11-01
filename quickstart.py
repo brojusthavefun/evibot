@@ -1,149 +1,79 @@
 #!/usr/bin/env python3
-"""
-EviBot 队员极速开箱脚本 (Starter Kit Quickstart)
-一键自检环境、验证接口契约并推演 Golden Case 证据链
-"""
+"""Check the local setup and run the actual Agent on four synthetic mock cases."""
 
+import argparse
 import sys
-import os
-import time
-import json
 import unittest
+import uuid
+from pathlib import Path
 
-# 确保导入路径
-WORKSPACE_ROOT = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, WORKSPACE_ROOT)
+WORKSPACE_ROOT = Path(__file__).resolve().parent
+if str(WORKSPACE_ROOT) not in sys.path:
+    sys.path.insert(0, str(WORKSPACE_ROOT))
 
-def print_banner():
-    banner = r"""
-========================================================================
-     ______      _ ____        __ 
-    / ____/     (_) __ )____  / /_
-   / __/ | | / / / __  / __ \/ __/
-  / /___ | |/ / / /_/ / /_/ / /_  
- /_____/ |___/_/_____/\____/\__/  
-  EviBot: 证据驱动的家庭主动巡检机器人 (2026 HEC 实物组初赛)
-========================================================================
-    """
-    print(banner)
 
 def check_environment():
-    print("[1/4] 检查 Python 运行环境...")
-    print(f"  - Python 版本: {sys.version.split()[0]} ({'OK' if sys.version_info >= (3, 8) else '警告: 建议 >= 3.8'})")
-    
-    # 检查 PyYAML
-    try:
-        import yaml
-        print("  - PyYAML 库: 已安装")
-    except ImportError:
-        print("  - [提示] 未安装 PyYAML，请运行: pip install pyyaml")
-
-def check_capability_profiles():
-    print("\n[2/4] 校验 Capability Profile 硬件抽象文件...")
+    if sys.version_info < (3, 8):
+        raise RuntimeError("Python 3.8+ is required; use Python 3.10+ for a new development environment")
     import yaml
-    s100_path = os.path.join(WORKSPACE_ROOT, "profiles", "wheeltec_s100.yaml")
-    waffle_path = os.path.join(WORKSPACE_ROOT, "profiles", "turtlebot3_waffle.yaml")
 
-    for name, path in [("轮趣 S100 (目标真机)", s100_path), ("TurtleBot3 Waffle (仿真代理)", waffle_path)]:
-        if os.path.exists(path):
-            with open(path, "r", encoding="utf-8") as f:
-                data = yaml.safe_load(f)
-                print(f"  - {name}: 加载成功 (robot_id: {data.get('robot_id')}, mobility: {data.get('mobility')})")
-        else:
-            print(f"  - [错误] 未找到配置文件: {path}")
+    print("Python {}.{}.{}; PyYAML {}".format(*sys.version_info[:3], yaml.__version__))
+    for name in ("turtlebot3_waffle.yaml", "wheeltec_s100.yaml"):
+        path = WORKSPACE_ROOT / "profiles" / name
+        profile = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if not isinstance(profile, dict) or not profile.get("robot_id") or not profile.get("mobility"):
+            raise ValueError("Invalid capability profile: " + name)
+        print("Profile: {} ({})".format(name, profile["robot_id"]))
 
-def run_contract_tests():
-    print("\n[3/4] 执行队长 3 条自证 Golden Cases 契约测试...")
-    from tests.test_golden_cases import TestGoldenCases
-    suite = unittest.TestLoader().loadTestsFromTestCase(TestGoldenCases)
-    runner = unittest.TextTestRunner(verbosity=1)
-    result = runner.run(suite)
-    if result.wasSuccessful():
-        print("  - [通过] 接口契约与三级证据流自测全部通过 (3/3)！")
-    else:
-        print(f"  - [失败] 契约测试未通过: {len(result.failures)} 项失败, {len(result.errors)} 项错误")
 
-def demonstrate_evidence_pipeline():
-    print("\n[4/4] 演示主动视点与四级证据链推演 (B1 厨房燃气灶场景)...")
-    from src.robotclaw.interface import (
-        EvidenceLevel,
-        Pose2D,
-        ObserveResult,
-        ZoomResult,
-        IotResult,
-        DetectionItem,
-        EvidenceRecord,
-    )
-    from src.robotclaw.mock_claw import MockRobotClaw
+def run_contract_checks():
+    loader = unittest.TestLoader()
+    suite = unittest.TestSuite(loader.discover(str(WORKSPACE_ROOT / "tests"), pattern=pattern)
+                               for pattern in ("test_contract.py", "test_golden_cases.py"))
+    result = unittest.TextTestRunner(verbosity=1).run(suite)
+    if not result.wasSuccessful() or result.testsRun == 0:
+        raise RuntimeError("Contract/Golden Case checks failed")
+    print("Contract/Golden Case checks passed: {}".format(result.testsRun))
 
-    claw = MockRobotClaw(Pose2D(x=3.0, y=2.0, theta=1.57))
-    
-    # 模拟场景推演
-    print("  -> 步骤 1: 机器人掠过厨房 (常规观察 observe)")
-    claw.preset_observes["gas_stove"] = ObserveResult(
-        detections=[DetectionItem(label="suspected_flame", confidence=0.55, bbox=[0.4, 0.4, 0.6, 0.6])],
-        scene_graph={"stove": "visible", "light": "strong_glare"},
-        occlusion=0.35
-    )
-    obs = claw.observe("gas_stove")
-    print(f"     [L0判定] 目标遮挡度: {obs.occlusion}, 检测置信度: {obs.detections[0].confidence}")
-    print("     [结论] 置信度不足且反光模糊，系统拒绝输出L0(安全)，触发L1主动变焦抵近！")
 
-    print("  -> 步骤 2: 触发局部高分辨率变焦 (zoom_in)")
-    claw.preset_zooms["0.40_0.40"] = ZoomResult(
-        sharpness=0.88,
-        detections=[DetectionItem(label="knob_off", confidence=0.91, bbox=[0.4, 0.4, 0.5, 0.5])]
-    )
-    zoom = claw.zoom_in(bbox=[0.4, 0.4, 0.6, 0.6], level=2.0)
-    print(f"     [L1判定] 旋钮变焦清晰度: {zoom.sharpness}, 旋钮关闭置信度: {zoom.detections[0].confidence}")
+def demonstrate_evidence_pipeline(log_path):
+    from src.agent.run import run_scenario
+    from src.robotclaw.interface import EvidenceLevel
 
-    print("  -> 步骤 3: 调取厨房燃气传感器第二信源 (query_iot)")
-    claw.preset_iots["gas_sensor_kitchen:ppm"] = IotResult(
-        device_id="gas_sensor_kitchen",
-        metric="ppm",
-        value=8.0,
-        timestamp=time.time(),
-        stale=False
-    )
-    iot = claw.query_iot("gas_sensor_kitchen", "ppm")
-    print(f"     [L2交叉] 燃气遥测浓度: {iot.value} ppm (正常阈值 < 50 ppm, 过期标记: {iot.stale})")
+    log_path = Path(log_path)
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    # Reserve a fresh log before the existing append-only runner writes to it.
+    with log_path.open("x", encoding="utf-8"):
+        pass
+    records = run_scenario("all", log_path)
+    expected = [EvidenceLevel.L0_GLANCE, EvidenceLevel.L1_APPROACH,
+                EvidenceLevel.L2_CROSS, EvidenceLevel.L3_UNCONFIRMED]
+    if [record.level for record in records] != expected:
+        raise RuntimeError("Unexpected Agent outputs; inspect the retained log: " + str(log_path))
+    for record in records:
+        tools = " -> ".join(event["tool"] for event in record.details["trace"])
+        print("{}: {}; confidence={:.4f}; {}".format(record.item_id, record.level.value, record.confidence, tools))
+    return records
 
-    # 输出结构化证据链
-    record = EvidenceRecord(
-        item_id="B1",
-        level=EvidenceLevel.L2_CROSS,
-        sources=["observe", "zoom_in", "iot_gas"],
-        confidence=0.93,
-        timestamp=time.time(),
-        reason="远视反光疑似火光；近焦确认旋钮已关，燃气传感器浓度正常(8ppm)，排查为金属光斑假警报",
-        details={
-            "stove_state": "knob_off",
-            "gas_ppm": iot.value,
-            "raw_occlusion": obs.occlusion
-        }
-    )
-    claw.emit_evidence(record)
 
-    print("\n[系统生成最终高可信证据记录]:")
-    print(json.dumps({
-        "item_id": record.item_id,
-        "level": record.level.value,
-        "sources": record.sources,
-        "confidence": record.confidence,
-        "reason": record.reason,
-        "details": record.details
-    }, indent=2, ensure_ascii=False))
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--log", type=Path, help="New JSONL file; existing files are preserved")
+    args = parser.parse_args(argv)
+    log_path = args.log if args.log is not None else WORKSPACE_ROOT / "results" / ("quickstart_" + uuid.uuid4().hex + ".jsonl")
+    try:
+        if log_path.exists():
+            raise FileExistsError("Log exists; choose a new --log path: " + str(log_path))
+        check_environment()
+        run_contract_checks()
+        print("MOCK ONLY: synthetic scenarios and calibration fixtures; not Gazebo or hardware results.")
+        demonstrate_evidence_pipeline(log_path)
+    except (ImportError, OSError, ValueError, RuntimeError) as exc:
+        print("Quickstart failed: {}".format(exc), file=sys.stderr)
+        return 1
+    print("Quickstart passed. Complete Agent trace: " + str(log_path))
+    return 0
 
-    print("\n" + "=" * 72)
-    print("  EviBot Starter Kit 自检成功！全队请按以下指南并行开展工作：")
-    print("  - 韦勇剑: 查看 tests/test_golden_cases.py，在 src/agent/ 编写决策逻辑")
-    print("  - 杨雨轩: 查看 docs/inspection_items_12.md，收集 12 类的三视角样例图与视频素材")
-    print("  - 队长  : 查看 profiles/ 与 docs/，准备 Gazebo world 导航与集成")
-    print("========================================================================\n")
 
 if __name__ == "__main__":
-    print_banner()
-    check_environment()
-    check_capability_profiles()
-    run_contract_tests()
-    demonstrate_evidence_pipeline()
+    sys.exit(main())

@@ -51,27 +51,27 @@ flowchart TB
 
 ## 3.2 各层核心职责与边界划分
 
-### 1. 证据决策智能体层（[`src/agent/agent.py`](file:///home/tonywu/evibot/src/agent/agent.py)、[`src/agent/rules.py`](file:///home/tonywu/evibot/src/agent/rules.py)）
+### 1. 证据决策智能体层（[`src/agent/agent.py`](../src/agent/agent.py)、[`src/agent/rules.py`](../src/agent/rules.py)）
 * **职责**：负责维护单个巡检项从初始观测到最终证据定级（`L0_掠过` / `L1_抵近` / `L2_交叉` / `L3_未确认`）的有界状态机循环。
 * **设计约束**：
   * **严禁直接访问底层 ROS 话题或硬件句柄**：所有物理交互必须且只能通过 `RobotClawInterface` 的 6 个标准方法完成。
-  * **严禁绕过质量检验与最低等级约束**：[`rules.py`](file:///home/tonywu/evibot/src/agent/rules.py) 统一管控遮挡阈值（`MAX_OCCLUSION = 0.20`）、最低视觉置信度（`MIN_VISUAL_CONFIDENCE = 0.85`）、最大抵近尝试次数（`MAX_APPROACH_ATTEMPTS = 2`）以及各巡检项的最低证据等级门限（`minimum_rank`）。
+  * **严禁绕过质量检验与最低等级约束**：[`rules.py`](../src/agent/rules.py) 统一管控遮挡阈值（`MAX_OCCLUSION = 0.20`）、最低视觉置信度（`MIN_VISUAL_CONFIDENCE = 0.85`）、最大抵近尝试次数（`MAX_APPROACH_ATTEMPTS = 2`）以及各巡检项的最低证据等级门限（`minimum_rank`）。
   * **全链路审计留痕**：每次工具调用的输入参数、返回值、异常堆栈与未确认原因码（`reason_codes`）均通过 `snapshot()` 转化为严格符合标准 JSON 规范（自动处理 `NaN/Inf` 非有限浮点数）的审计轨迹 `details.trace`。
 
-### 2. RobotClaw 统一工具抽象层（[`src/robotclaw/interface.py`](file:///home/tonywu/evibot/src/robotclaw/interface.py)）
+### 2. RobotClaw 统一工具抽象层（[`src/robotclaw/interface.py`](../src/robotclaw/interface.py)）
 * **职责**：将机器人的移动、观察、局部变焦、环境物联网查询、人员语音交互和证据落盘抽象为 6 个强类型接口方法。
 * **核心特性**：
   * **可观测质量随路返回**：不仅返回识别标签，还同步返回遮挡度 `occlusion`、清晰度 `sharpness`、数据时效性 `stale` 等观测质量指标，使上层智能体能够感知“自己看没看清”。
   * **失败即证据**：工具超时、导航受阻（`reached=False`）或问询无应答（`no_response=True`）均作为结构化数据返回，直接驱动上层状态机向 `L1/L2/L3` 演进。
   * **唯一出口强制约束**：`emit_evidence(record)` 是全系统生成巡检结论的唯一通道，杜绝了大模型或上层脚本脱离证据链自由拼凑报告。
 
-### 3. Capability Profile 硬件能力档案层（[`profiles/`](file:///home/tonywu/evibot/profiles/wheeltec_s100.yaml)）
+### 3. Capability Profile 硬件能力档案层（[`profiles/`](../profiles/wheeltec_s100.yaml)）
 * **职责**：以声明式 YAML 配置文件描述特定机器人平台的运动学构型（`differential` 差速 / 全向）、几何尺寸、独立云台有无（`pan_tilt: none`）、相机视场角（`fov_h_deg` / `fov_v_deg`）与安装高度、激光雷达量程及端侧算力规格（如 `RK3588 6 TOPS`）。
-* **解耦价值**：初赛阶段使用 Gazebo 中的 **TurtleBot3 Waffle Pi**（[`turtlebot3_waffle.yaml`](file:///home/tonywu/evibot/profiles/turtlebot3_waffle.yaml)）作为仿真代理验证平台，决赛阶段无缝切换至主办方实机 **轮趣 Wheeltec S100 (RK3588)**（[`wheeltec_s100.yaml`](file:///home/tonywu/evibot/profiles/wheeltec_s100.yaml)），上层 `EvidenceAgent` 与 `rules` 保持**零行代码修改**。
+* **解耦价值**：初赛阶段使用 Gazebo 中的 **TurtleBot3 Waffle Pi**（[`turtlebot3_waffle.yaml`](../profiles/turtlebot3_waffle.yaml)）作为仿真代理验证平台，决赛阶段无缝切换至主办方实机 **轮趣 Wheeltec S100 (RK3588)**（[`wheeltec_s100.yaml`](../profiles/wheeltec_s100.yaml)），上层 `EvidenceAgent` 与 `rules` 保持**零行代码修改**。
 
-### 4. 多后端执行与仿真适配层（[`src/robotclaw/sim_claw.py`](file:///home/tonywu/evibot/src/robotclaw/sim_claw.py)、[`src/robotclaw/mock_claw.py`](file:///home/tonywu/evibot/src/robotclaw/mock_claw.py)）
-* **纯 Python Mock 后端（[`MockRobotClaw`](file:///home/tonywu/evibot/src/robotclaw/mock_claw.py)）**：支持单次预设与顺序剧本序列（`observe_sequences` 等）回放，支持无 GPU/无 ROS 环境下的毫秒级契约测试与异常注入验证（全仓库共 217 项自动化测试，含 89 项核心契约与状态机单测及 128 项评测与回归测试）。
-* **ROS 1 Noetic + Gazebo 物理仿真后端（[`SimRobotClaw`](file:///home/tonywu/evibot/src/robotclaw/sim_claw.py)）**：
+### 4. 多后端执行与仿真适配层（[`src/robotclaw/sim_claw.py`](../src/robotclaw/sim_claw.py)、[`src/robotclaw/mock_claw.py`](../src/robotclaw/mock_claw.py)）
+* **纯 Python Mock 后端（[`MockRobotClaw`](../src/robotclaw/mock_claw.py)）**：支持单次预设与顺序剧本序列（`observe_sequences` 等）回放，支持无 GPU/无 ROS 环境下的毫秒级契约测试与异常注入验证（全仓库共 217 项自动化测试，含 89 项核心契约与状态机单测及 128 项评测与回归测试）。
+* **ROS 1 Noetic + Gazebo 物理仿真后端（[`SimRobotClaw`](../src/robotclaw/sim_claw.py)）**：
   * **导航执行**：支持 `move_base` 全局规划与**内置房间拓扑门洞路网（`_plan_topological_path`）+ 激光雷达反应式避障（`_drive_to_subgoal`）**双模式无缝切换。
   * **T4 几何可见性质量模型接口（`_compute_ground_truth_visibility`）**：实时订阅 `/gazebo/model_states` 与 `/odom`，根据机器人当前位姿、Orbbec Astra 相机水平视场半角（`±29.2°`）与目标平面欧氏距离动态解算观测遮挡度 `occlusion` 与置信度 `confidence`。
 

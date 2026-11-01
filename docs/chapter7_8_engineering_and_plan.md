@@ -21,11 +21,11 @@ flowchart LR
 
 | 系统模块 | 代码路径 | 跨平台迁移目标 | 适配方式与初步工程量估算 |
 |:---|:---|:---:|:---|
-| **证据决策主循环** | [`src/agent/agent.py`](file:///home/tonywu/evibot/src/agent/agent.py) | **0 行修改 (复用目标)** | 100% 纯 Python 标准库实现，完全硬件无关的高层认知逻辑 |
-| **四级证据判据规则** | [`src/agent/rules.py`](file:///home/tonywu/evibot/src/agent/rules.py) | **0 行修改 (复用目标)** | 业务阈值与多模态证据判据独立于具体传感器通信协议 |
-| **契约测试与回归套件** | [`tests/`](file:///home/tonywu/evibot/tests/) | **0 行修改 (回归基线)** | 原样运行契约测试与决策回归基线；目前主线测试套件包含全量 **217 项** 自动化测试（覆盖接口契约、状态机逻辑与仿真闭环）；真机需在此基础上独立执行实机感知/导航验收 |
-| **硬件能力档案** | [`profiles/wheeltec_s100.yaml`](file:///home/tonywu/evibot/profiles/wheeltec_s100.yaml) | 仅改 YAML 数值 | 实机到货后用工具实测相机离地高度 `mount_height_m`、视场角及雷达位置，初步预估约 **15 分钟** |
-| **巡检点位清单** | [`data/checklist_12.yaml`](file:///home/tonywu/evibot/data/checklist_12.yaml) | 仅更新地图坐标 | 在决赛场地建图（Gmapping/Cartographer）后，标定 12 个目标点位与备用视点坐标，初步预估约 **1 小时** |
+| **证据决策主循环** | [`src/agent/agent.py`](../src/agent/agent.py) | **0 行修改 (复用目标)** | 100% 纯 Python 标准库实现，完全硬件无关的高层认知逻辑 |
+| **四级证据判据规则** | [`src/agent/rules.py`](../src/agent/rules.py) | **0 行修改 (复用目标)** | 业务阈值与多模态证据判据独立于具体传感器通信协议 |
+| **契约测试与回归套件** | [`tests/`](../tests/) | **0 行修改 (回归基线)** | 原样运行契约测试与决策回归基线；目前主线测试套件包含全量 **217 项** 自动化测试（覆盖接口契约、状态机逻辑与仿真闭环）；真机需在此基础上独立执行实机感知/导航验收 |
+| **硬件能力档案** | [`profiles/wheeltec_s100.yaml`](../profiles/wheeltec_s100.yaml) | 仅改 YAML 数值 | 实机到货后用工具实测相机离地高度 `mount_height_m`、视场角及雷达位置，初步预估约 **15 分钟** |
+| **巡检点位清单** | [`data/checklist_12.yaml`](../data/checklist_12.yaml) | 仅更新地图坐标 | 在决赛场地建图（Gmapping/Cartographer）后，标定 12 个目标点位与备用视点坐标，初步预估约 **1 小时** |
 | **底层执行适配器** | `src/robotclaw/real_claw.py` | 新增适配子类 | 继承 `RobotClawInterface`，复用 `move_base` / `/scan` / `/odom` 基础逻辑，重点将 `observe`/`zoom_in` 绑定至 Orbbec Astra RGB-D 图像话题与 RK3588 NPU 推理句柄，初步预估约 **2 人·天** |
 
 ---
@@ -64,11 +64,11 @@ flowchart LR
 
 ### 8.2 面向总决赛真机的三大核心能力演进与升级方案
 
-初赛阶段，EviBot 已完成了 **L0–L3 四级规则核验闭环**（[`src/agent/agent.py`](file:///home/tonywu/evibot/src/agent/agent.py)）、**预设备用视点调度**、**硬件能力抽象**以及独立的 **NBV 视点熵减择优**（[`src/agent/nbv.py`](file:///home/tonywu/evibot/src/agent/nbv.py)）与 **Dempster-Shafer (D-S) 证据理论多源融合**（[`src/agent/fusion.py`](file:///home/tonywu/evibot/src/agent/fusion.py)）数学模块。
+初赛阶段，EviBot 已完成了 **L0–L3 四级规则核验闭环**（[`src/agent/agent.py`](../src/agent/agent.py)）、**预设备用视点调度**、**硬件能力抽象**以及独立的 **NBV 视点熵减择优**（[`src/agent/nbv.py`](../src/agent/nbv.py)）与 **Dempster-Shafer (D-S) 证据理论多源融合**（[`src/agent/fusion.py`](../src/agent/fusion.py)）数学模块。
 
 > [!NOTE]
 > **工程分阶段演进说明（初赛规则基线 $\to$ 决赛在线概率融合）**：
-> 在初赛阶段，NBV 熵减评分（[`nbv.py`](file:///home/tonywu/evibot/src/agent/nbv.py)）与贝叶斯/D-S 证据融合（[`fusion.py`](file:///home/tonywu/evibot/src/agent/fusion.py)）已完成独立模块实现与单元测试验证；同时，考虑到初赛仿真中的观测与 IoT 为几何质量与脚本信源、尚未具备真实物理传感器的概率分布标定，初赛串行仿真主循环（[`agent.py`](file:///home/tonywu/evibot/src/agent/agent.py)）稳健采用先验有序视点遍历（`alt_views`）与确定性物理区间合取规则（[`rules.py`](file:///home/tonywu/evibot/src/agent/rules.py)），输出置信度保留有效正常视觉证据的下界（因此初赛日志不直接作为在线连续 NBV 采样或 D-S 融合的运行证明）。进入总决赛接入 **Wheeltec S100 (RK3588 + Orbbec Astra RGB-D)** 真实多模态传感器并完成质量标定后，系统将在保持 `RobotClaw` 6 原语契约不变的前提下，全面激活在线动态 NBV 与 D-S 概率质量融合，并推进以下三大维度的深度升级：
+> 在初赛阶段，NBV 熵减评分（[`nbv.py`](../src/agent/nbv.py)）与贝叶斯/D-S 证据融合（[`fusion.py`](../src/agent/fusion.py)）已完成独立模块实现与单元测试验证；同时，考虑到初赛仿真中的观测与 IoT 为几何质量与脚本信源、尚未具备真实物理传感器的概率分布标定，初赛串行仿真主循环（[`agent.py`](../src/agent/agent.py)）稳健采用先验有序视点遍历（`alt_views`）与确定性物理区间合取规则（[`rules.py`](../src/agent/rules.py)），输出置信度保留有效正常视觉证据的下界（因此初赛日志不直接作为在线连续 NBV 采样或 D-S 融合的运行证明）。进入总决赛接入 **Wheeltec S100 (RK3588 + Orbbec Astra RGB-D)** 真实多模态传感器并完成质量标定后，系统将在保持 `RobotClaw` 6 原语契约不变的前提下，全面激活在线动态 NBV 与 D-S 概率质量融合，并推进以下三大维度的深度升级：
 
 ```mermaid
 flowchart TD
@@ -97,11 +97,11 @@ flowchart TD
 
 #### 8.2.1 检测与结论准确性提升（Accuracy）
 
-在初赛已完成单元验证的 NBV 熵减模型（[`nbv.py`](file:///home/tonywu/evibot/src/agent/nbv.py)）与 D-S 证据冲突检测（[`fusion.py`](file:///home/tonywu/evibot/src/agent/fusion.py)，冲突度上限 `DS_CONFLICT_LIMIT = 0.35`）基础上，针对真实物理家庭环境的机械抖动、金属/瓷砖镜面高光及单目透视歧义，实施三项升级：
+在初赛已完成单元验证的 NBV 熵减模型（[`nbv.py`](../src/agent/nbv.py)）与 D-S 证据冲突检测（[`fusion.py`](../src/agent/fusion.py)，冲突度上限 `DS_CONFLICT_LIMIT = 0.35`）基础上，针对真实物理家庭环境的机械抖动、金属/瓷砖镜面高光及单目透视歧义，实施三项升级：
 
 1. **`dwell_ms` 驻留窗口内的多帧时序滑动窗口滤波（Temporal Consensus Filtering）**
    - **痛点**：真机底盘急停瞬间存在机械俯仰微颤，且室内灯光频闪或相机自动曝光（AE）收敛易导致首帧检测框抖动。
-   - **升级方案**：充分利用 [`profiles/wheeltec_s100.yaml`](file:///home/tonywu/evibot/profiles/wheeltec_s100.yaml) 中规划的停稳驻留机制，在底盘停稳后采集有效帧送入 RK3588 NPU 执行时序一致性滤波。采用非负权重且权重和大于零的归一化加权公式：
+   - **升级方案**：充分利用 [`profiles/wheeltec_s100.yaml`](../profiles/wheeltec_s100.yaml) 中规划的停稳驻留机制，在底盘停稳后采集有效帧送入 RK3588 NPU 执行时序一致性滤波。采用非负权重且权重和大于零的归一化加权公式：
      $$\bar{p}_c = \frac{\sum_{k=1}^{N} w_k p_{c,k}}{\sum_{k=1}^{N} w_k}, \quad w_k \ge 0, \quad \sum_{k=1}^{N} w_k > 0$$
      400 ms 窗口、15 Hz 采样和 5 帧中至少 3 帧达到检测阈值可作为候选实验配置，最终参数需实测曝光收敛、采集抖动和延迟后确定。采集不足、质量无效或帧间冲突时明确保留未确认状态（L1 或 L3）。该方法旨在大幅减少单帧瞬态误检与运动残影，实际滤波收益将通过对照实验验证，不盲目承诺完全消除误报。
 2. **Orbbec Astra RGB-D 深度几何先验融合（Depth-Assisted 3D Verification）**
@@ -111,7 +111,7 @@ flowchart TD
      - **门扇-门框 3D 法向量夹角校验（`A1`）**：在门缝两侧分别提取门扇平面与门框墙面的 3D 点云法向量 $\vec{n}_{\text{door}}, \vec{n}_{\text{frame}}$，直接计算二面角 $\Delta\theta_{\text{3D}} = \arccos(\vec{n}_{\text{door}} \cdot \vec{n}_{\text{frame}})$ 与深度阶跃 $\Delta d$，消除 2D 透视畸变引起的阈值漂移。
 3. **逆光/高光过曝自动评估与背光视点重调度（Glare-Aware NBV Re-scoring）**
    - **痛点**：厨房不锈钢灶台（`B1`）与阳台落地窗（`A2`）在日间强光下易出现局部像素饱和。
-   - **升级方案**：在 `observe` 算子内实时计算目标检测框内的饱和像素占比 $\rho_{\text{glare}} = \frac{|\{x \in \text{ROI} \mid I(x) > 245\}|}{|\text{ROI}|}$。当 $\rho_{\text{glare}} > 15\%$ 时，通过标定的质量函数对该分支赋予适当惩罚并调整融合权重，并在 [`nbv.py::score_views`](file:///home/tonywu/evibot/src/agent/nbv.py#L81-L108) 中为背离强光入射方向的侧向候选视点附加光照增益项，引导底盘优先绕行至背光侧复核。注意将图像质量分与独立物理信源严格区分，不把单一图像的派生质量当作独立的第二信源。
+   - **升级方案**：在 `observe` 算子内实时计算目标检测框内的饱和像素占比 $\rho_{\text{glare}} = \frac{|\{x \in \text{ROI} \mid I(x) > 245\}|}{|\text{ROI}|}$。当 $\rho_{\text{glare}} > 15\%$ 时，通过标定的质量函数对该分支赋予适当惩罚并调整融合权重，并在 [`nbv.py::score_views`](../src/agent/nbv.py) 中为背离强光入射方向的侧向候选视点附加光照增益项，引导底盘优先绕行至背光侧复核。注意将图像质量分与独立物理信源严格区分，不把单一图像的派生质量当作独立的第二信源。
 
 #### 8.2.2 报告生成与巡检执行实时性提升（Real-Time Performance）
 
@@ -144,10 +144,10 @@ flowchart TD
    - **升级方案**：在 Cartographer / Gmapping 生成 2D 占据栅格地图（Occupancy Grid）后，运行基于**欧氏距离变换（EDT）与 Voronoi 拓扑骨架**的自动分析脚本：自动识别距离变换局部极小值对应的狭窄通道（宽度 `0.7 m ~ 1.2 m` 即为门洞），沿门洞中心线法向两侧各自动外推 `0.45 m` 生成标准过渡路点对，并基于房间连通图利用 TSP 启发式算法自动输出低折返的巡检序列，设计目标是将新场地部署标定时间显著压缩（规划目标至 5 分钟以内）。
 2. **以目标为中心的在线圆周 NBV 候选视点生成器（Online Safe-Ring Viewpoint Generator）**
    - **痛点**：当前 `checklist_12.yaml` 中的备选视点 `alt_views` 需人工预先配置坐标，若决赛现场临时移动了椅子或纸箱，预设 `alt_views` 可能恰好被占据。
-   - **升级方案**：只需在配置中声明待检目标的 3D 坐标 $(x_t, y_t, z_t)$ 与期望观测距离区间 $[r_{\min}, r_{\max}]$。当触发 L1 抵近复核时，系统围绕 $(x_t, y_t)$ 在半径 $r \in [0.8\text{ m}, 1.4\text{ m}]$ 圆弧上按 $\Delta\phi = 30^\circ$ 自动生成候选视点环，实时查询 ROS 局部代价地图（Local Costmap）剔除处于障碍物膨胀区或视线被遮挡的候选点，再将其余安全视点直接送入现有的 [`nbv.py::score_views`](file:///home/tonywu/evibot/src/agent/nbv.py#L81-L108) 计算信息增益/代价并择优导航。若在线生成失败或无安全候选，稳健回退至配置中的静态视点。
+   - **升级方案**：只需在配置中声明待检目标的 3D 坐标 $(x_t, y_t, z_t)$ 与期望观测距离区间 $[r_{\min}, r_{\max}]$。当触发 L1 抵近复核时，系统围绕 $(x_t, y_t)$ 在半径 $r \in [0.8\text{ m}, 1.4\text{ m}]$ 圆弧上按 $\Delta\phi = 30^\circ$ 自动生成候选视点环，实时查询 ROS 局部代价地图（Local Costmap）剔除处于障碍物膨胀区或视线被遮挡的候选点，再将其余安全视点直接送入现有的 [`nbv.py::score_views`](../src/agent/nbv.py) 计算信息增益/代价并择优导航。若在线生成失败或无安全候选，稳健回退至配置中的静态视点。
 3. **声明式多模态信源注册表（Declarative Sensor Fusion Registry）**
-   - **痛点**：若决赛新增传感器品类（如厨房水浸传感器、卧室毫米波跌倒雷达、二氧化碳传感器），当前需在 [`rules.py`](file:///home/tonywu/evibot/src/agent/rules.py) 中编写对应的 `if/elif` 分支。
-   - **升级方案**：将传感器判据抽离为声明式配置文件 `data/iot_rules.yaml`，统一定义各传感器的 `metric_name`、安全阈值区间 $[v_{\text{safe\_min}}, v_{\text{safe\_max}}]$、高危阈值 $v_{\text{danger}}$ 以及映射至 [`fusion.py`](file:///home/tonywu/evibot/src/agent/fusion.py) 的 D-S 基本概率分配函数（BPA 映射曲线）。接入全新智能家居设备时，仅需在 YAML 中追加声明即可自动参与多源交叉核验与冲突消解，未通过校验或缺失的规则将被严格拒绝参与结案并记录审计原因。
+   - **痛点**：若决赛新增传感器品类（如厨房水浸传感器、卧室毫米波跌倒雷达、二氧化碳传感器），当前需在 [`rules.py`](../src/agent/rules.py) 中编写对应的 `if/elif` 分支。
+   - **升级方案**：将传感器判据抽离为声明式配置文件 `data/iot_rules.yaml`，统一定义各传感器的 `metric_name`、安全阈值区间 $[v_{\text{safe\_min}}, v_{\text{safe\_max}}]$、高危阈值 $v_{\text{danger}}$ 以及映射至 [`fusion.py`](../src/agent/fusion.py) 的 D-S 基本概率分配函数（BPA 映射曲线）。接入全新智能家居设备时，仅需在 YAML 中追加声明即可自动参与多源交叉核验与冲突消解，未通过校验或缺失的规则将被严格拒绝参与结案并记录审计原因。
 
 ---
 
@@ -157,7 +157,7 @@ flowchart TD
 
 | 阶段 | 时间周期 | 核心工程任务 | **保底验收里程碑 (必达)** | 递进扩展任务 (按进度推进) |
 |:---:|:---:|:---|:---|:---|
-| **第一周：驱动打通、接口验收与基线导航** | Day 1 – Day 7 | 1. 开箱实测 S100 底盘尺寸、相机/雷达安装高度，回填 [`profiles/wheeltec_s100.yaml`](file:///home/tonywu/evibot/profiles/wheeltec_s100.yaml)<br/>2. 跑通 S100 底盘 STM32 串口驱动、TOF 2D 激光雷达建图与 `move_base` 导航<br/>3. 编写 `RealRobotClaw` 适配器并对接真实底盘运动与传感器接口 | **完成接口与驱动验收**：真机可在现场实际场地内通过人工标定路点稳定走完 12 个点位，底层接口字段、异常超时处理通过契约测试验证 | 研发基于 Occupancy Grid 的拓扑门洞自动提取与 Voronoi 骨架分析辅助脚本 |
+| **第一周：驱动打通、接口验收与基线导航** | Day 1 – Day 7 | 1. 开箱实测 S100 底盘尺寸、相机/雷达安装高度，回填 [`profiles/wheeltec_s100.yaml`](../profiles/wheeltec_s100.yaml)<br/>2. 跑通 S100 底盘 STM32 串口驱动、TOF 2D 激光雷达建图与 `move_base` 导航<br/>3. 编写 `RealRobotClaw` 适配器并对接真实底盘运动与传感器接口 | **完成接口与驱动验收**：真机可在现场实际场地内通过人工标定路点稳定走完 12 个点位，底层接口字段、异常超时处理通过契约测试验证 | 研发基于 Occupancy Grid 的拓扑门洞自动提取与 Voronoi 骨架分析辅助脚本 |
 | **第二周：真实观测闭环、深度点云与多模态接入** | Day 8 – Day 14 | 1. 将视觉检测模型转换为 RK3588 `.rknn` INT8 格式并在 NPU 上完成推理验证<br/>2. 接入 Orbbec Astra RGB-D 深度图与真实 Zigbee/Wi-Fi 传感器（燃气/温感/插座），标定数据时效 TTL 与有效量程<br/>3. 在真实传感器驱动下打通四级证据决策主循环 | **打通真实感知与多模态闭环**：在真实环境下完成全量 12 项巡检主线闭环，重点验证 `B1`（反光灶台+燃气探头）与 `D3`（静止人员+语音交互）实物闭环 | 部署 `dwell_ms` 动态多帧滤波、深度点云平面拟合与异步 IoT 预取流水线 |
 | **第三周：重复运行、鲁棒性压测与现场演练** | Day 15 – Day 21 | 1. 开展多轮次全流程重复运行实验，记录导航成功率、工具调用次数与端到端耗时，如遇局部阻挡执行有限重试并由 L3 稳健兜底<br/>2. 针对决赛现场场地尺寸开展快速建图与点位标定实操演练<br/>3. 录制真机一镜到底实测对比视频，准备答辩现场 Live Demo 备选预案 | **达成稳定巡检与演示交付**：实现全流程自主巡检与实时证据 JSONL/看板流式输出，统计并如实报告实际运行轮数、耗时及偶发失败案例 | 验证在线圆周 NBV 视点生成器在临时障碍物场景下的动态避障重观测 |
 

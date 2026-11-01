@@ -50,6 +50,7 @@ class EvidenceAgent:
         self._approach_attempts = 0
         self._budget_used = 0
         self._nbv_decisions = []
+        self._view_decisions = []
         self._fusion_result = None
         self._current_pose = None
 
@@ -100,6 +101,7 @@ class EvidenceAgent:
                    "spec_reference": rules.SPEC_REFERENCE,
                    "budget": {"used": self._budget_used, "limit": rules.MAX_EXPLORATION_BUDGET},
                    "nbv_decisions": snapshot(self._nbv_decisions),
+                   "view_decisions": snapshot(self._view_decisions),
                    "fusion": snapshot(self._fusion_result),
                    "thresholds": {"L0": rules.MIN_VISUAL_CONFIDENCE,
                                   "L1": rules.MIN_L1_CONFIDENCE, "L2": rules.MIN_L2_CONFIDENCE,
@@ -165,6 +167,11 @@ class EvidenceAgent:
     def _select_view(self, remaining):
         model = self.algorithm.get("nbv")
         if model is None:
+            if "algorithm" not in self.profile:
+                selected = remaining[0]
+                self._view_decisions.append({"round": self._approach_attempts + 1,
+                                             "method": "configured_order", "selected_view": selected[0]})
+                return selected
             self._reasons.append("nbv_configuration_missing")
             return None
         try:
@@ -181,10 +188,12 @@ class EvidenceAgent:
             self._reasons.append("no_positive_information_gain")
             return None
         decision["selected_view"] = best["view_id"]
+        self._view_decisions.append({"round": self._approach_attempts + 1,
+                                     "method": "nbv", "selected_view": best["view_id"]})
         return next(pair for pair in remaining if pair[0] == best["view_id"])
 
     def try_approach(self, item: Dict[str, Any]) -> bool:
-        """Choose unused views by explicit IG/cost models; all attempts share one budget."""
+        """Use configured order by default; explicit algorithms require valid NBV inputs."""
         views = item.get("alt_views", [])
         remaining = [(view.get("label", "view_" + str(index)), view) for index, view in enumerate(views)]
         if len({key for key, view in remaining}) != len(remaining):
@@ -206,13 +215,15 @@ class EvidenceAgent:
             if move is None or move.reached is not True or move.error_message:
                 self._reasons.append("approach_unreachable")
                 continue
-            is_zoom = "zoom" in view_id
+            # Static labels name viewpoints, not tool commands. Always observe after moving.
+            is_zoom = "algorithm" in self.profile and "zoom" in view_id
             result = self._zoom(item) if is_zoom else self._observe(item)
             predicate = rules.zoom_normal if is_zoom else rules.observation_normal
             if result is not None and predicate(result, item, rules.MIN_L1_CONFIDENCE):
                 if rules.minimum_rank(item) <= 1 and not self._visual_conflict(item):
+                    method = "NBV" if "algorithm" in self.profile else "预设视点"
                     self._finish(item, EvidenceLevel.L1_APPROACH,
-                                 min(det.confidence for det in result.detections), "NBV 取证达到 L1 门槛")
+                                 min(det.confidence for det in result.detections), method + "取证达到 L1 门槛")
                     return True
             elif result is not None and predicate(result, item) and rules.minimum_rank(item) <= 1:
                 self._reasons.append("visual_confidence_below_l1")
