@@ -115,7 +115,7 @@ stateDiagram-v2
 
 1. **机动次数严格有界**：每个巡检项初始导航最多调用 `move_to` 1 次，L1 抵近阶段换位尝试次数满足 `approach_attempts <= MAX_APPROACH_ATTEMPTS (2)`，局部变焦 `zoom_in` 最多调用 1 次。
 2. **信源查询去重有界**：L2 阶段对 `cross_sources` 自动执行保序去重（`list(dict.fromkeys(...))`），每个异构信源最多查询 1 次。
-3. **单调兜底收敛**：单条巡检项的工具调用总数严格满足 $N_{\text{calls}} \le 1 + 2 \times 2 + 1 + |\text{cross\_sources}| \le 8$ 步，且必通过唯一出口 `_finish() -> emit_evidence()` 产出一且仅一条最终 `EvidenceRecord`。
+3. **单调兜底收敛**：令 $S$ 为去重后的配置交叉信源数（当前清单 $S \le 2$），每个巡检项在输出最终证据前的工具调用总数满足 $N_{\text{calls}} \le 1(\text{初始 move}) + 1(\text{初始 obs}) + 2 \times 2(\text{备用换位及观察}) + 1(\text{zoom}) + S = 7 + S \le 9$ 次（结案指令 `emit_evidence` 单独计数，底层通信配合超时机制），且必通过唯一出口 `_finish()` 产出一且仅一条最终 `EvidenceRecord`。
 
 ---
 
@@ -209,7 +209,7 @@ def run_evidence_loop(item, claw, rules):
 
 ---
 
-## 5.6 两个典型场景的逐帧完整推演
+## 5.6 两个典型场景的算法机制理论推演（算法设计推演样例，与第 6 章实测闭环步骤相互对照）
 
 ### 推演案例 1：厨房燃气灶 `B1`（远视反光疑似火光 $\to$ 变焦确认旋钮 $\to$ 燃气 IoT 互验 $\to$ `L2_交叉`）
 
