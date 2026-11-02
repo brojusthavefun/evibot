@@ -37,7 +37,7 @@ Linux/macOS 使用 `.venv/bin/python` 替换上述解释器路径。决策和 mo
 
 这些是独立的 `demo_*` 任务，不会修改或替代正式 12 项清单。
 
-当前按第五章表格对齐，规则版本 `chapter5-table-v1`。演示通过 `mock_algorithm_profile()` 显式注入合成 NBV 预测与 DS 质量分配，不代表传感器标定；正式配置缺失时不会复制演示数值。参数、预算及文档歧义见 [chapter5_alignment.md](chapter5_alignment.md)。
+当前按第五章表格对齐，规则版本 `chapter5-table-v1`。演示通过 `mock_algorithm_profile()` 显式注入合成 NBV 预测与 DS 质量分配，不代表传感器标定；正式配置缺失时不会复制演示数值。参数与算法定义见 [第 5 章算法设计](chapter5_algorithm_design.md)。
 
 ## 调试入口
 

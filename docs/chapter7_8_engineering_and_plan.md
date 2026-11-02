@@ -72,19 +72,19 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    subgraph 维度一：检测与结论准确性升级
+    subgraph Dim1 ["维度一：检测与结论准确性升级"]
         A1["多帧时序滑动窗口滤波<br/>(dwell_ms 窗口内时序权重加权)"]
         A2["Astra RGB-D 3D 点云几何先验<br/>(RANSAC 地面分割 + 门扇法向量夹角)"]
         A3["逆光/高光过曝自动评估<br/>(高光掩膜惩罚 + 背光视点重调度)"]
     end
 
-    subgraph 维度二：报告生成与巡检实时性升级
+    subgraph Dim2 ["维度二：报告生成与巡检实时性升级"]
         B1["机动-感知异步预取流水线<br/>(move_to 途中并发预取 IoT 遥测)"]
         B2["主通道顺路动态预筛<br/>(减速接近窗口提前放行高置信正常项)"]
         B3["RK3588 双核 NPU 常驻绑定<br/>(Core 0 广角 + Core 1 裁剪零切换)"]
     end
 
-    subgraph 维度三：场景与硬件可扩展能力升级
+    subgraph Dim3 ["维度三：场景与硬件可扩展能力升级"]
         C1["SLAM 栅格地图拓扑门洞自动提取<br/>(Voronoi 骨架分析免手工标定过渡点)"]
         C2["在线圆周 NBV 候选视点生成器<br/>(结合局部 Costmap 动态采样无碰撞视点)"]
         C3["插件化多模态信源注册表<br/>(iot_rules.yaml 声明式接入新传感器)"]
