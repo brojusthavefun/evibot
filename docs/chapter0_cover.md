@@ -13,7 +13,7 @@
   <tr>
     <td style="font-weight: bold; text-align: center; background-color: #fafbfc; border: 1px solid #333; padding: 10px;">课题描述</td>
     <td colspan="8" style="text-align: justify; line-height: 1.6; border: 1px solid #333; padding: 10px;">
-      针对传统家庭巡检机器人“固定路线抓拍 + 未报错即默认安全”导致视线遮挡漏检被伪装成正常的核心痛点，本项目提出“把确认作为一等公民”的证据驱动主动巡检系统 <strong>EviBot</strong>。系统构建 <strong>L0 掠过、L1 主动抵近/变焦、L2 多源交叉（IoT 遥测 + 双向语音）、L3 显式未确认</strong> 四级证据链与有界状态机，将评价标准从单一识别率升级为结论可信度与“未确认项显性化率”。通过设计统一 <code>RobotClaw</code> 六原语工具层与声明式 <code>Capability Profile</code> 硬件能力档案，实现认知决策与底盘硬件解耦，支持从 ROS/Gazebo 三房间物理仿真向轮趣 S100（RK3588）真机平滑迁移，输出全链路可复核的结构化证据清单。（293 字 / 满足 ≤ 300 字要求）
+      针对传统家庭巡检机器人“固定路线抓拍 + 未报错即默认安全”导致视线遮挡漏检被伪装成正常的核心痛点，本项目提出“把确认作为一等公民”的证据驱动主动巡检系统 <strong>EviBot</strong>。系统构建 <strong>L0 掠过、L1 主动抵近/变焦、L2 多源交叉（IoT 遥测 + 双向语音）、L3 显式未确认</strong> 四级证据链与有界状态机，将评价标准从单一识别率升级为结论可信度与“未确认项显性化率”。通过设计统一 <code>RobotClaw</code> 六原语工具层与声明式 <code>Capability Profile</code> 硬件能力档案，实现认知决策与底盘硬件解耦，支持从 ROS/Gazebo 三房间物理仿真向轮趣 S100（RK3588）真机平滑迁移，输出全链路可复核的结构化证据清单。
     </td>
   </tr>
   <tr style="background-color: #fafbfc; font-weight: bold; text-align: center;">
@@ -40,7 +40,7 @@
   </tr>
   <tr style="text-align: center;">
     <td style="font-weight: bold; border: 1px solid #333; padding: 6px;">队员 1</td>
-    <td style="border: 1px solid #333; padding: 6px;">韦永剑</td>
+    <td style="border: 1px solid #333; padding: 6px;">韦勇剑</td>
     <td style="border: 1px solid #333; padding: 6px;">男</td>
     <td style="border: 1px solid #333; padding: 6px;">本科</td>
     <td style="border: 1px solid #333; padding: 6px;">合肥工业大学</td>
@@ -118,6 +118,5 @@
   - 8.2 面向总决赛真机的三大核心能力演进与升级方案
   - 8.3 晋级总决赛后 3 周真机落地执行计划
 - [附录：代码工程目录结构与运行环境说明](file:///home/tonywu/evibot/docs/chapter7_8_engineering_and_plan.md#附录代码工程目录结构与运行环境说明)
-  - A.1 课题核心摘要
-  - A.2 仓库目录结构
-  - A.3 基础仿真环境与外部组件说明
+  - A.1 仓库目录结构
+  - A.2 基础仿真环境与外部组件说明

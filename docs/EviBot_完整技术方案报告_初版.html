@@ -16,7 +16,7 @@
 <style>
 @page {
     size: A4 portrait;
-    margin: 22mm 18mm 22mm 18mm;
+    margin: 20mm 16mm 20mm 16mm;
     @bottom-center {
         content: counter(page);
         font-size: 9pt;
@@ -26,12 +26,12 @@
 
 body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "WenQuanYi Micro Hei", sans-serif;
-    font-size: 10.5pt;
-    line-height: 1.65;
+    font-size: 10pt;
+    line-height: 1.6;
     color: #24292e;
     background-color: #fff;
     margin: 0 auto;
-    padding: 10px;
+    padding: 6px;
     max-width: 900px;
 }
 
@@ -45,48 +45,48 @@ body {
 
 /* Headings */
 h1 {
-    font-size: 19pt;
+    font-size: 18pt;
     font-weight: 700;
     color: #0d1117;
     border-bottom: 2px solid #0969da;
-    padding-bottom: 8px;
-    margin-top: 24px;
-    margin-bottom: 16px;
+    padding-bottom: 6px;
+    margin-top: 18px;
+    margin-bottom: 14px;
     page-break-after: avoid;
 }
 
 h2 {
-    font-size: 15pt;
+    font-size: 14pt;
     font-weight: 600;
     color: #1f2328;
     border-bottom: 1px solid #d0d7de;
-    padding-bottom: 6px;
-    margin-top: 20px;
-    margin-bottom: 12px;
+    padding-bottom: 5px;
+    margin-top: 16px;
+    margin-bottom: 10px;
     page-break-after: avoid;
 }
 
 h3 {
-    font-size: 12.5pt;
+    font-size: 12pt;
     font-weight: 600;
     color: #1f2328;
-    margin-top: 16px;
-    margin-bottom: 8px;
+    margin-top: 14px;
+    margin-bottom: 6px;
     page-break-after: avoid;
 }
 
 h4 {
-    font-size: 11pt;
+    font-size: 10.5pt;
     font-weight: 600;
     color: #24292f;
-    margin-top: 12px;
-    margin-bottom: 6px;
+    margin-top: 10px;
+    margin-bottom: 5px;
     page-break-after: avoid;
 }
 
 p {
     margin-top: 0;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
     text-align: justify;
 }
 
@@ -94,15 +94,15 @@ p {
 table {
     border-collapse: collapse;
     width: 100%;
-    margin: 14px 0;
-    font-size: 9.5pt;
-    line-height: 1.5;
+    margin: 10px 0;
+    font-size: 9pt;
+    line-height: 1.45;
     page-break-inside: avoid;
 }
 
 th, td {
     border: 1px solid #d0d7de;
-    padding: 7px 10px;
+    padding: 6px 8px;
     text-align: left;
     vertical-align: top;
 }
@@ -122,20 +122,20 @@ pre {
     background-color: #f6f8fa;
     border: 1px solid #e1e4e8;
     border-radius: 6px;
-    padding: 12px 14px;
+    padding: 10px 12px;
     overflow-x: auto;
-    font-size: 9pt;
-    line-height: 1.45;
+    font-size: 8.5pt;
+    line-height: 1.42;
     font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
     page-break-inside: avoid;
-    margin: 12px 0;
+    margin: 10px 0;
 }
 
 code {
     font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
-    font-size: 9pt;
+    font-size: 8.8pt;
     background-color: rgba(175, 184, 193, 0.2);
-    padding: 0.18em 0.4em;
+    padding: 0.15em 0.35em;
     border-radius: 4px;
 }
 
@@ -147,9 +147,9 @@ pre code {
 
 /* Callouts / Blockquotes */
 blockquote {
-    margin: 12px 0;
-    padding: 8px 16px;
-    color: #57606a;
+    margin: 10px 0;
+    padding: 8px 14px;
+    color: #3b434b;
     background-color: #f6f8fa;
     border-left: 4px solid #0969da;
     border-radius: 0 4px 4px 0;
@@ -171,19 +171,24 @@ blockquote {
     background-color: #fbefff33;
 }
 
+.alert-caution {
+    border-left-color: #cf222e;
+    background-color: #ffebe966;
+}
+
 /* Images & Diagrams */
 img {
-    max-width: 95%;
+    max-width: 92%;
     height: auto;
     display: block;
-    margin: 14px auto;
+    margin: 12px auto;
     border-radius: 4px;
     box-shadow: 0 1px 4px rgba(0,0,0,0.1);
 }
 
 .mermaid {
     text-align: center;
-    margin: 16px auto;
+    margin: 12px auto;
     page-break-inside: avoid;
 }
 
@@ -191,7 +196,7 @@ hr {
     height: 1px;
     background-color: #d0d7de;
     border: none;
-    margin: 20px 0;
+    margin: 16px 0;
 }
 
 /* Links */
@@ -206,7 +211,7 @@ a:hover {
 /* Cover styling */
 .cover-page {
     text-align: center;
-    padding: 10px 0 0 0;
+    padding: 6px 0 0 0;
 }
 
 .cover-page ul, .cover-page li {
@@ -224,23 +229,26 @@ a:hover {
 }
 
 /* General Body List Styling */
-.chapter-container:not(.cover-page) ul {
-    padding-left: 24px;
-    margin-top: 6px;
-    margin-bottom: 8px;
-}
-.chapter-container:not(.cover-page) ul ul {
+.chapter-container:not(.cover-page) ul,
+.chapter-container:not(.cover-page) ol {
     padding-left: 22px;
-    list-style-type: circle;
+    margin-top: 4px;
+    margin-bottom: 6px;
+}
+.chapter-container:not(.cover-page) ul ul,
+.chapter-container:not(.cover-page) ol ul {
+    padding-left: 20px;
+    list-style-type: disc;
     margin-top: 3px;
     margin-bottom: 3px;
 }
-.chapter-container:not(.cover-page) ul ul ul {
-    padding-left: 20px;
-    list-style-type: square;
+.chapter-container:not(.cover-page) ul ul ul,
+.chapter-container:not(.cover-page) ol ul ul {
+    padding-left: 18px;
+    list-style-type: circle;
 }
 li {
-    margin-bottom: 4px;
+    margin-bottom: 3px;
     line-height: 1.5;
 }
 </style>
@@ -263,7 +271,7 @@ li {
   <tr>
     <td style="font-weight: bold; text-align: center; background-color: #fafbfc; border: 1px solid #333; padding: 10px;">课题描述</td>
     <td colspan="8" style="text-align: justify; line-height: 1.6; border: 1px solid #333; padding: 10px;">
-      针对传统家庭巡检机器人“固定路线抓拍 + 未报错即默认安全”导致视线遮挡漏检被伪装成正常的核心痛点，本项目提出“把确认作为一等公民”的证据驱动主动巡检系统 <strong>EviBot</strong>。系统构建 <strong>L0 掠过、L1 主动抵近/变焦、L2 多源交叉（IoT 遥测 + 双向语音）、L3 显式未确认</strong> 四级证据链与有界状态机，将评价标准从单一识别率升级为结论可信度与“未确认项显性化率”。通过设计统一 <code>RobotClaw</code> 六原语工具层与声明式 <code>Capability Profile</code> 硬件能力档案，实现认知决策与底盘硬件解耦，支持从 ROS/Gazebo 三房间物理仿真向轮趣 S100（RK3588）真机平滑迁移，输出全链路可复核的结构化证据清单。（293 字 / 满足 ≤ 300 字要求）
+      针对传统家庭巡检机器人“固定路线抓拍 + 未报错即默认安全”导致视线遮挡漏检被伪装成正常的核心痛点，本项目提出“把确认作为一等公民”的证据驱动主动巡检系统 <strong>EviBot</strong>。系统构建 <strong>L0 掠过、L1 主动抵近/变焦、L2 多源交叉（IoT 遥测 + 双向语音）、L3 显式未确认</strong> 四级证据链与有界状态机，将评价标准从单一识别率升级为结论可信度与“未确认项显性化率”。通过设计统一 <code>RobotClaw</code> 六原语工具层与声明式 <code>Capability Profile</code> 硬件能力档案，实现认知决策与底盘硬件解耦，支持从 ROS/Gazebo 三房间物理仿真向轮趣 S100（RK3588）真机平滑迁移，输出全链路可复核的结构化证据清单。
     </td>
   </tr>
   <tr style="background-color: #fafbfc; font-weight: bold; text-align: center;">
@@ -290,7 +298,7 @@ li {
   </tr>
   <tr style="text-align: center;">
     <td style="font-weight: bold; border: 1px solid #333; padding: 6px;">队员 1</td>
-    <td style="border: 1px solid #333; padding: 6px;">韦永剑</td>
+    <td style="border: 1px solid #333; padding: 6px;">韦勇剑</td>
     <td style="border: 1px solid #333; padding: 6px;">男</td>
     <td style="border: 1px solid #333; padding: 6px;">本科</td>
     <td style="border: 1px solid #333; padding: 6px;">合肥工业大学</td>
@@ -322,54 +330,71 @@ li {
 
 <h2 id="table-of-contents">全书目录导航（Table of Contents）</h2>
 <ul>
-<li><a href="file:///home/tonywu/evibot/docs/chapter0_cover.md">封面与课题申报表</a></li>
-<li><a href="file:///home/tonywu/evibot/docs/chapter1_overview.md">第 1 章 课题概述与方案立论</a></li>
+<li><span style="color:#0969da;font-weight:600;">封面与课题申报表</span></li>
+<li><span style="color:#0969da;font-weight:600;">第 1 章 课题概述与方案立论</span><ul>
 <li>1.1 行业失效模式分析：家庭巡检的真正痛点</li>
 <li>1.2 核心立论：把“确认”变成一等公民</li>
 <li>1.3 核心解法：L0–L3 四级证据链模型</li>
 <li>1.4 三大核心创新点</li>
 <li>1.5 方案对比分析</li>
-<li><a href="file:///home/tonywu/evibot/docs/chapter2_scenarios_and_requirements.md">第 2 章 家庭巡检场景建模与可验证需求定义</a></li>
+</ul>
+</li>
+<li><span style="color:#0969da;font-weight:600;">第 2 章 家庭巡检场景建模与可验证需求定义</span><ul>
 <li>2.1 典型家庭非结构化环境与感知挑战</li>
 <li>2.2 12 条可验证巡检项的严格定义</li>
 <li>2.3 物理不可确认项的伦理与安全边界（D3 专项立论）</li>
 <li>2.4 室内拓扑路线与空间覆盖约束</li>
-<li><a href="file:///home/tonywu/evibot/docs/chapter3_system_architecture.md">第 3 章 系统总体架构设计</a></li>
+</ul>
+</li>
+<li><span style="color:#0969da;font-weight:600;">第 3 章 系统总体架构设计</span><ul>
 <li>3.1 四层解耦架构设计原则</li>
 <li>3.2 核心模块交互与数据流图</li>
 <li>3.3 典型巡检任务端到端调用时序</li>
 <li>3.4 状态机与底层执行器的容错边界</li>
-<li><a href="file:///home/tonywu/evibot/docs/chapter4_robotclaw_components.md">第 4 章 RobotClaw 工具层组件与能力抽象设计</a></li>
+</ul>
+</li>
+<li><span style="color:#0969da;font-weight:600;">第 4 章 RobotClaw 工具层组件与能力抽象设计</span><ul>
 <li>4.1 六大工具原语语义规范</li>
 <li>4.2 工具输入输出强类型 JSON Schema 定义</li>
 <li>4.3 硬件能力档案（Capability Profile）驱动机制</li>
 <li>4.4 仿真环境与真机环境的能力映射对照</li>
-<li><a href="file:///home/tonywu/evibot/docs/chapter5_algorithm_design.md">第 5 章 算法设计：证据驱动的主动巡检与视点决策</a></li>
+</ul>
+</li>
+<li><span style="color:#0969da;font-weight:600;">第 5 章 算法设计：证据驱动的主动巡检与视点决策</span><ul>
 <li>5.1 视点质量评估与 Next-Best-View (NBV) 效用函数</li>
 <li>5.2 四级证据链状态机与严格判据契约</li>
 <li>5.3 跨模态证据融合与冲突消解机制</li>
 <li>5.4 算法执行有界性收敛证明</li>
 <li>5.5 状态机主循环伪代码实现</li>
 <li>5.6 两个典型场景的算法机制理论推演</li>
-<li><a href="file:///home/tonywu/evibot/docs/chapter6_implementation_and_validation.md">第 6 章 系统实现与虚实实验验证</a></li>
+</ul>
+</li>
+<li><span style="color:#0969da;font-weight:600;">第 6 章 系统实现与虚实实验验证</span><ul>
 <li>6.1 Gazebo 仿真环境与 12 实体巡检靶标构建</li>
 <li>6.2 移动底盘门洞拓扑导航与避障控制实现</li>
 <li>6.3 实验评估体系与四维可量化评价指标</li>
 <li>6.4 固定路线基线 vs 主动取证策略成对实验对比</li>
 <li>6.5 12 项巡检任务定级明细与证据链审查</li>
 <li>6.6 硬件参数敏感性扫描与边界案例分析</li>
-<li><a href="file:///home/tonywu/evibot/docs/chapter7_8_engineering_and_plan.md#第-7-章-工程化设计与跨平台零改码迁移">第 7 章 工程化设计与跨平台零改码迁移</a></li>
+</ul>
+</li>
+<li><span style="color:#0969da;font-weight:600;">第 7 章 工程化设计与跨平台零改码迁移</span><ul>
 <li>7.1 Capability Profile 驱动的换机流程</li>
 <li>7.2 换机型适配工作量与成本估算表</li>
 <li>7.3 RK3588 嵌入式端侧实时性与算力/内存预算规划</li>
-<li><a href="file:///home/tonywu/evibot/docs/chapter7_8_engineering_and_plan.md#第-8-章-诚实边界核心能力演进方案与决赛执行计划">第 8 章 诚实边界、核心能力演进方案与决赛执行计划</a></li>
+</ul>
+</li>
+<li><span style="color:#0969da;font-weight:600;">第 8 章 诚实边界、核心能力演进方案与决赛执行计划</span><ul>
 <li>8.1 当前阶段的诚实边界与局限性</li>
 <li>8.2 面向总决赛真机的三大核心能力演进与升级方案</li>
 <li>8.3 晋级总决赛后 3 周真机落地执行计划</li>
-<li><a href="file:///home/tonywu/evibot/docs/chapter7_8_engineering_and_plan.md#附录代码工程目录结构与运行环境说明">附录：代码工程目录结构与运行环境说明</a></li>
-<li>A.1 课题核心摘要</li>
-<li>A.2 仓库目录结构</li>
-<li>A.3 基础仿真环境与外部组件说明</li>
+</ul>
+</li>
+<li><span style="color:#0969da;font-weight:600;">附录：代码工程目录结构与运行环境说明</span><ul>
+<li>A.1 仓库目录结构</li>
+<li>A.2 基础仿真环境与外部组件说明</li>
+</ul>
+</li>
 </ul>
 </div>
 <div class="chapter-container">
@@ -377,17 +402,15 @@ li {
 <hr />
 <h2 id="11">1.1 背景与行业痛点：被伪装的家庭安全</h2>
 <p>随着老龄化社会加速与智能家居产业发展，具备自主移动能力的家庭巡检机器人正逐渐从“概念玩具”迈向“刚需管家”。然而，当前市场上主流的家庭巡检方案普遍采用<strong>“固定路线巡逻 + 路过打卡拍照 + 视觉大模型生成报告”</strong>的传统范式。这种范式在实际落地中暴露出一个致命的系统性失效模式：</p>
-<pre><code>[传统巡检失效链条]
+<pre><code class="language-">[传统巡检失效链条]
 机器人沿固定路线经过客厅 
     → 相机视场单向，门扇被立柜阻挡 40% 
     → 远距离低分辨率单帧检测未见明显红框 
     → 系统默认判定“正常” 
     → 报告输出：“入户门状态：安全关闭” 
-    → 真实结果：门扇开缝 3cm，暗藏入侵与风雨风险
-</code></pre>
-<blockquote>
-<p>[!CAUTION]<br />
-<strong>常规巡检的致命缺陷：漏检被伪装成了安全</strong><br />
+    → 真实结果：门扇开缝 3cm，暗藏入侵与风雨风险</code></pre>
+<blockquote class="alert-caution">
+<p><strong>常规巡检的致命缺陷：漏检被伪装成了安全</strong><br />
 在家庭复杂非结构化环境中，由于单向视角遮挡、背光弱光、反光干扰以及传感器盲区，机器人“路过看一眼”根本无法获取充分信息。但在现有系统的设计逻辑中，只要模型没有在极低置信度下报出异常，系统就会将“未检测出”直接等同于“确定安全”。<strong>这不是视觉算法识别准确率的问题，而是认知架构上的根本缺陷</strong>。</p>
 </blockquote>
 <hr />
@@ -408,7 +431,6 @@ flowchart LR
     L2 -- 成功消解冲突 --> L2_Done[标记 L2: 多源交叉确认]
     L2 -- 物理不可达/本质不确定 --> L3[标记 L3: 显式未确认<br/>保全证据并升级人工]
 </div>
-
 <ul>
 <li><strong>L0 (掠过 / Glance)</strong>：巡检点常规视场内清晰无遮挡，未见任何异常体征，快速通过。</li>
 <li><strong>L1 (抵近 / Approach)</strong>：发现微弱疑似目标或关键部位处于视线遮挡边界，机器人主动规划下一最佳视点（Next-Best-View），靠近、停留或细节变焦观察。</li>
@@ -417,9 +439,9 @@ flowchart LR
 </ul>
 <hr />
 <h2 id="13">1.3 项目总体目标</h2>
-<p>EviBot 致力于打造一套<strong>在资源受限嵌入式平台（如 RK3588，6 TOPS NPU）上稳定运行的、以证据驱动为核心的高可信家庭主动巡检机器人系统</strong>：<br />
-1. <strong>认知闭环</strong>：摆脱静态路径依赖，实现“感知不确定性驱动主动机动”（Active Perception），让机器人通过移动与换位去消除认知模糊。<br />
-2. <strong>证据可溯</strong>：每一条巡检结论均附带证据等级、信源支撑、遮挡指数与置信度，使安防巡检结果经得起法理与工程复核。<br />
+<p>EviBot 致力于打造一套<strong>在资源受限嵌入式平台（如 RK3588，6 TOPS NPU）上稳定运行的、以证据驱动为核心的高可信家庭主动巡检机器人系统</strong>：
+1. <strong>认知闭环</strong>：摆脱静态路径依赖，实现“感知不确定性驱动主动机动”（Active Perception），让机器人通过移动与换位去消除认知模糊。
+2. <strong>证据可溯</strong>：每一条巡检结论均附带证据等级、信源支撑、遮挡指数与置信度，使安防巡检结果经得起法理与工程复核。
 3. <strong>极简迁移</strong>：设计软硬件解耦的 Capability Profile 体系，使高层证据决策逻辑与底层具体机械底盘、传感器型号完全隔离，实现跨平台“零改码迁移”。</p>
 <hr />
 <h2 id="14">1.4 三大核心创新点</h2>
@@ -527,7 +549,6 @@ flowchart TD
     CatD --> D2["D2 重点关注人员不在预期位 (L2)"]
     CatD --> D3["D3 人员长时间异常静止 (强制 L3)"]
 </div>
-
 <hr />
 <h2 id="22-12">2.2 12 条可验证家庭巡检项规范表</h2>
 <p>每一条巡检项均包含明确的<strong>异常物理判据、视觉与几何可观测特征、可调用交叉信源</strong>以及系统强制要求的<strong>最低证据等级（Minimum Evidence Level）</strong>。低于最低证据等级的草率观测一律不允许作为正常结案依据。</p>
@@ -684,7 +705,7 @@ flowchart TD
 <h2 id="23">2.3 关键需求设计逻辑说明</h2>
 <h3 id="1-l1">1. 为什么正式清单中所有巡检项最低要求均为 L1 及以上？</h3>
 <p>在复杂家庭环境中，机器人在主通道上“路过瞥一眼（L0）”极易受到门框、餐桌或光照角度干扰。将 12 项核心安防任务的最低证据等级设定为 <code>L1_抵近</code> 或 <code>L2_交叉</code>，从契约层面杜绝了“路过没报错就当成安全”的传统巡检弊端。（系统保留 <code>L0_掠过</code> 能力并在 Golden Case 1 中独立验证，用于常规开阔路面快速通行）。</p>
-<h3 id="2-d3-l3_">2. 为什么 <code>D3</code>（人员长时间静止）的最低证据等级强制设为 <code>L3_未确认</code>？</h3>
+<h3 id="2-inlinecode49-inlinecode50">2. 为什么 <code>D3</code>（人员长时间静止）的最低证据等级强制设为 <code>L3_未确认</code>？</h3>
 <p>这是整套 EviBot 方案的核心记忆点与工程伦理基石。当老人在床上或沙发上长时间静止且对机器人的语音问询（<code>“您好，请问身体有不适吗？”</code>）无任何应答时，受限于消费级移动机器人的非接触式传感器能力，<strong>机器人在物理上不可能 100% 区分“深度睡眠”与“突发昏迷/猝死”</strong>。此时任何“判定为正常”都是致命的假阴性冒险，而盲目拉响最高级别火警又会造成狼来了效应。显式输出 <code>L3_未确认</code>、附带现场高清证据切片与问询录音并立即推送家属/社区人工介入，是唯一负责任的工程闭环。</p>
 <hr />
 <h2 id="24">2.4 基于空间拓扑聚类的单向无折返巡检动线</h2>
@@ -709,10 +730,9 @@ flowchart LR
         B2["B2 大功率电器"] --> C3["C3 烟雾明火"] --> B1["B1 燃气灶台"] --> E1["E1 水槽溢水"]
     end
 </div>
-
 <ul>
 <li><strong>动线收益</strong>：跨房间穿门次数由字母序的 <strong>8 次缩减为 3 次</strong>，全流程巡检总行程由 <code>~61.4 m</code> 缩短至 <strong><code>30.9 m</code></strong>（缩减约 <code>49.7%</code>），同时保证了报告落盘时仍按 <code>A1 ~ E2</code> 标准编号有序输出。</li>
-<li><strong>配置文件映射</strong>：上述空间聚类动线与各巡检点的初始视点（<code>pose</code>）、备选抵近视点（<code>alt_views</code>）及交叉信源（<code>cross_sources</code>）已完整固化于机器可读清单 <a href="file:///home/tonywu/evibot/data/checklist_12.yaml"><code>data/checklist_12.yaml</code></a>。</li>
+<li><strong>配置文件映射</strong>：上述空间聚类动线与各巡检点的初始视点（<code>pose</code>）、备选抵近视点（<code>alt_views</code>）及交叉信源（<code>cross_sources</code>）已完整固化于机器可读清单 <code>data/checklist_12.yaml</code>。</li>
 </ul>
 </div>
 <div class="chapter-container">
@@ -760,36 +780,41 @@ flowchart TB
     L1_Agent ==> L2_Claw
     L2_Claw --> Mock & Sim & Real
 </div>
-
 <hr />
 <h2 id="32">3.2 各层核心职责与边界划分</h2>
-<h3 id="1-srcagentagentpysrcagentrulespy">1. 证据决策智能体层（<a href="file:///home/tonywu/evibot/src/agent/agent.py"><code>src/agent/agent.py</code></a>、<a href="file:///home/tonywu/evibot/src/agent/rules.py"><code>src/agent/rules.py</code></a>）</h3>
+<h3 id="1-inlinecode0inlinecode1">1. 证据决策智能体层（<code>src/agent/agent.py</code>、<code>src/agent/rules.py</code>）</h3>
 <ul>
 <li><strong>职责</strong>：负责维护单个巡检项从初始观测到最终证据定级（<code>L0_掠过</code> / <code>L1_抵近</code> / <code>L2_交叉</code> / <code>L3_未确认</code>）的有界状态机循环。</li>
-<li><strong>设计约束</strong>：</li>
+<li><strong>设计约束</strong>：<ul>
 <li><strong>严禁直接访问底层 ROS 话题或硬件句柄</strong>：所有物理交互必须且只能通过 <code>RobotClawInterface</code> 的 6 个标准方法完成。</li>
-<li><strong>严禁绕过质量检验与最低等级约束</strong>：<a href="file:///home/tonywu/evibot/src/agent/rules.py"><code>rules.py</code></a> 统一管控遮挡阈值（<code>MAX_OCCLUSION = 0.20</code>）、最低视觉置信度（<code>MIN_VISUAL_CONFIDENCE = 0.85</code>）、最大抵近尝试次数（<code>MAX_APPROACH_ATTEMPTS = 2</code>）以及各巡检项的最低证据等级门限（<code>minimum_rank</code>）。</li>
+<li><strong>严禁绕过质量检验与最低等级约束</strong>：<code>rules.py</code> 统一管控遮挡阈值（<code>MAX_OCCLUSION = 0.20</code>）、最低视觉置信度（<code>MIN_VISUAL_CONFIDENCE = 0.85</code>）、最大抵近尝试次数（<code>MAX_APPROACH_ATTEMPTS = 2</code>）以及各巡检项的最低证据等级门限（<code>minimum_rank</code>）。</li>
 <li><strong>全链路审计留痕</strong>：每次工具调用的输入参数、返回值、异常堆栈与未确认原因码（<code>reason_codes</code>）均通过 <code>snapshot()</code> 转化为严格符合标准 JSON 规范（自动处理 <code>NaN/Inf</code> 非有限浮点数）的审计轨迹 <code>details.trace</code>。</li>
 </ul>
-<h3 id="2-robotclaw-srcrobotclawinterfacepy">2. RobotClaw 统一工具抽象层（<a href="file:///home/tonywu/evibot/src/robotclaw/interface.py"><code>src/robotclaw/interface.py</code></a>）</h3>
+</li>
+</ul>
+<h3 id="2-robotclaw-inlinecode16">2. RobotClaw 统一工具抽象层（<code>src/robotclaw/interface.py</code>）</h3>
 <ul>
 <li><strong>职责</strong>：将机器人的移动、观察、局部变焦、环境物联网查询、人员语音交互和证据落盘抽象为 6 个强类型接口方法。</li>
-<li><strong>核心特性</strong>：</li>
+<li><strong>核心特性</strong>：<ul>
 <li><strong>可观测质量随路返回</strong>：不仅返回识别标签，还同步返回遮挡度 <code>occlusion</code>、清晰度 <code>sharpness</code>、数据时效性 <code>stale</code> 等观测质量指标，使上层智能体能够感知“自己看没看清”。</li>
 <li><strong>失败即证据</strong>：工具超时、导航受阻（<code>reached=False</code>）或问询无应答（<code>no_response=True</code>）均作为结构化数据返回，直接驱动上层状态机向 <code>L1/L2/L3</code> 演进。</li>
 <li><strong>唯一出口强制约束</strong>：<code>emit_evidence(record)</code> 是全系统生成巡检结论的唯一通道，杜绝了大模型或上层脚本脱离证据链自由拼凑报告。</li>
 </ul>
-<h3 id="3-capability-profile-profiles">3. Capability Profile 硬件能力档案层（<a href="file:///home/tonywu/evibot/profiles/wheeltec_s100.yaml"><code>profiles/</code></a>）</h3>
+</li>
+</ul>
+<h3 id="3-capability-profile-inlinecode24">3. Capability Profile 硬件能力档案层（<code>profiles/</code>）</h3>
 <ul>
 <li><strong>职责</strong>：以声明式 YAML 配置文件描述特定机器人平台的运动学构型（<code>differential</code> 差速 / 全向）、几何尺寸、独立云台有无（<code>pan_tilt: none</code>）、相机视场角（<code>fov_h_deg</code> / <code>fov_v_deg</code>）与安装高度、激光雷达量程及端侧算力规格（如 <code>RK3588 6 TOPS</code>）。</li>
-<li><strong>解耦价值</strong>：初赛阶段使用 Gazebo 中的 <strong>TurtleBot3 Waffle Pi</strong>（<a href="file:///home/tonywu/evibot/profiles/turtlebot3_waffle.yaml"><code>turtlebot3_waffle.yaml</code></a>）作为仿真代理验证平台，决赛阶段无缝切换至主办方实机 <strong>轮趣 Wheeltec S100 (RK3588)</strong>（<a href="file:///home/tonywu/evibot/profiles/wheeltec_s100.yaml"><code>wheeltec_s100.yaml</code></a>），上层 <code>EvidenceAgent</code> 与 <code>rules</code> 保持<strong>零行代码修改</strong>。</li>
+<li><strong>解耦价值</strong>：初赛阶段使用 Gazebo 中的 <strong>TurtleBot3 Waffle Pi</strong>（<code>turtlebot3_waffle.yaml</code>）作为仿真代理验证平台，决赛阶段无缝切换至主办方实机 <strong>轮趣 Wheeltec S100 (RK3588)</strong>（<code>wheeltec_s100.yaml</code>），上层 <code>EvidenceAgent</code> 与 <code>rules</code> 保持<strong>零行代码修改</strong>。</li>
 </ul>
-<h3 id="4-srcrobotclawsim_clawpysrcrobotclawmock_clawpy">4. 多后端执行与仿真适配层（<a href="file:///home/tonywu/evibot/src/robotclaw/sim_claw.py"><code>src/robotclaw/sim_claw.py</code></a>、<a href="file:///home/tonywu/evibot/src/robotclaw/mock_claw.py"><code>src/robotclaw/mock_claw.py</code></a>）</h3>
+<h3 id="4-inlinecode34inlinecode35">4. 多后端执行与仿真适配层（<code>src/robotclaw/sim_claw.py</code>、<code>src/robotclaw/mock_claw.py</code>）</h3>
 <ul>
-<li><strong>纯 Python Mock 后端（<a href="file:///home/tonywu/evibot/src/robotclaw/mock_claw.py"><code>MockRobotClaw</code></a>）</strong>：支持单次预设与顺序剧本序列（<code>observe_sequences</code> 等）回放，支持无 GPU/无 ROS 环境下的毫秒级契约测试与异常注入验证（全仓库共 217 项自动化测试，含 89 项核心契约与状态机单测及 128 项评测与回归测试）。</li>
-<li><strong>ROS 1 Noetic + Gazebo 物理仿真后端（<a href="file:///home/tonywu/evibot/src/robotclaw/sim_claw.py"><code>SimRobotClaw</code></a>）</strong>：</li>
+<li><strong>纯 Python Mock 后端（<code>MockRobotClaw</code>）</strong>：支持单次预设与顺序剧本序列（<code>observe_sequences</code> 等）回放，支持无 GPU/无 ROS 环境下的毫秒级契约测试与异常注入验证（全仓库共 217 项自动化测试，含 89 项核心契约与状态机单测及 128 项评测与回归测试）。</li>
+<li><strong>ROS 1 Noetic + Gazebo 物理仿真后端（<code>SimRobotClaw</code>）</strong>：<ul>
 <li><strong>导航执行</strong>：支持 <code>move_base</code> 全局规划与<strong>内置房间拓扑门洞路网（<code>_plan_topological_path</code>）+ 激光雷达反应式避障（<code>_drive_to_subgoal</code>）</strong>双模式无缝切换。</li>
 <li><strong>T4 几何可见性质量模型接口（<code>_compute_ground_truth_visibility</code>）</strong>：实时订阅 <code>/gazebo/model_states</code> 与 <code>/odom</code>，根据机器人当前位姿、Orbbec Astra 相机水平视场半角（<code>±29.2°</code>）与目标平面欧氏距离动态解算观测遮挡度 <code>occlusion</code> 与置信度 <code>confidence</code>。</li>
+</ul>
+</li>
 </ul>
 <hr />
 <h2 id="33">3.3 一次完整主动巡检的交互时序图</h2>
@@ -859,7 +884,6 @@ sequenceDiagram
     Agent-->>Runner: 返回 12 条结构化 EvidenceRecord
     Runner->>Runner: 统计四大核心指标并落盘至 results/metrics.json
 </div>
-
 <hr />
 <h2 id="34">3.4 本章小结</h2>
 <p>本章确立了 EviBot 的四层解耦系统架构。通过将“不确定性驱动的证据推理（<code>EvidenceAgent</code>）”与“标准化动作感知原语（<code>RobotClawInterface</code>）”及“声明式硬件能力配置（<code>Capability Profile</code>）”彻底分离，系统不仅支持在纯 Python Mock 与 ROS/Gazebo 物理仿真之间无缝切换验证，更为决赛阶段向 Wheeltec S100 (RK3588) 真机的零改码移植提供了坚实的软件工程保障。</p>
@@ -868,14 +892,14 @@ sequenceDiagram
 <h1 id="4-robotclaw">第 4 章 RobotClaw 工具层组件与能力抽象设计</h1>
 <hr />
 <h2 id="41-robotclaw">4.1 RobotClaw 设计哲学：让“动作”与“感知质量”成为一等原语</h2>
-<p>传统移动机器人软件栈中，导航（如 ROS <code>move_base</code>）、视觉检测（如 YOLO/VLM 节点）与智能家居通信往往各自独立，上层逻辑只能拿到一个孤立的识别标签（如 <code>"normal"</code>），而无法获知<strong>“这张图是在多大遮挡下拍的”、“变焦画面是否模糊”、“传感器读数是否已经过期”</strong>。</p>
-<p>为此，EviBot 設計了 <strong>RobotClaw 统一能力工具层</strong>（代码定义见 <a href="file:///home/tonywu/evibot/src/robotclaw/interface.py"><code>src/robotclaw/interface.py</code></a>），遵循三大核心设计原则：<br />
-1. <strong>质量内嵌（Quality-Aware Return）</strong>：每个感知与交互工具必须在返回值中显式携带可观测质量指标（<code>occlusion</code> 遮挡度、<code>sharpness</code> 清晰度、<code>stale</code> 时效性、<code>no_response</code> 响应状态），供上层判断证据是否充分。<br />
-2. <strong>失败显式化（Failure-as-Evidence）</strong>：导航不可达（<code>reached=False</code>）、通信超时或传感器异常不抛出未受控崩溃，而是转化为结构化状态码记录进审计轨迹，驱动证据状态机向 <code>L3_未确认</code> 保守收敛。<br />
+<p>传统移动机器人软件栈中，导航（如 ROS <code>move_base</code>）、视觉检测（如 YOLO/VLM 节点）与智能家居通信往往各自独立，上层逻辑只能拿到一个孤立的识别标签（如 <code>&quot;normal&quot;</code>），而无法获知<strong>“这张图是在多大遮挡下拍的”、“变焦画面是否模糊”、“传感器读数是否已经过期”</strong>。</p>
+<p>为此，EviBot 設計了 <strong>RobotClaw 统一能力工具层</strong>（代码定义见 <code>src/robotclaw/interface.py</code>），遵循三大核心设计原则：
+1. <strong>质量内嵌（Quality-Aware Return）</strong>：每个感知与交互工具必须在返回值中显式携带可观测质量指标（<code>occlusion</code> 遮挡度、<code>sharpness</code> 清晰度、<code>stale</code> 时效性、<code>no_response</code> 响应状态），供上层判断证据是否充分。
+2. <strong>失败显式化（Failure-as-Evidence）</strong>：导航不可达（<code>reached=False</code>）、通信超时或传感器异常不抛出未受控崩溃，而是转化为结构化状态码记录进审计轨迹，驱动证据状态机向 <code>L3_未确认</code> 保守收敛。
 3. <strong>唯一证据出口（Single Exit Point）</strong>：禁止决策层直接拼凑文本报告，所有巡检结论必须通过 <code>emit_evidence</code> 封装为强类型 <code>EvidenceRecord</code> 提交。</p>
 <hr />
 <h2 id="42">4.2 六大核心工具语义定义与契约规范</h2>
-<p><a href="file:///home/tonywu/evibot/src/robotclaw/interface.py#L99-L133"><code>RobotClawInterface</code></a> 定义了上层 <code>EvidenceAgent</code> 可调用的全部 6 个原语工具：</p>
+<p><code>RobotClawInterface</code> 定义了上层 <code>EvidenceAgent</code> 可调用的全部 6 个原语工具：</p>
 <table>
 <thead>
 <tr>
@@ -1002,19 +1026,18 @@ sequenceDiagram
       }
     }
   }
-}
-</code></pre>
+}</code></pre>
 <hr />
 <h2 id="44-capability-profile">4.4 Capability Profile 硬件能力声明与跨平台解耦机制</h2>
-<p>为解决嵌入式机器人“换底盘即重写代码”的行业痛点，EviBot 将底层硬件的运动学、几何尺寸、视场角与算力约束抽离为标准化的 <strong>Capability Profile</strong>（位于 <a href="file:///home/tonywu/evibot/profiles/wheeltec_s100.yaml"><code>profiles/</code></a> 目录）。</p>
+<p>为解决嵌入式机器人“换底盘即重写代码”的行业痛点，EviBot 将底层硬件的运动学、几何尺寸、视场角与算力约束抽离为标准化的 <strong>Capability Profile</strong>（位于 <code>profiles/</code> 目录）。</p>
 <h3 id="vs">仿真代理平台 vs 决赛目标真机参数对照表</h3>
 <table>
 <thead>
 <tr>
 <th style="text-align: left;">能力维度</th>
 <th style="text-align: left;">配置键名</th>
-<th style="text-align: left;">初赛 Gazebo 仿真代理平台 (<a href="file:///home/tonywu/evibot/profiles/turtlebot3_waffle.yaml"><code>turtlebot3_waffle.yaml</code></a>)</th>
-<th style="text-align: left;">决赛目标真机平台 (<a href="file:///home/tonywu/evibot/profiles/wheeltec_s100.yaml"><code>wheeltec_s100.yaml</code></a>)</th>
+<th style="text-align: left;">初赛 Gazebo 仿真代理平台 (<code>turtlebot3_waffle.yaml</code>)</th>
+<th style="text-align: left;">决赛目标真机平台 (<code>wheeltec_s100.yaml</code>)</th>
 <th style="text-align: left;">对上层策略与适配层的影响</th>
 </tr>
 </thead>
@@ -1079,18 +1102,26 @@ sequenceDiagram
 </table>
 <hr />
 <h2 id="45">4.5 工具选择策略与防呆安全机制</h2>
-<p>在 <a href="file:///home/tonywu/evibot/src/agent/agent.py"><code>EvidenceAgent</code></a> 调用 RobotClaw 六工具时，内置了四重工程防呆与工具调度策略：</p>
+<p>在 <code>EvidenceAgent</code> 调用 RobotClaw 六工具时，内置了四重工程防呆与工具调度策略：</p>
 <ol>
-<li><strong>先机动换位、后局部变焦的渐进式 L1 策略（<a href="file:///home/tonywu/evibot/src/agent/agent.py#L108-L149"><code>try_approach</code></a>）</strong>：</li>
+<li><strong>先机动换位、后局部变焦的渐进式 L1 策略（<code>try_approach</code>）</strong>：<ul>
 <li>当初始视点存在几何遮挡（<code>occlusion &gt;= 0.20</code>）或距离过远/过近导致置信度不足（<code>confidence &lt; 0.85</code>）时，优先遍历 <code>alt_views</code> 调用 <code>move_to(..., mode=CAREFUL)</code> + <code>observe()</code>（最多 <code>MAX_APPROACH_ATTEMPTS = 2</code> 次），从物理空间上消除遮挡。</li>
 <li>仅当换视角后仍需确认微小部件（如 <code>B1</code> 燃气旋钮刻度、<code>D2/D3</code> 远端床榻细节）且当前观测包含合法边界框 <code>bbox</code> 时，才触发一次 <code>zoom_in(bbox)</code>。</li>
-<li><strong>目标绑定的多源交叉分派策略（<a href="file:///home/tonywu/evibot/src/agent/agent.py#L151-L212"><code>try_cross</code></a> 与 <a href="file:///home/tonywu/evibot/src/agent/rules.py#L71-L78"><code>IOT_SPECS</code></a>）</strong>：</li>
+</ul>
+</li>
+<li><strong>目标绑定的多源交叉分派策略（<code>try_cross</code> 与 <code>IOT_SPECS</code>）</strong>：<ul>
 <li>严格按 <code>(target_id, source)</code> 二元组匹配传感器设备与量纲（如 <code>gas_stove</code> 绑定 <code>ppm &lt; 50</code>、<code>heater_appliance</code> 绑定 <code>watt &lt;= 15</code>、<code>kitchen_ceiling</code> 绑定烟感 <code>ppm &lt;= 20</code> 与温度 <code>10~42 °C</code>）。</li>
 <li>若配置了未定义判据的信源或传感器返回 <code>stale=True</code>，严禁静默忽略，立即标记 <code>unresolved = True</code> 并记录 <code>cross_rule_missing</code> 或 <code>iot_stale_invalid_or_abnormal</code>，强制转入 <code>L3_未确认</code>。</li>
-<li><strong>视觉冲突一票否决机制（<a href="file:///home/tonywu/evibot/src/agent/agent.py#L101-L106"><code>_visual_conflict</code></a>）</strong>：</li>
+</ul>
+</li>
+<li><strong>视觉冲突一票否决机制（<code>_visual_conflict</code>）</strong>：<ul>
 <li>若某次高质量清晰观察（<code>occlusion &lt; 0.20</code> 且 <code>confidence &gt;= 0.85</code>）明确检测出异常特征（如 <code>suspected_flame</code>），即使后续变焦或 IoT 读数正常，系统也绝不抹除先前的清晰异常证据，直接判定 <code>visual_conflict</code> 并输出 <code>L3_未确认</code> 交由人工裁决。</li>
-<li><strong>全契约验证覆盖</strong>：</li>
-<li>通过 <a href="file:///home/tonywu/evibot/tests/test_contract.py"><code>tests/test_contract.py</code></a>、<a href="file:///home/tonywu/evibot/tests/test_agent_flow.py"><code>tests/test_agent_flow.py</code></a> 等全量 <strong>217 项</strong>自动化测试（含 89 项核心契约与状态机单测及 128 项算法、跑批与评测校验回归测试），严格校验所有工具签名一致性、非有限浮点数（<code>NaN/Inf</code>）序列化安全性以及工具异常捕获降级能力。</li>
+</ul>
+</li>
+<li><strong>全契约验证覆盖</strong>：<ul>
+<li>通过 <code>tests/test_contract.py</code>、<code>tests/test_agent_flow.py</code> 等全量 <strong>217 项</strong>自动化测试（含 89 项核心契约与状态机单测及 128 项算法、跑批与评测校验回归测试），严格校验所有工具签名一致性、非有限浮点数（<code>NaN/Inf</code>）序列化安全性以及工具异常捕获降级能力。</li>
+</ul>
+</li>
 </ol>
 </div>
 <div class="chapter-container">
@@ -1102,33 +1133,33 @@ sequenceDiagram
 <h2 id="51-next-best-view-nbv">5.1 Next-Best-View (NBV) 视点信息增益与可见性模型</h2>
 <p>在家庭三房间巡检过程中，单重视角常受到玄关墙体、餐桌底座、逆光强反光以及相机视场角（FOV）的物理约束限制。EviBot 引入基于几何可见性先验、香农信息熵与底盘运动代价约束的主动视点选择策略（Next-Best-View, NBV）。</p>
 <h3 id="511">5.1.1 状态不确定性与信息熵度量</h3>
-<p>设巡检项 $i$ 关联目标物 $X_i$ 的真实安全状态为离散随机变量 $X_i \in {\text{Normal}, \text{Hazard}}$，当前证据集下的状态分布为 $P(X_i)$。目标状态的认知不确定性由香农信息熵度量：<br />
-$$H(X_i) = - \sum_{x \in {\text{Normal}, \text{Hazard}}} P(x) \log_2 P(x)$$</p>
+<p>设巡检项 $i$ 关联目标物 $X_i$ 的真实安全状态为离散随机变量 $X_i \in \{\text{Normal}, \text{Hazard}\}$，当前证据集下的状态分布为 $P(X_i)$。目标状态的认知不确定性由香农信息熵度量：
+$$H(X_i) = - \sum_{x \in \{\text{Normal}, \text{Hazard}\}} P(x) \log_2 P(x)$$</p>
 <h3 id="512-t4">5.1.2 物理几何可见性与遮挡度建模（T4 真值与观测质量模型）</h3>
-<p>设机器人当前位姿为 $\mathbf{p} = (x, y, \theta)$，目标物空间坐标为 $\mathbf{p}<em>{\text{target}} = (x_t, y_t)$。定义目标相对机器人的欧氏视距 $d = |\mathbf{p}</em>{\text{target}} - (x, y)|<em>2$ 与视线偏角误差：<br />
-$$\Delta \psi = \left| \text{atan2}\left(\sin(\psi</em>{\text{target}} - \theta),\ \cos(\psi_{\text{target}} - \theta)\right) \right|, \quad \psi_{\text{target}} = \text{atan2}(y_t - y, x_t - x)$$</p>
-<p>结合 Capability Profile 中相机水平视场半角 $\Phi_{1/2} = 0.51\text{ rad}$（对应 Orbbec Astra 标称 $58.4^\circ$ 水平 FOV 的半角 $29.2^\circ$）及无云台底盘的对焦几何约束，物理遮挡指数 $O(\mathbf{p}) \in [0, 1]$ 与观测置信度 $C(\mathbf{p})$ 分段建模如下（实现见 <a href="file:///home/tonywu/evibot/src/robotclaw/sim_claw.py#L329-L371"><code>SimRobotClaw._compute_ground_truth_visibility</code></a>）：</p>
+<p>设机器人当前位姿为 $\mathbf{p} = (x, y, \theta)$，目标物空间坐标为 $\mathbf{p}_{\text{target}} = (x_t, y_t)$。定义目标相对机器人的欧氏视距 $d = \|\mathbf{p}_{\text{target}} - (x, y)\|_2$ 与视线偏角误差：
+$$\Delta \psi = \left| \text{atan2}\left(\sin(\psi_{\text{target}} - \theta),\ \cos(\psi_{\text{target}} - \theta)\right) \right|, \quad \psi_{\text{target}} = \text{atan2}(y_t - y, x_t - x)$$</p>
+<p>结合 Capability Profile 中相机水平视场半角 $\Phi_{1/2} = 0.51\text{ rad}$（对应 Orbbec Astra 标称 $58.4^\circ$ 水平 FOV 的半角 $29.2^\circ$）及无云台底盘的对焦几何约束，物理遮挡指数 $O(\mathbf{p}) \in [0, 1]$ 与观测置信度 $C(\mathbf{p})$ 分段建模如下（实现见 <code>SimRobotClaw._compute_ground_truth_visibility</code>）：</p>
 <ol>
 <li><strong>视场外盲区（$\Delta \psi &gt; \Phi_{1/2}$）</strong>：目标偏离相机视锥，完全不可见，$O(\mathbf{p}) = 1.0,\ C(\mathbf{p}) = 0.10$（状态：<code>out_of_fov</code>）。</li>
 <li><strong>近距下视/对焦盲区（$d &lt; 0.60\text{ m}$）</strong>：由于底盘无俯仰云台（<code>pan_tilt: none</code>），贴脸过近导致目标超出垂直视场或最小对焦距离，$O(\mathbf{p}) = 0.35,\ C(\mathbf{p}) = 0.72$（状态：<code>too_close</code>）。</li>
-<li><strong>最佳确认视距区间（$0.60\text{ m} \le d \le 2.20\text{ m}$ 且 $\Delta \psi \le \Phi_{1/2}$）</strong>：<br />
-   $$O(\mathbf{p}) = 0.04 + 0.08 \cdot \frac{\Delta \psi}{\Phi_{1/2}}, \qquad C(\mathbf{p}) = \max\left(0.88,\ 0.98 - 0.10 \cdot \frac{\Delta \psi}{\Phi_{1/2}}\right)$$<br />
+<li><strong>最佳确认视距区间（$0.60\text{ m} \le d \le 2.20\text{ m}$ 且 $\Delta \psi \le \Phi_{1/2}$）</strong>：
+   $$O(\mathbf{p}) = 0.04 + 0.08 \cdot \frac{\Delta \psi}{\Phi_{1/2}}, \qquad C(\mathbf{p}) = \max\left(0.88,\ 0.98 - 0.10 \cdot \frac{\Delta \psi}{\Phi_{1/2}}\right)$$
    此时满足高质量观测门槛 $O(\mathbf{p}) &lt; 0.20$ 且 $C(\mathbf{p}) \ge 0.85$（状态：<code>clear_observed</code>）。</li>
-<li><strong>远距衰减与反光模糊区（$d &gt; 2.20\text{ m}$）</strong>：像素分辨率下降且易受环境反光干扰：<br />
-   $$O(\mathbf{p}) = \min\big(0.60,\ 0.15 + 0.18(d - 2.20)\big), \qquad C(\mathbf{p}) = \max\big(0.50,\ 0.82 - 0.20(d - 2.20)\big)$$<br />
+<li><strong>远距衰减与反光模糊区（$d &gt; 2.20\text{ m}$）</strong>：像素分辨率下降且易受环境反光干扰：
+   $$O(\mathbf{p}) = \min\big(0.60,\ 0.15 + 0.18(d - 2.20)\big), \qquad C(\mathbf{p}) = \max\big(0.50,\ 0.82 - 0.20(d - 2.20)\big)$$
    此时 $C(\mathbf{p}) &lt; 0.85$（状态：<code>far_glare_suspected</code>），强制触发 L1 抵近机动。</li>
 </ol>
 <h3 id="513-nbv">5.1.3 结合差速运动代价的 NBV 效用函数</h3>
-<p>设候选抵近视点集合为 $\mathcal{V}<em>i = {v_1, v_2, \dots, v_K}$。对于差速驱动底盘（<code>mobility: differential</code>），从当前位姿 $\mathbf{p}</em>{\text{curr}}$ 机动至候选视点 $\mathbf{p}<em>v$ 的时间代价为：<br />
-$$\text{Cost}(\mathbf{p}</em>{\text{curr}}, \mathbf{p}<em>v) = \frac{|\mathbf{p}</em>{\text{curr}}^{(xy)} - \mathbf{p}<em>v^{(xy)}|_2}{v</em>{\text{cruise}}} + \frac{|\Delta \theta_{\text{turn}}|}{\omega_{\text{turn}}} + \tau_{\text{dwell}}$$<br />
-候选视点 $v$ 的预期信息增益为观测后熵减 $\text{IG}(v) = H(X_i) - H(X_i \mid Z_v) \propto (1 - O(\mathbf{p}<em>v)) \cdot C(\mathbf{p}_v)$。系统按单位代价信息增益比评估最优下一视点（实现见 <a href="file:///home/tonywu/evibot/src/agent/nbv.py"><code>src/agent/nbv.py</code></a>）：<br />
-$$v^* = \arg\max</em>{v \in \mathcal{V}<em>i} \frac{\text{IG}(v)}{\text{Cost}(\mathbf{p}</em>{\text{curr}}, \mathbf{p}_v)}$$</p>
+<p>设候选抵近视点集合为 $\mathcal{V}_i = \{v_1, v_2, \dots, v_K\}$。对于差速驱动底盘（<code>mobility: differential</code>），从当前位姿 $\mathbf{p}_{\text{curr}}$ 机动至候选视点 $\mathbf{p}_v$ 的时间代价为：
+$$\text{Cost}(\mathbf{p}_{\text{curr}}, \mathbf{p}_v) = \frac{\|\mathbf{p}_{\text{curr}}^{(xy)} - \mathbf{p}_v^{(xy)}\|_2}{v_{\text{cruise}}} + \frac{|\Delta \theta_{\text{turn}}|}{\omega_{\text{turn}}} + \tau_{\text{dwell}}$$
+候选视点 $v$ 的预期信息增益为观测后熵减 $\text{IG}(v) = H(X_i) - H(X_i \mid Z_v) \propto (1 - O(\mathbf{p}_v)) \cdot C(\mathbf{p}_v)$。系统按单位代价信息增益比评估最优下一视点（实现见 <code>src/agent/nbv.py</code>）：
+$$v^* = \arg\max_{v \in \mathcal{V}_i} \frac{\text{IG}(v)}{\text{Cost}(\mathbf{p}_{\text{curr}}, \mathbf{p}_v)}$$</p>
 <blockquote>
-<p><strong>工程落地衔接说明</strong>：在初赛固定户型仿真中，系统基于上述 NBV 效用函数对各目标的候选抵近位姿完成先验评估与优选排序，并将最优候选序列固化于 <a href="file:///home/tonywu/evibot/data/checklist_12.yaml"><code>data/checklist_12.yaml</code></a> 的 <code>alt_views</code> 列表中供运行时主循环（见 5.5 节）高效按序遍历；在决赛面对临时障碍物或未知场地时，<a href="file:///home/tonywu/evibot/src/agent/nbv.py#L81-L108"><code>src/agent/nbv.py::score_views</code></a> 则直接作为在线圆周候选视点采样的实时评分引擎（详见 8.2.3 节）。</p>
+<p><strong>工程落地衔接说明</strong>：在初赛固定户型仿真中，系统基于上述 NBV 效用函数对各目标的候选抵近位姿完成先验评估与优选排序，并将最优候选序列固化于 <code>data/checklist_12.yaml</code> 的 <code>alt_views</code> 列表中供运行时主循环（见 5.5 节）高效按序遍历；在决赛面对临时障碍物或未知场地时，<code>src/agent/nbv.py::score_views</code> 则直接作为在线圆周候选视点采样的实时评分引擎（详见 8.2.3 节）。</p>
 </blockquote>
 <hr />
 <h2 id="52">5.2 四级证据链状态机与严格判据契约</h2>
-<p>EviBot 摒弃传统“未检出异常即正常”的二元逻辑，严格实行四级证据递进状态机（实现见 <a href="file:///home/tonywu/evibot/src/agent/agent.py"><code>src/agent/agent.py</code></a> 与 <a href="file:///home/tonywu/evibot/src/agent/rules.py"><code>src/agent/rules.py</code></a>）：</p>
+<p>EviBot 摒弃传统“未检出异常即正常”的二元逻辑，严格实行四级证据递进状态机（实现见 <code>src/agent/agent.py</code> 与 <code>src/agent/rules.py</code>）：</p>
 <div class="mermaid">
 stateDiagram-v2
     [*] --> Nav_Init: 读取巡检项 item 与 min_level
@@ -1165,14 +1196,13 @@ stateDiagram-v2
     L2_Cross --> [*]: emit_evidence(L2_交叉)
     L3_Unconfirmed --> [*]: emit_evidence(L3_未确认, confidence=0.0)
 </div>
-
 <h3 id="_1">四级证据评定准则与代码级阈值对照表</h3>
 <table>
 <thead>
 <tr>
 <th style="text-align: center;">证据等级</th>
 <th style="text-align: center;">枚举值 (<code>EvidenceLevel</code>)</th>
-<th style="text-align: left;">准入条件与数学判据（对齐 <a href="file:///home/tonywu/evibot/src/agent/rules.py"><code>rules.py</code></a>）</th>
+<th style="text-align: left;">准入条件与数学判据（对齐 <code>rules.py</code>）</th>
 <th style="text-align: left;">输出置信度计算规则</th>
 <th style="text-align: left;">典型对应巡检项</th>
 </tr>
@@ -1211,8 +1241,8 @@ stateDiagram-v2
 <hr />
 <h2 id="53">5.3 多模态交叉验证规则与冲突消解机制</h2>
 <p>在 L2 交叉验证阶段，系统拒绝“单一信源掩盖另一信源异常”的危险做法，实行<strong>双向合取验证（Conjunctive Verification）与冲突一票否决制</strong>：</p>
-<h3 id="531-rulespyiot_specs">5.3.1 多模态传感器安全判据表（<a href="file:///home/tonywu/evibot/src/agent/rules.py#L71-L130"><code>rules.py::IOT_SPECS</code></a>）</h3>
-<p>对于巡检项配置的每一个交叉信源 $s \in \text{cross_sources}$，必须同时满足数据时效性（<code>stale == False</code>、<code>timestamp &gt; 0</code>、<code>error_message == None</code>）与如下物理量安全区间：</p>
+<h3 id="531-inlinecode36">5.3.1 多模态传感器安全判据表（<code>rules.py::IOT_SPECS</code>）</h3>
+<p>对于巡检项配置的每一个交叉信源 $s \in \text{cross\_sources}$，必须同时满足数据时效性（<code>stale == False</code>、<code>timestamp &gt; 0</code>、<code>error_message == None</code>）与如下物理量安全区间：</p>
 <ul>
 <li><strong>厨房燃气浓度（<code>B1: iot_gas_sensor</code>）</strong>：量纲 <code>ppm</code>，安全判据 $0 \le v_{\text{gas}} &lt; 50.0\text{ ppm}$。</li>
 <li><strong>大功率电器智能插座（<code>B2: iot_smart_plug_power</code>）</strong>：量纲 <code>watt</code>，待机安全判据 $0 \le v_{\text{power}} \le 15.0\text{ W}$。</li>
@@ -1223,9 +1253,9 @@ stateDiagram-v2
 </ul>
 <h3 id="532">5.3.2 冲突仲裁与保守置信度传播</h3>
 <ol>
-<li><strong>高质量视觉冲突锁定（<a href="file:///home/tonywu/evibot/src/agent/agent.py#L101-L106"><code>_visual_conflict</code></a>）</strong>：若任意一次满足质量门限（$O &lt; 0.20,\ C \ge 0.85$）的视觉或变焦观测给出了非正常标签（如明确看到 <code>suspected_flame</code>），即便后续 IoT 读数低于阈值，系统也判定存在传感器冲突（记录 <code>visual_conflict</code>），严禁擦除异常记录，直接升级为 <code>L3_未确认</code>。</li>
-<li><strong>保守置信度下界传播（<a href="file:///home/tonywu/evibot/src/agent/agent.py#L94-L99"><code>_normal_visual_confidence</code></a>）</strong>：<br />
-   $$C_{\text{final}} = \min_{k \in \mathcal{K}<em>{\text{normal}}} \left( \min</em>{d \in \text{detections}_k} C(d) \right)$$<br />
+<li><strong>高质量视觉冲突锁定（<code>_visual_conflict</code>）</strong>：若任意一次满足质量门限（$O &lt; 0.20,\ C \ge 0.85$）的视觉或变焦观测给出了非正常标签（如明确看到 <code>suspected_flame</code>），即便后续 IoT 读数低于阈值，系统也判定存在传感器冲突（记录 <code>visual_conflict</code>），严禁擦除异常记录，直接升级为 <code>L3_未确认</code>。</li>
+<li><strong>保守置信度下界传播（<code>_normal_visual_confidence</code>）</strong>：
+   $$C_{\text{final}} = \min_{k \in \mathcal{K}_{\text{normal}}} \left( \min_{d \in \text{detections}_k} C(d) \right)$$
    即输出置信度严格取所有有效正常观测中的最小值，绝不因多次重复观测或调用未标定概率分布的 IoT 读数而人为虚增置信度。</li>
 </ol>
 <hr />
@@ -1238,11 +1268,11 @@ stateDiagram-v2
 </ol>
 <hr />
 <h2 id="55">5.5 核心算法伪代码实现</h2>
-<p>以下伪代码完整对应 <a href="file:///home/tonywu/evibot/src/agent/agent.py"><code>src/agent/agent.py</code></a> 中的 <code>EvidenceAgent</code> 主循环逻辑：</p>
+<p>以下伪代码完整对应 <code>src/agent/agent.py</code> 中的 <code>EvidenceAgent</code> 主循环逻辑：</p>
 <pre><code class="language-python">def run_evidence_loop(item, claw, rules):
     &quot;&quot;&quot;单条巡检项的有界证据寻优状态机 (对齐 src/agent/agent.py)&quot;&quot;&quot;
     trace, reasons, visuals, zooms = [], [], [], []
-
+    
     # 0. 最低证据等级合法性预检
     min_rank = rules.minimum_rank(item)  # L0-&gt;0, L1-&gt;1, L2-&gt;2, L3-&gt;3
     if min_rank is None:
@@ -1319,11 +1349,10 @@ stateDiagram-v2
 
     if min_rank == 3:
         reasons.append(&quot;minimum_requires_l3&quot;)
-    return emit(item, L3_UNCONFIRMED, conf=0.0, reason=&quot;证据不足或冲突，升级人工&quot;, reasons=reasons)
-</code></pre>
+    return emit(item, L3_UNCONFIRMED, conf=0.0, reason=&quot;证据不足或冲突，升级人工&quot;, reasons=reasons)</code></pre>
 <hr />
 <h2 id="56-6">5.6 两个典型场景的算法机制理论推演（算法设计推演样例，与第 6 章实测闭环步骤相互对照）</h2>
-<h3 id="1-b1-to-to-iot-to-l2_">推演案例 1：厨房燃气灶 <code>B1</code>（远视反光疑似火光 $\to$ 变焦确认旋钮 $\to$ 燃气 IoT 互验 $\to$ <code>L2_交叉</code>）</h3>
+<h3 id="1-inlinecode70-mathinline57-mathinline58-iot-mathinline59-inlinecode71">推演案例 1：厨房燃气灶 <code>B1</code>（远视反光疑似火光 $\to$ 变焦确认旋钮 $\to$ 燃气 IoT 互验 $\to$ <code>L2_交叉</code>）</h3>
 <table>
 <thead>
 <tr>
@@ -1337,43 +1366,43 @@ stateDiagram-v2
 <tbody>
 <tr>
 <td style="text-align: center;"><strong>Step 1</strong></td>
-<td style="text-align: left;"><code>move_to(pose=(5.60, -3.20, 0.0), mode="fast")</code></td>
+<td style="text-align: left;"><code>move_to(pose=(5.60, -3.20, 0.0), mode=&quot;fast&quot;)</code></td>
 <td style="text-align: left;">机器人沿厨房走道抵达灶台正西侧 <code>0.76 m</code> 处停稳</td>
 <td style="text-align: left;"><code>reached=True, cost=4.1s</code></td>
 <td style="text-align: left;">初始就位成功，准备执行初次观测</td>
 </tr>
 <tr>
 <td style="text-align: center;"><strong>Step 2</strong></td>
-<td style="text-align: left;"><code>observe(target_name="gas_stove")</code></td>
-<td style="text-align: left;">广角观察灶台；因窗外阳光在金属面板产生强反光（或最低等级要求 <code>min_level="L2_交叉"</code>）</td>
-<td style="text-align: left;"><code>label="suspected_flame"</code>（或远视 <code>occlusion=0.35, conf=0.55</code>），<code>bbox=[0.4, 0.4, 0.6, 0.6]</code></td>
+<td style="text-align: left;"><code>observe(target_name=&quot;gas_stove&quot;)</code></td>
+<td style="text-align: left;">广角观察灶台；因窗外阳光在金属面板产生强反光（或最低等级要求 <code>min_level=&quot;L2_交叉&quot;</code>）</td>
+<td style="text-align: left;"><code>label=&quot;suspected_flame&quot;</code>（或远视 <code>occlusion=0.35, conf=0.55</code>），<code>bbox=[0.4, 0.4, 0.6, 0.6]</code></td>
 <td style="text-align: left;"><code>minimum_rank(B1) == 2 &gt; 0</code> 且单视角存疑，不可在 L0/L1 结案，记录 <code>visual_insufficient</code> 并进入 <code>try_approach</code></td>
 </tr>
 <tr>
 <td style="text-align: center;"><strong>Step 3</strong></td>
-<td style="text-align: left;"><code>move_to(pose=(5.60, -2.80, -0.45), mode="careful")</code> / <code>zoom_in(bbox=[0.4, 0.4, 0.6, 0.6], level=2.0)</code></td>
+<td style="text-align: left;"><code>move_to(pose=(5.60, -2.80, -0.45), mode=&quot;careful&quot;)</code> / <code>zoom_in(bbox=[0.4, 0.4, 0.6, 0.6], level=2.0)</code></td>
 <td style="text-align: left;">机动至侧前方抵近视点并对灶台控制旋钮区域执行 2 倍光学/数字变焦特写</td>
-<td style="text-align: left;"><code>sharpness=0.88</code>, <code>detections=[{label: "knob_off", conf: 0.91}]</code>, <code>is_valid=True</code></td>
+<td style="text-align: left;"><code>sharpness=0.88</code>, <code>detections=[{label: &quot;knob_off&quot;, conf: 0.91}]</code>, <code>is_valid=True</code></td>
 <td style="text-align: left;"><code>rules.zoom_normal</code> 校验通过（确认旋钮处于垂直关闭位 <code>knob_off</code>），但因 <code>minimum_rank == 2</code>，继续进入 <code>try_cross</code></td>
 </tr>
 <tr>
 <td style="text-align: center;"><strong>Step 4</strong></td>
-<td style="text-align: left;"><code>query_iot(device_id="iot_gas_sensor", metric="ppm")</code></td>
+<td style="text-align: left;"><code>query_iot(device_id=&quot;iot_gas_sensor&quot;, metric=&quot;ppm&quot;)</code></td>
 <td style="text-align: left;">通过局域网向厨房天棚燃气浓度传感器请求实时遥测</td>
-<td style="text-align: left;"><code>value=8.5, unit="ppm", timestamp=..., stale=False</code></td>
+<td style="text-align: left;"><code>value=8.5, unit=&quot;ppm&quot;, timestamp=..., stale=False</code></td>
 <td style="text-align: left;"><code>rules.gas_normal</code> 校验通过（<code>0 &lt;= 8.5 &lt; 50.0 ppm</code> 且数据未过期），排除燃气泄漏与明火风险</td>
 </tr>
 <tr>
 <td style="text-align: center;"><strong>结案出口</strong></td>
-<td style="text-align: left;"><code>emit_evidence(item_id="B1", level="L2_交叉", ...)</code></td>
+<td style="text-align: left;"><code>emit_evidence(item_id=&quot;B1&quot;, level=&quot;L2_交叉&quot;, ...)</code></td>
 <td style="text-align: left;">生成带完整 4 步审计轨迹 <code>trace</code> 的结构化证据记录</td>
-<td style="text-align: left;"><code>level="L2_交叉", confidence=0.91, sources=["observe", "zoom_in", "query_iot"]</code></td>
+<td style="text-align: left;"><code>level=&quot;L2_交叉&quot;, confidence=0.91, sources=[&quot;observe&quot;, &quot;zoom_in&quot;, &quot;query_iot&quot;]</code></td>
 <td style="text-align: left;"><strong>成功消解反光误报，以 <code>L2_交叉</code> 高可信结案</strong></td>
 </tr>
 </tbody>
 </table>
 <hr />
-<h3 id="2-d3-to-to-to-l3_">推演案例 2：卧室老人异常静止 <code>D3</code>（远视模糊 $\to$ 抵近观察 $\to$ 语音问询无应答 $\to$ <code>L3_未确认</code>）</h3>
+<h3 id="2-inlinecode101-mathinline60-mathinline61-mathinline62-inlinecode102">推演案例 2：卧室老人异常静止 <code>D3</code>（远视模糊 $\to$ 抵近观察 $\to$ 语音问询无应答 $\to$ <code>L3_未确认</code>）</h3>
 <table>
 <thead>
 <tr>
@@ -1387,37 +1416,37 @@ stateDiagram-v2
 <tbody>
 <tr>
 <td style="text-align: center;"><strong>Step 1</strong></td>
-<td style="text-align: left;"><code>move_to(pose=(2.95, 1.75, 0.54), mode="fast")</code></td>
+<td style="text-align: left;"><code>move_to(pose=(2.95, 1.75, 0.54), mode=&quot;fast&quot;)</code></td>
 <td style="text-align: left;">机器人穿过卧室门洞抵达卧室中部初始观察点（距床中央 <code>2.25 m</code>）</td>
 <td style="text-align: left;"><code>reached=True, cost=3.6s</code></td>
 <td style="text-align: left;">初始就位成功</td>
 </tr>
 <tr>
 <td style="text-align: center;"><strong>Step 2</strong></td>
-<td style="text-align: left;"><code>observe(target_name="person_sofa")</code></td>
+<td style="text-align: left;"><code>observe(target_name=&quot;person_sofa&quot;)</code></td>
 <td style="text-align: left;">面向大床观察；因距离 <code>2.25 m &gt; 2.20 m</code> 处于远距衰减区</td>
-<td style="text-align: left;"><code>label="person_sofa_far_glare_suspected", occlusion=0.16, conf=0.81 (&lt;0.85)</code></td>
+<td style="text-align: left;"><code>label=&quot;person_sofa_far_glare_suspected&quot;, occlusion=0.16, conf=0.81 (&lt;0.85)</code></td>
 <td style="text-align: left;">置信度低于 <code>0.85</code>，记录 <code>visual_insufficient</code>，触发 <code>try_approach</code></td>
 </tr>
 <tr>
 <td style="text-align: center;"><strong>Step 3</strong></td>
-<td style="text-align: left;"><code>move_to(pose=(3.10, 1.50, 0.65), mode="careful")</code> + <code>observe</code> + <code>zoom_in</code></td>
+<td style="text-align: left;"><code>move_to(pose=(3.10, 1.50, 0.65), mode=&quot;careful&quot;)</code> + <code>observe</code> + <code>zoom_in</code></td>
 <td style="text-align: left;">主动抵近换角并对床榻执行局部变焦复核，确认人员平躺静止不动</td>
 <td style="text-align: left;"><code>zoom_in</code> 返回 <code>sharpness=0.92, conf=0.92</code></td>
 <td style="text-align: left;">获得清晰图像，但因 <code>minimum_rank(D3) == 3</code>（强制 L3），禁止在 L1 结案，进入 <code>try_cross</code></td>
 </tr>
 <tr>
 <td style="text-align: center;"><strong>Step 4</strong></td>
-<td style="text-align: left;"><code>ask_human(question="您好，请问身体有不适吗？", timeout_s=5.0)</code></td>
+<td style="text-align: left;"><code>ask_human(question=&quot;您好，请问身体有不适吗？&quot;, timeout_s=5.0)</code></td>
 <td style="text-align: left;">扬声器播报健康问询并持续监听麦克风阵列 5 秒</td>
 <td style="text-align: left;"><code>answer=None, confidence=0.0, no_response=True, response_time_s=5.0</code></td>
 <td style="text-align: left;">人员超时无响应，记录 <code>human_unavailable_or_uncertain</code> 与 <code>minimum_requires_l3</code></td>
 </tr>
 <tr>
 <td style="text-align: center;"><strong>结案出口</strong></td>
-<td style="text-align: left;"><code>emit_evidence(item_id="D3", level="L3_未确认", confidence=0.0)</code></td>
+<td style="text-align: left;"><code>emit_evidence(item_id=&quot;D3&quot;, level=&quot;L3_未确认&quot;, confidence=0.0)</code></td>
 <td style="text-align: left;">拒绝猜测“熟睡正常”，打包现场图像与问询失败轨迹立即告警</td>
-<td style="text-align: left;"><code>level="L3_未确认", confidence=0.0, sources=["observe", "zoom_in", "ask_human"]</code></td>
+<td style="text-align: left;"><code>level=&quot;L3_未确认&quot;, confidence=0.0, sources=[&quot;observe&quot;, &quot;zoom_in&quot;, &quot;ask_human&quot;]</code></td>
 <td style="text-align: left;"><strong>显式标记“未确认”并升级人工介入，形成生命安全闭环</strong></td>
 </tr>
 </tbody>
@@ -1427,7 +1456,7 @@ stateDiagram-v2
 <h1 id="6">第 6 章 系统实现与虚实实验验证</h1>
 <hr />
 <h2 id="61-gazebo">6.1 Gazebo 三房间家庭仿真环境与真值靶标构建</h2>
-<p>为在初赛阶段严格验证 EviBot 的主动抵近、多源交叉与显式未确认机制，我们在 <strong>ROS 1 Noetic + Gazebo 11</strong> 环境下构建了高还原度的家庭多房间物理仿真世界 <a href="file:///home/tonywu/evibot/src/sim/worlds/evibot_house.world"><code>src/sim/worlds/evibot_house.world</code></a>（基于 <code>turtlebot3_house</code> 建筑结构扩展），并在门厅走廊、客厅、卧室与厨房四个核心功能区精准部署了赛题关键物理靶标：</p>
+<p>为在初赛阶段严格验证 EviBot 的主动抵近、多源交叉与显式未确认机制，我们在 <strong>ROS 1 Noetic + Gazebo 11</strong> 环境下构建了高还原度的家庭多房间物理仿真世界 <code>src/sim/worlds/evibot_house.world</code>（基于 <code>turtlebot3_house</code> 建筑结构扩展），并在门厅走廊、客厅、卧室与厨房四个核心功能区精准部署了赛题关键物理靶标：</p>
 <table>
 <thead>
 <tr>
@@ -1471,49 +1500,54 @@ stateDiagram-v2
 </table>
 <hr />
 <h2 id="62">6.2 跨房间门洞拓扑导航与激光反应式避障实现</h2>
-<p>在 <a href="file:///home/tonywu/evibot/src/robotclaw/sim_claw.py"><code>src/robotclaw/sim_claw.py</code></a> 中，为保证机器人在狭窄家庭门洞（净宽仅 <code>0.75 ~ 0.90 m</code>）与密集家具间稳定穿行，实现了<strong>双层混合导航架构</strong>：</p>
+<p>在 <code>src/robotclaw/sim_claw.py</code> 中，为保证机器人在狭窄家庭门洞（净宽仅 <code>0.75 ~ 0.90 m</code>）与密集家具间稳定穿行，实现了<strong>双层混合导航架构</strong>：</p>
 <ol>
-<li><strong>门洞中轴线正交拓扑规划器（<a href="file:///home/tonywu/evibot/src/robotclaw/sim_claw.py#L125-L185"><code>_plan_topological_path</code></a>）</strong>：</li>
+<li><strong>门洞中轴线正交拓扑规划器（<code>_plan_topological_path</code>）</strong>：<ul>
 <li>提取房屋东西向主通道轴线 <code>y = 0.38</code>，在每道门框两侧设置严格对齐 SDF 碰撞体净空中心的正交过渡点：<ul>
 <li>入户门洞（<code>Wall_108</code>）：<code>(1.00, -0.70) &lt;-&gt; (1.00, 0.38)</code>（避开 <code>x = 1.52</code> 敞开门板与右侧实心墙）</li>
 <li>卧室西门洞（<code>Wall_91</code>）：<code>(1.70, 0.38) &lt;-&gt; (2.95, 0.38)</code></li>
 <li>厨房北门洞与走道（<code>Wall_106</code>）：<code>(6.22, 0.38) &lt;-&gt; (6.22, -0.75) &lt;-&gt; (5.60, -1.30)</code>（避开厨房两张餐桌底座 <code>x ∈ [6.08, 6.64]</code>）</li>
 </ul>
 </li>
-<li><strong>航向先对准 + 迟滞防震荡反应式控制律（<a href="file:///home/tonywu/evibot/src/robotclaw/sim_claw.py#L187-L279"><code>_drive_to_subgoal</code></a>）</strong>：</li>
+</ul>
+</li>
+<li><strong>航向先对准 + 迟滞防震荡反应式控制律（<code>_drive_to_subgoal</code>）</strong>：<ul>
 <li><strong>收窄前向防撞锥角</strong>：将 <code>/scan</code> 前向防撞扇区收窄至 <code>±22°</code>（横向跨度与底盘 <code>0.306 m</code> 宽度精准匹配），消除穿门时两侧门框擦边引发的误打舵。</li>
-<li><strong>先原地转向再直线穿门</strong>：当航向误差 $|\text{yaw_err}| &gt; 0.55\text{ rad}$ 时先原地快速旋转对准目标方向，并将门洞过渡点切换半径收紧至 <code>0.22 m</code>，确保车身完全驶出门框后再转向下一段。</li>
+<li><strong>先原地转向再直线穿门</strong>：当航向误差 $|\text{yaw\_err}| &gt; 0.55\text{ rad}$ 时先原地快速旋转对准目标方向，并将门洞过渡点切换半径收紧至 <code>0.22 m</code>，确保车身完全驶出门框后再转向下一段。</li>
 <li><strong>0.40s 避障迟滞窗口（Hysteresis）</strong>：消除“避障转开 $\leftrightarrow$ 航向拉回减速”的高频震荡（Chattering），巡航速度稳定在 <code>0.26 ~ 0.32 m/s</code>。</li>
+</ul>
+</li>
 </ol>
 <hr />
 <h2 id="63">6.3 四大核心量化评估指标定义</h2>
-<p>为客观评价巡检系统“知道自己不知道”与主动排障能力，本项目摒弃单纯的静态图像识别 mAP，建立以下四个系统级量化指标（严格数学定义与计算逻辑见 <a href="file:///home/tonywu/evibot/analysis/metrics.py"><code>analysis/metrics.py</code></a> 与 <a href="file:///home/tonywu/evibot/src/sim/run_sim_inspection.py"><code>src/sim/run_sim_inspection.py</code></a>）：</p>
+<p>为客观评价巡检系统“知道自己不知道”与主动排障能力，本项目摒弃单纯的静态图像识别 mAP，建立以下四个系统级量化指标（严格数学定义与计算逻辑见 <code>analysis/metrics.py</code> 与 <code>src/sim/run_sim_inspection.py</code>）：</p>
 <ol>
 <li>
-<p><strong>巡检深入覆盖率（Inspection Coverage Rate）</strong>：<br />
-   $$\text{Coverage} = \frac{|{i \in \text{Records} \mid \text{level}(i) \in {\text{L1}, \text{L2}}}|}{|\text{Records}|} = \frac{N_{\text{L1}} + N_{\text{L2}}}{N_{\text{total}}}$$<br />
+<p><strong>巡检深入覆盖率（Inspection Coverage Rate）</strong>：
+   $$\text{Coverage} = \frac{|\{i \in \text{Records} \mid \text{level}(i) \in \{\text{L1}, \text{L2}\}\}|}{|\text{Records}|} = \frac{N_{\text{L1}} + N_{\text{L2}}}{N_{\text{total}}}$$
    衡量系统通过主动抵近（L1）或多源交叉（L2）最终取得高置信确定性结论的巡检项占比。</p>
 </li>
 <li>
-<p><strong>未确认项显性化率（Explicit Unconfirmed Identification Rate，本项目核心自建指标）</strong>：<br />
-   $$\text{Explicit Unconfirmed Rate} = \frac{|{i \in \text{Records} \mid \text{level}(i) = \text{L3}} \cap {i \in \text{Truth} \mid \text{requires_unconfirmed}(i)}|}{|{i \in \text{Truth} \mid \text{requires_unconfirmed}(i)}|}$$<br />
+<p><strong>未确认项显性化率（Explicit Unconfirmed Identification Rate，本项目核心自建指标）</strong>：
+   $$\text{Explicit Unconfirmed Rate} = \frac{|\{i \in \text{Records} \mid \text{level}(i) = \text{L3}\} \cap \{i \in \text{Truth} \mid \text{requires\_unconfirmed}(i)\}|}{|\{i \in \text{Truth} \mid \text{requires\_unconfirmed}(i)\}|}$$
    衡量在真值定义为本质不可确认或受阻冲突的样本子集（如 <code>D3</code> 老人卧床静止且语音无应答）中，系统诚实输出 <code>L3_未确认</code> 并升级人工的召回率。分子严格采用系统输出 L3 与真值未确认项的交集，杜绝将非真值项的错误降级混入召回分子。</p>
 </li>
 <li>
-<p><strong>误报消解率（False Alarm Resolution Rate）</strong>：<br />
-   $$\text{Resolution Rate} = \frac{|{i \in \text{Alarms} \mid \text{resolved_as_false_alarm}(i)}|}{|\text{Alarms}|}$$<br />
-   其中 $\text{Alarms} = {i \in \text{Truth} \mid \text{initial_alarm}(i) = \text{true}}$。衡量在具备独立先验报警标注的疑似异常项中（如灶台反光疑似火光），系统经多源多模态交叉检验（须达到 L2 级别）成功消解误报、避免盲目报警的比例。</p>
+<p><strong>误报消解率（False Alarm Resolution Rate）</strong>：
+   $$\text{Resolution Rate} = \frac{|\{i \in \text{Alarms} \mid \text{resolved\_as\_false\_alarm}(i)\}|}{|\text{Alarms}|}$$
+   其中 $\text{Alarms} = \{i \in \text{Truth} \mid \text{initial\_alarm}(i) = \text{true}\}$。衡量在具备独立先验报警标注的疑似异常项中（如灶台反光疑似火光），系统经多源多模态交叉检验（须达到 L2 级别）成功消解误报、避免盲目报警的比例。</p>
 </li>
 <li>
-<p><strong>单项平均工具调用轮次（Average Tool Calls per Item）</strong>：<br />
-   $$\text{Avg Calls} = \frac{\sum_{i=1}^{N_{\text{total}}} N_{\text{tool_calls}}(i)}{N_{\text{total}}}$$<br />
+<p><strong>单项平均工具调用轮次（Average Tool Calls per Item）</strong>：
+   $$\text{Avg Calls} = \frac{\sum_{i=1}^{N_{\text{total}}} N_{\text{tool\_calls}}(i)}{N_{\text{total}}}$$
    衡量完成每项高可信证据确认所需的平均输出前工具调用次数（统计 <code>move_to</code>、<code>observe</code>、<code>zoom_in</code>、<code>query_iot</code> 和 <code>ask_human</code> 五类工具，结案指令 <code>emit_evidence</code> 不计入），量化端侧决策与交互开销。本轮基线为 21/12 = 1.75 次，主动策略为 49/12 = 4.08 次。</p>
 </li>
 </ol>
-<blockquote class="alert-note">> **混合闭环验证说明（信源性质与系统边界）**：
-> 当前仿真系统采用“**Gazebo 真实物理运动 + 几何质量/脚本信源**”的混合闭环验证架构：
-> 1. **全物理运动闭环**：机器人的底盘差速运动、拓扑门洞穿行、激光雷达防撞避障（`/scan`）、里程计航位推算（`/odom`）及障碍物刚体碰撞全部由 Gazebo 物理引擎实时驱动，真实反映狭窄通道通行与末端位姿控制误差。
-> 2. **几何质量模型与脚本信源接入**：已映射目标的观测质量（`occlusion` 与 `confidence`）由 Gazebo 实时位姿下的目标平面距离、相机水平视场角（`±29.2°`）及分段几何模型动态解算（见 [`SimRobotClaw._compute_ground_truth_visibility`](file:///home/tonywu/evibot/src/robotclaw/sim_claw.py#L329-L371)），未映射目标和部分状态标签采用脚本规则（当前阶段尚未接入完整 3D 障碍物光线求交、垂直视场建模或实拍图像检测器）；细节变焦 `zoom_in` 明确返回不可用并触发防伪降级；环境 IoT 传感器读数（`query_iot`）与语音交互（`ask_human`）由仿真适配层根据场景配置提供。当前实验聚焦于验证真实导航控制、工具调度、证据推演规则和故障安全（Fail-Safe）降级路径，不作为真实图像识别精度或实际危险检出率的证明。
+<blockquote class="alert-note">
+<p><strong>混合闭环验证说明（信源性质与系统边界）</strong>：
+当前仿真系统采用“<strong>Gazebo 真实物理运动 + 几何质量/脚本信源</strong>”的混合闭环验证架构：
+1. <strong>全物理运动闭环</strong>：机器人的底盘差速运动、拓扑门洞穿行、激光雷达防撞避障（<code>/scan</code>）、里程计航位推算（<code>/odom</code>）及障碍物刚体碰撞全部由 Gazebo 物理引擎实时驱动，真实反映狭窄通道通行与末端位姿控制误差。
+2. <strong>几何质量模型与脚本信源接入</strong>：已映射目标的观测质量（<code>occlusion</code> 与 <code>confidence</code>）由 Gazebo 实时位姿下的目标平面距离、相机水平视场角（<code>±29.2°</code>）及分段几何模型动态解算（见 <code>SimRobotClaw._compute_ground_truth_visibility</code>），未映射目标和部分状态标签采用脚本规则（当前阶段尚未接入完整 3D 障碍物光线求交、垂直视场建模或实拍图像检测器）；细节变焦 <code>zoom_in</code> 明确返回不可用并触发防伪降级；环境 IoT 传感器读数（<code>query_iot</code>）与语音交互（<code>ask_human</code>）由仿真适配层根据场景配置提供。当前实验聚焦于验证真实导航控制、工具调度、证据推演规则和故障安全（Fail-Safe）降级路径，不作为真实图像识别精度或实际危险检出率的证明。</p>
 </blockquote>
 <hr />
 <h2 id="64">6.4 对照实验设计与量化结果对比</h2>
@@ -1522,8 +1556,8 @@ stateDiagram-v2
 <li><strong>Baseline A（传统固定路线巡检 + 单帧直判）</strong>：机器人仅沿固定航路点巡逻并执行一次远距抓拍（无备选视点抵近、无局部变焦、无 IoT 与语音交叉），由于无法获取近距高置信特征，按诚实证据原则全部被迫升级降级。</li>
 <li><strong>EviBot Proposed（空间拓扑主动巡检 + L0-L3 完整四级证据链）</strong>：采用 <code>门厅走廊 → 客厅 → 卧室 → 厨房</code> 零折返拓扑动线 + 预设视点抵近与变焦尝试 + 多模态交叉规则验证 + L3 显式未确认挂起（独立 NBV/DS 融合模块作为设计储备与扩展接口）。</li>
 </ul>
-<h3 id="642-analysisanalyze_batch">6.4.2 核心指标对比实验表（经 <code>analysis.analyze_batch</code> 自动统计）</h3>
-<p>实验基于 Gazebo 三房间仿真物理引擎与进程文件互斥锁隔离守护机制生成（单布局种子 <code>seed = 0</code> 严格串行执行，详见 <a href="file:///home/tonywu/evibot/results/analysis_review/sim_serial_final/report.md"><code>results/analysis_review/sim_serial_final/report.md</code></a>）：</p>
+<h3 id="642-inlinecode64">6.4.2 核心指标对比实验表（经 <code>analysis.analyze_batch</code> 自动统计）</h3>
+<p>实验基于 Gazebo 三房间仿真物理引擎与进程文件互斥锁隔离守护机制生成（单布局种子 <code>seed = 0</code> 严格串行执行，详见 <code>results/analysis_review/sim_serial_final/report.md</code>）：</p>
 <table>
 <thead>
 <tr>
@@ -1581,7 +1615,7 @@ stateDiagram-v2
 <p><em>图 6-2：单项平均工具调用轮次对比（包含底盘移动、相机观测、变焦与多模态传感器查询，体现以有限交互代价换取高置信证据）</em></p>
 <hr />
 <h2 id="65-12">6.5 全量 12 项巡检实测证据清单（仿真物理引擎输出）</h2>
-<p>以下为在 Gazebo 三房间物理仿真中运行 <code>python3 src/sim/run_sim_inspection.py --strategy evidence</code> 采集导出的 12 项完整四级证据链记录（数据源：<a href="file:///home/tonywu/evibot/results/analysis_review/raw_runs_serial/sim_s0_evidence.json"><code>results/analysis_review/raw_runs_serial/sim_s0_evidence.json</code></a>，总耗时 <code>196.72 s</code>，共调用工具 <code>49</code> 次，涵盖底盘位姿变换、相机观测与多模态遥测）：</p>
+<p>以下为在 Gazebo 三房间物理仿真中运行 <code>python3 src/sim/run_sim_inspection.py --strategy evidence</code> 采集导出的 12 项完整四级证据链记录（数据源：<code>results/analysis_review/raw_runs_serial/sim_s0_evidence.json</code>，总耗时 <code>196.72 s</code>，共调用工具 <code>49</code> 次，涵盖底盘位姿变换、相机观测与多模态遥测）：</p>
 <table>
 <thead>
 <tr>
@@ -1707,24 +1741,32 @@ stateDiagram-v2
 </table>
 <hr />
 <h2 id="66">6.6 硬件参数敏感性扫描与边界案例分析</h2>
-<h3 id="661-025-m-030-m-035-m">6.6.1 相机安装高度参数敏感性扫描（<code>0.25 m / 0.30 m / 0.35 m</code> 几何仿真规划）</h3>
-<p>由于初赛阶段尚未发放 Wheeltec S100 实物底盘，相机安装高度 <code>mount_height_m</code> 是影响近距盲区阈值 $d_{\min}$ 的关键几何参数。当前串行仿真记录采用 <code>0.10 m</code> 基准配置：<br />
-* 我们在纯 Python 几何光学投射模型中对 <code>0.25 m</code>、<code>0.30 m</code>、<code>0.35 m</code> 三档安装高度进行了理论敏感性扫描：当安装高度在 <code>0.25 m ~ 0.35 m</code> 范围内变动时，虽然初始视点（如 <code>C1/C2</code> 距障碍箱 <code>0.45 ~ 0.55 m</code>）的下视遮挡率在 <code>0.30 ~ 0.42</code> 之间变化，但均能稳定触发 <code>occlusion &gt;= 0.20</code> 的抵近换位机制。<br />
+<h3 id="661-inlinecode144">6.6.1 相机安装高度参数敏感性扫描（<code>0.25 m / 0.30 m / 0.35 m</code> 几何仿真规划）</h3>
+<p>由于初赛阶段尚未发放 Wheeltec S100 实物底盘，相机安装高度 <code>mount_height_m</code> 是影响近距盲区阈值 $d_{\min}$ 的关键几何参数。当前串行仿真记录采用 <code>0.10 m</code> 基准配置：
+* 我们在纯 Python 几何光学投射模型中对 <code>0.25 m</code>、<code>0.30 m</code>、<code>0.35 m</code> 三档安装高度进行了理论敏感性扫描：当安装高度在 <code>0.25 m ~ 0.35 m</code> 范围内变动时，虽然初始视点（如 <code>C1/C2</code> 距障碍箱 <code>0.45 ~ 0.55 m</code>）的下视遮挡率在 <code>0.30 ~ 0.42</code> 之间变化，但均能稳定触发 <code>occlusion &gt;= 0.20</code> 的抵近换位机制。
 * Gazebo 物理世界中针对不同高度 URDF 的实机动力学扫描将作为总决赛真机落地阶段的重点标定实验，现阶段不凭纯几何扫描直接断言物理实验定级结论 100% 一致。</p>
 <h3 id="662-fail-safe">6.6.2 四个典型边界与故障安全（Fail-Safe）降级案例剖析</h3>
 <ol>
-<li><strong>案例一：门洞过渡点过早切弯导致门框卡滞（已通过正交过渡点与 <code>0.22 m</code> 阈值消解）</strong></li>
+<li><strong>案例一：门洞过渡点过早切弯导致门框卡滞（已通过正交过渡点与 <code>0.22 m</code> 阈值消解）</strong><ul>
 <li><strong>现象复现</strong>：早期版本将入户门洞过渡点设在 <code>x = 1.85</code>（正对 <code>Wall_108</code> 右侧实心墙与敞开门板背面），且中间路点到达判定半径设为 <code>0.45 m</code>，导致底盘尚在门洞内（<code>y = -0.07 m</code>）即提前转向切角撞上门框，引发避障与航向追踪高频震荡（线速度跌至 <code>&lt; 0.03 m/s</code>）。</li>
 <li><strong>工程解决</strong>：将门洞过渡点精确校准至门板左侧净空中心 <code>(1.00, -0.70) &lt;-&gt; (1.00, 0.38)</code>，过渡点到达半径收紧至 <code>0.22 m</code>，并引入“大偏角先原地旋转对准 + <code>0.40 s</code> 避障迟滞保持窗口”，实现全流程 0 碰撞顺畅过门。</li>
-<li><strong>案例二：视距受限且局部变焦不可用时的防伪安全降级（<code>C1</code> / <code>C2</code> 走廊与通道障碍物实测）</strong></li>
+</ul>
+</li>
+<li><strong>案例二：视距受限且局部变焦不可用时的防伪安全降级（<code>C1</code> / <code>C2</code> 走廊与通道障碍物实测）</strong><ul>
 <li><strong>现象复现</strong>：<code>C1/C2</code> 初始视距过近触发下视盲区遮挡，系统主动请求换视角抵近；备选点导航末端位置误差虽小于 <code>0.28 m</code>，但朝向角偏差超出 <code>0.22 rad</code>（障碍物周边避障停滞）；系统继续尝试调用细节变焦 <code>zoom_in</code>，由于物理仿真未接入真实目标裁剪重检器，适配器诚实返回 <code>zoom_detector_unavailable</code>，且激光低位与净宽规则未满足。</li>
 <li><strong>系统响应</strong>：<code>EvidenceAgent</code> 拒绝仅凭低置信视线放行，也绝不凭空伪造清晰图像，立即在 <code>reason_codes</code> 中记录 <code>visual_insufficient</code>、<code>approach_unreachable</code>、<code>zoom_insufficient</code>，将 <code>C1/C2</code> <strong>诚实降级为 <code>L3_未确认</code> 并升级人工</strong>，彻底消除了“看不清却谎报安全”的致命安全漏洞。</li>
-<li><strong>案例三：密集家具阻挡与导航未达刚性容差时的诚实未确认（<code>D2</code> / <code>E2</code> 真实避障拦截）</strong></li>
-<li><strong>现象复现</strong>：在 <code>D2</code>（卧室床头）与 <code>E2</code>（门厅转角）执行 <code>move_to</code> 时，由于周围家具密集或通道拐角收窄，底盘到达停滞点时位置误差在 <code>0.28 m</code> 内但朝向误差超出 <code>0.22 rad</code> 刚性容差；底层适配器拒绝虚报 <code>reached=True</code>，返回 <code>reached=False, error_message="导航路点未到达"</code>。</li>
+</ul>
+</li>
+<li><strong>案例三：密集家具阻挡与导航未达刚性容差时的诚实未确认（<code>D2</code> / <code>E2</code> 真实避障拦截）</strong><ul>
+<li><strong>现象复现</strong>：在 <code>D2</code>（卧室床头）与 <code>E2</code>（门厅转角）执行 <code>move_to</code> 时，由于周围家具密集或通道拐角收窄，底盘到达停滞点时位置误差在 <code>0.28 m</code> 内但朝向误差超出 <code>0.22 rad</code> 刚性容差；底层适配器拒绝虚报 <code>reached=True</code>，返回 <code>reached=False, error_message=&quot;导航路点未到达&quot;</code>。</li>
 <li><strong>系统响应</strong>：上层 Agent <strong>坚决不在未到位位置盲目拍照抓采数据</strong>，直接记录 <code>initial_navigation_failed</code> 并挂起人工，充分体现了系统的物理求实态度。</li>
-<li><strong>案例四：多模态传感器数据过期或异常时的安全降级（契约单测验证）</strong></li>
-<li><strong>现象复现</strong>：在 <a href="file:///home/tonywu/evibot/tests/test_agent_flow.py#L86-L99"><code>tests/test_agent_flow.py::test_freshness_alone_does_not_confirm_gas</code></a> 中，向 <code>B1</code> 燃气传感器注入 <code>stale=True</code>、<code>value=50.0 ppm</code>、<code>value=NaN</code> 或 <code>OSError("sensor offline")</code>。</li>
+</ul>
+</li>
+<li><strong>案例四：多模态传感器数据过期或异常时的安全降级（契约单测验证）</strong><ul>
+<li><strong>现象复现</strong>：在 <code>tests/test_agent_flow.py::test_freshness_alone_does_not_confirm_gas</code> 中，向 <code>B1</code> 燃气传感器注入 <code>stale=True</code>、<code>value=50.0 ppm</code>、<code>value=NaN</code> 或 <code>OSError(&quot;sensor offline&quot;)</code>。</li>
 <li><strong>系统响应</strong>：<code>EvidenceAgent</code> 拒绝仅凭 <code>knob_off</code> 视觉结果放行，立即捕获异常并在 <code>details.reason_codes</code> 中记录 <code>gas_stale_invalid_or_abnormal</code> 或 <code>query_iot_failed</code>，将 <code>B1</code> 强制降级为 <strong><code>L3_未确认</code></strong>，验证了系统在硬件单点故障下的故障安全特性。</li>
+</ul>
+</li>
 </ol>
 </div>
 <div class="chapter-container">
@@ -1738,9 +1780,9 @@ flowchart LR
     Step1["Step 1: 实机几何与参数标定<br/>(初步估算约 0.5 天)<br/>实测 S100 相机高度/FOV/雷达基准<br/>回填 profiles/wheeltec_s100.yaml"] --> Step2["Step 2: 绑定 RealRobotClaw 适配器<br/>(初步估算约 2 天)<br/>对接底层 ROS 话题与 Astra/RKNN 句柄<br/>继承 RobotClawInterface"]
     Step2 --> Step3["Step 3: 契约测试与全量回归<br/>(初步估算约 0.5 天)<br/>运行 tests/test_contract.py<br/>与全量 217 项自动化测试"]
 </div>
-
 <h3 id="72">7.2 换机型适配工作量与成本估算表</h3>
-<blockquote class="alert-note">> 表中工作量与工时为团队基于工程经验给出的初步估算，上层策略复用程度与实际适配耗时将以决赛现场实机适配记录为准。现有 mock 契约与决策测试可用作回归基线，真机适配器仍需独立执行接口字段、失败返回、导航和实际感知验收。
+<blockquote class="alert-note">
+<p>表中工作量与工时为团队基于工程经验给出的初步估算，上层策略复用程度与实际适配耗时将以决赛现场实机适配记录为准。现有 mock 契约与决策测试可用作回归基线，真机适配器仍需独立执行接口字段、失败返回、导航和实际感知验收。</p>
 </blockquote>
 <table>
 <thead>
@@ -1754,31 +1796,31 @@ flowchart LR
 <tbody>
 <tr>
 <td style="text-align: left;"><strong>证据决策主循环</strong></td>
-<td style="text-align: left;"><a href="file:///home/tonywu/evibot/src/agent/agent.py"><code>src/agent/agent.py</code></a></td>
+<td style="text-align: left;"><code>src/agent/agent.py</code></td>
 <td style="text-align: center;"><strong>0 行修改 (复用目标)</strong></td>
 <td style="text-align: left;">100% 纯 Python 标准库实现，完全硬件无关的高层认知逻辑</td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>四级证据判据规则</strong></td>
-<td style="text-align: left;"><a href="file:///home/tonywu/evibot/src/agent/rules.py"><code>src/agent/rules.py</code></a></td>
+<td style="text-align: left;"><code>src/agent/rules.py</code></td>
 <td style="text-align: center;"><strong>0 行修改 (复用目标)</strong></td>
 <td style="text-align: left;">业务阈值与多模态证据判据独立于具体传感器通信协议</td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>契约测试与回归套件</strong></td>
-<td style="text-align: left;"><a href="file:///home/tonywu/evibot/tests/"><code>tests/</code></a></td>
+<td style="text-align: left;"><code>tests/</code></td>
 <td style="text-align: center;"><strong>0 行修改 (回归基线)</strong></td>
 <td style="text-align: left;">原样运行契约测试与决策回归基线；目前主线测试套件包含全量 <strong>217 项</strong> 自动化测试（覆盖接口契约、状态机逻辑与仿真闭环）；真机需在此基础上独立执行实机感知/导航验收</td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>硬件能力档案</strong></td>
-<td style="text-align: left;"><a href="file:///home/tonywu/evibot/profiles/wheeltec_s100.yaml"><code>profiles/wheeltec_s100.yaml</code></a></td>
+<td style="text-align: left;"><code>profiles/wheeltec_s100.yaml</code></td>
 <td style="text-align: center;">仅改 YAML 数值</td>
 <td style="text-align: left;">实机到货后用工具实测相机离地高度 <code>mount_height_m</code>、视场角及雷达位置，初步预估约 <strong>15 分钟</strong></td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>巡检点位清单</strong></td>
-<td style="text-align: left;"><a href="file:///home/tonywu/evibot/data/checklist_12.yaml"><code>data/checklist_12.yaml</code></a></td>
+<td style="text-align: left;"><code>data/checklist_12.yaml</code></td>
 <td style="text-align: center;">仅更新地图坐标</td>
 <td style="text-align: left;">在决赛场地建图（Gmapping/Cartographer）后，标定 12 个目标点位与备用视点坐标，初步预估约 <strong>1 小时</strong></td>
 </tr>
@@ -1864,20 +1906,22 @@ flowchart LR
 </tr>
 </tbody>
 </table>
-<blockquote class="alert-tip">> **设计中的端侧能效特性**：在底盘巡航移动的大部分时间窗口内，设计为 NPU 处于零计算休眠状态；仅在底盘停稳执行 `observe` 或 `zoom_in` 的窗口内按需唤醒推理。这不仅规避了机动颠簸对视觉识别的干扰，而且预期可将 RK3588 整机端侧运行功耗控制在良好区间（设计目标 `5W ~ 8W`）。实际功耗曲线与占空比将在决赛实物部署时通过外接功耗分析仪采样确认。
+<blockquote class="alert-tip">
+<p><strong>设计中的端侧能效特性</strong>：在底盘巡航移动的大部分时间窗口内，设计为 NPU 处于零计算休眠状态；仅在底盘停稳执行 <code>observe</code> 或 <code>zoom_in</code> 的窗口内按需唤醒推理。这不仅规避了机动颠簸对视觉识别的干扰，而且预期可将 RK3588 整机端侧运行功耗控制在良好区间（设计目标 <code>5W ~ 8W</code>）。实际功耗曲线与占空比将在决赛实物部署时通过外接功耗分析仪采样确认。</p>
 </blockquote>
 <hr />
 <h2 id="8">第 8 章 诚实边界、核心能力演进方案与决赛执行计划</h2>
 <h3 id="81">8.1 当前阶段的诚实边界与局限性</h3>
-<p>本着严谨求实的工程态度，我们在初赛阶段明确界定当前系统的边界：<br />
-1. <strong>无云台底盘的垂直视场物理盲区</strong>：Wheeltec S100 与 TurtleBot3 Waffle Pi 均无独立俯仰云台（<code>pan_tilt: none</code>）。对于高于 <code>1.8 m</code> 的高空目标（如厨房顶棚烟雾 <code>C3</code>）或距离 <code>&lt; 0.5 m</code> 的贴地盲区，单靠相机无法在近距直接平视成像，必须依赖远距退后取景或 IoT 传感器（烟感/温感）交叉补盲。<br />
-2. <strong>仿真环境中的感知与信源代理</strong>：初赛阶段由于尚未发放物理真机与真实智能家居设备，仿真中的 <code>observe</code> 采用 Gazebo 底盘运动闭环与几何质量近似（基于目标与机器人相对水平位置及分段质量模型），未映射目标与部分状态标签采用脚本规则，尚未实现完整 3D 障碍物视线求交、垂直视场建模或图像真实特征识别；IoT 与语音为标准契约模拟输入，变焦检测器返回不可用。实验核心用于检验运动闭环、工具调度、证据推演和降级策略，不作为真实图像识别率或实际物理危险检出率的证明。<br />
+<p>本着严谨求实的工程态度，我们在初赛阶段明确界定当前系统的边界：
+1. <strong>无云台底盘的垂直视场物理盲区</strong>：Wheeltec S100 与 TurtleBot3 Waffle Pi 均无独立俯仰云台（<code>pan_tilt: none</code>）。对于高于 <code>1.8 m</code> 的高空目标（如厨房顶棚烟雾 <code>C3</code>）或距离 <code>&lt; 0.5 m</code> 的贴地盲区，单靠相机无法在近距直接平视成像，必须依赖远距退后取景或 IoT 传感器（烟感/温感）交叉补盲。
+2. <strong>仿真环境中的感知与信源代理</strong>：初赛阶段由于尚未发放物理真机与真实智能家居设备，仿真中的 <code>observe</code> 采用 Gazebo 底盘运动闭环与几何质量近似（基于目标与机器人相对水平位置及分段质量模型），未映射目标与部分状态标签采用脚本规则，尚未实现完整 3D 障碍物视线求交、垂直视场建模或图像真实特征识别；IoT 与语音为标准契约模拟输入，变焦检测器返回不可用。实验核心用于检验运动闭环、工具调度、证据推演和降级策略，不作为真实图像识别率或实际物理危险检出率的证明。
 3. <strong>静态候选视点配置</strong>：当前每个巡检项的备选抵近视点（<code>alt_views</code>）由先验室内地图几何标定给出，尚未在完全未知的动态家具摆放场景下实现在线连续体素 NBV 采样。</p>
 <hr />
 <h3 id="82">8.2 面向总决赛真机的三大核心能力演进与升级方案</h3>
-<p>初赛阶段，EviBot 已完成了 <strong>L0–L3 四级规则核验闭环</strong>（<a href="file:///home/tonywu/evibot/src/agent/agent.py"><code>src/agent/agent.py</code></a>）、<strong>预设备用视点调度</strong>、<strong>硬件能力抽象</strong>以及独立的 <strong>NBV 视点熵减择优</strong>（<a href="file:///home/tonywu/evibot/src/agent/nbv.py"><code>src/agent/nbv.py</code></a>）与 <strong>Dempster-Shafer (D-S) 证据理论多源融合</strong>（<a href="file:///home/tonywu/evibot/src/agent/fusion.py"><code>src/agent/fusion.py</code></a>）数学模块。</p>
-<blockquote class="alert-note">> **工程分阶段演进说明（初赛规则基线 $\to$ 决赛在线概率融合）**：
-> 在初赛阶段，NBV 熵减评分（[`nbv.py`](file:///home/tonywu/evibot/src/agent/nbv.py)）与贝叶斯/D-S 证据融合（[`fusion.py`](file:///home/tonywu/evibot/src/agent/fusion.py)）已完成独立模块实现与单元测试验证；同时，考虑到初赛仿真中的观测与 IoT 为几何质量与脚本信源、尚未具备真实物理传感器的概率分布标定，初赛串行仿真主循环（[`agent.py`](file:///home/tonywu/evibot/src/agent/agent.py)）稳健采用先验有序视点遍历（`alt_views`）与确定性物理区间合取规则（[`rules.py`](file:///home/tonywu/evibot/src/agent/rules.py)），输出置信度保留有效正常视觉证据的下界（因此初赛日志不直接作为在线连续 NBV 采样或 D-S 融合的运行证明）。进入总决赛接入 **Wheeltec S100 (RK3588 + Orbbec Astra RGB-D)** 真实多模态传感器并完成质量标定后，系统将在保持 `RobotClaw` 6 原语契约不变的前提下，全面激活在线动态 NBV 与 D-S 概率质量融合，并推进以下三大维度的深度升级：
+<p>初赛阶段，EviBot 已完成了 <strong>L0–L3 四级规则核验闭环</strong>（<code>src/agent/agent.py</code>）、<strong>预设备用视点调度</strong>、<strong>硬件能力抽象</strong>以及独立的 <strong>NBV 视点熵减择优</strong>（<code>src/agent/nbv.py</code>）与 <strong>Dempster-Shafer (D-S) 证据理论多源融合</strong>（<code>src/agent/fusion.py</code>）数学模块。</p>
+<blockquote class="alert-note">
+<p><strong>工程分阶段演进说明（初赛规则基线 $\to$ 决赛在线概率融合）</strong>：
+在初赛阶段，NBV 熵减评分（<code>nbv.py</code>）与贝叶斯/D-S 证据融合（<code>fusion.py</code>）已完成独立模块实现与单元测试验证；同时，考虑到初赛仿真中的观测与 IoT 为几何质量与脚本信源、尚未具备真实物理传感器的概率分布标定，初赛串行仿真主循环（<code>agent.py</code>）稳健采用先验有序视点遍历（<code>alt_views</code>）与确定性物理区间合取规则（<code>rules.py</code>），输出置信度保留有效正常视觉证据的下界（因此初赛日志不直接作为在线连续 NBV 采样或 D-S 融合的运行证明）。进入总决赛接入 <strong>Wheeltec S100 (RK3588 + Orbbec Astra RGB-D)</strong> 真实多模态传感器并完成质量标定后，系统将在保持 <code>RobotClaw</code> 6 原语契约不变的前提下，全面激活在线动态 NBV 与 D-S 概率质量融合，并推进以下三大维度的深度升级：</p>
 </blockquote>
 <div class="mermaid">
 flowchart TD
@@ -1903,25 +1947,30 @@ flowchart TD
     B1 & B2 & B3 --> Engine
     C1 & C2 & C3 --> Engine
 </div>
-
 <h4 id="821-accuracy">8.2.1 检测与结论准确性提升（Accuracy）</h4>
-<p>在初赛已完成单元验证的 NBV 熵减模型（<a href="file:///home/tonywu/evibot/src/agent/nbv.py"><code>nbv.py</code></a>）与 D-S 证据冲突检测（<a href="file:///home/tonywu/evibot/src/agent/fusion.py"><code>fusion.py</code></a>，冲突度上限 <code>DS_CONFLICT_LIMIT = 0.35</code>）基础上，针对真实物理家庭环境的机械抖动、金属/瓷砖镜面高光及单目透视歧义，实施三项升级：</p>
+<p>在初赛已完成单元验证的 NBV 熵减模型（<code>nbv.py</code>）与 D-S 证据冲突检测（<code>fusion.py</code>，冲突度上限 <code>DS_CONFLICT_LIMIT = 0.35</code>）基础上，针对真实物理家庭环境的机械抖动、金属/瓷砖镜面高光及单目透视歧义，实施三项升级：</p>
 <ol>
-<li><strong><code>dwell_ms</code> 驻留窗口内的多帧时序滑动窗口滤波（Temporal Consensus Filtering）</strong></li>
+<li><strong><code>dwell_ms</code> 驻留窗口内的多帧时序滑动窗口滤波（Temporal Consensus Filtering）</strong><ul>
 <li><strong>痛点</strong>：真机底盘急停瞬间存在机械俯仰微颤，且室内灯光频闪或相机自动曝光（AE）收敛易导致首帧检测框抖动。</li>
-<li><strong>升级方案</strong>：充分利用 <a href="file:///home/tonywu/evibot/profiles/wheeltec_s100.yaml"><code>profiles/wheeltec_s100.yaml</code></a> 中规划的停稳驻留机制，在底盘停稳后采集有效帧送入 RK3588 NPU 执行时序一致性滤波。采用非负权重且权重和大于零的归一化加权公式：<br />
-     $$\bar{p}<em>c = \frac{\sum</em>{k=1}^{N} w_k p_{c,k}}{\sum_{k=1}^{N} w_k}, \quad w_k \ge 0, \quad \sum_{k=1}^{N} w_k &gt; 0$$<br />
-     400 ms 窗口、15 Hz 采样和 5 帧中至少 3 帧达到检测阈值可作为候选实验配置，最终参数需实测曝光收敛、采集抖动和延迟后确定。采集不足、质量无效或帧间冲突时明确保留未确认状态（L1 或 L3）。该方法旨在大幅减少单帧瞬态误检与运动残影，实际滤波收益将通过对照实验验证，不盲目承诺完全消除误报。</li>
-<li><strong>Orbbec Astra RGB-D 深度几何先验融合（Depth-Assisted 3D Verification）</strong></li>
+<li><strong>升级方案</strong>：充分利用 <code>profiles/wheeltec_s100.yaml</code> 中规划的停稳驻留机制，在底盘停稳后采集有效帧送入 RK3588 NPU 执行时序一致性滤波。采用非负权重且权重和大于零的归一化加权公式：
+ $$\bar{p}_c = \frac{\sum_{k=1}^{N} w_k p_{c,k}}{\sum_{k=1}^{N} w_k}, \quad w_k \ge 0, \quad \sum_{k=1}^{N} w_k &gt; 0$$
+ 400 ms 窗口、15 Hz 采样和 5 帧中至少 3 帧达到检测阈值可作为候选实验配置，最终参数需实测曝光收敛、采集抖动和延迟后确定。采集不足、质量无效或帧间冲突时明确保留未确认状态（L1 或 L3）。该方法旨在大幅减少单帧瞬态误检与运动残影，实际滤波收益将通过对照实验验证，不盲目承诺完全消除误报。</li>
+</ul>
+</li>
+<li><strong>Orbbec Astra RGB-D 深度几何先验融合（Depth-Assisted 3D Verification）</strong><ul>
 <li><strong>痛点</strong>：纯 2D RGB 图像易受光照阴影和地面花纹干扰，或在大倾角下难以精确分辨门缝微开与完全闭合。</li>
 <li><strong>升级方案</strong>：直接融合 S100 标配的 Orbbec Astra 结构光深度图（有效量程 <code>0.6 m ~ 8.0 m</code>）作为独立几何证据源输入融合模块：<ul>
 <li><strong>通道异物 3D 点云分割（<code>C1/C2</code>）</strong>：对 ROI 区域内的深度点云执行 RANSAC 地面平面拟合，仅当非地面簇点云的真实物理高度 $\Delta z &gt; 2.0\text{ cm}$ 且体积包络达标时，才赋予异常基本概率分配（BPA），旨在最大限度抑制地面反光与花纹干扰，将误检降至最低。若深度数据无效或超出量程，严格保留 Unknown/未确认状态，不强行判别。</li>
-<li><strong>门扇-门框 3D 法向量夹角校验（<code>A1</code>）</strong>：在门缝两侧分别提取门扇平面与门框墙面的 3D 点云法向量 $\vec{n}<em>{\text{door}}, \vec{n}</em>{\text{frame}}$，直接计算二面角 $\Delta\theta_{\text{3D}} = \arccos(\vec{n}<em>{\text{door}} \cdot \vec{n}</em>{\text{frame}})$ 与深度阶跃 $\Delta d$，消除 2D 透视畸变引起的阈值漂移。</li>
+<li><strong>门扇-门框 3D 法向量夹角校验（<code>A1</code>）</strong>：在门缝两侧分别提取门扇平面与门框墙面的 3D 点云法向量 $\vec{n}_{\text{door}}, \vec{n}_{\text{frame}}$，直接计算二面角 $\Delta\theta_{\text{3D}} = \arccos(\vec{n}_{\text{door}} \cdot \vec{n}_{\text{frame}})$ 与深度阶跃 $\Delta d$，消除 2D 透视畸变引起的阈值漂移。</li>
 </ul>
 </li>
-<li><strong>逆光/高光过曝自动评估与背光视点重调度（Glare-Aware NBV Re-scoring）</strong></li>
+</ul>
+</li>
+<li><strong>逆光/高光过曝自动评估与背光视点重调度（Glare-Aware NBV Re-scoring）</strong><ul>
 <li><strong>痛点</strong>：厨房不锈钢灶台（<code>B1</code>）与阳台落地窗（<code>A2</code>）在日间强光下易出现局部像素饱和。</li>
-<li><strong>升级方案</strong>：在 <code>observe</code> 算子内实时计算目标检测框内的饱和像素占比 $\rho_{\text{glare}} = \frac{|{x \in \text{ROI} \mid I(x) &gt; 245}|}{|\text{ROI}|}$。当 $\rho_{\text{glare}} &gt; 15\%$ 时，通过标定的质量函数对该分支赋予适当惩罚并调整融合权重，并在 <a href="file:///home/tonywu/evibot/src/agent/nbv.py#L81-L108"><code>nbv.py::score_views</code></a> 中为背离强光入射方向的侧向候选视点附加光照增益项，引导底盘优先绕行至背光侧复核。注意将图像质量分与独立物理信源严格区分，不把单一图像的派生质量当作独立的第二信源。</li>
+<li><strong>升级方案</strong>：在 <code>observe</code> 算子内实时计算目标检测框内的饱和像素占比 $\rho_{\text{glare}} = \frac{|\{x \in \text{ROI} \mid I(x) &gt; 245\}|}{|\text{ROI}|}$。当 $\rho_{\text{glare}} &gt; 15\%$ 时，通过标定的质量函数对该分支赋予适当惩罚并调整融合权重，并在 <code>nbv.py::score_views</code> 中为背离强光入射方向的侧向候选视点附加光照增益项，引导底盘优先绕行至背光侧复核。注意将图像质量分与独立物理信源严格区分，不把单一图像的派生质量当作独立的第二信源。</li>
+</ul>
+</li>
 </ol>
 <h4 id="822-real-time-performance">8.2.2 报告生成与巡检执行实时性提升（Real-Time Performance）</h4>
 <p>在初赛已实现的纯 Python 状态机推理、单遍房间拓扑排序巡检（本轮单组串行巡检总耗时 196.72 s）以及本地证据落盘基线上，面向决赛实机进一步将“移动—观测—核验—出报告”串行链路改造为<strong>异步并发流水线</strong>（逐项流式推送与时间收益比例列为决赛拟验证能力）：</p>
@@ -2006,15 +2055,21 @@ flowchart TD
 <h4 id="823-scalability">8.2.3 场景与硬件可扩展能力提升（Scalability）</h4>
 <p>在初赛已实现的 <code>profiles/*.yaml</code> 硬件解耦与 <code>checklist_12.yaml</code> 数据驱动配置基础上，进一步消除新户型部署时的人工坐标标定与新增传感器的代码修改成本：</p>
 <ol>
-<li><strong>基于 SLAM 占据栅格地图的拓扑门洞自动提取（Auto-Topological Portal Extraction）</strong></li>
+<li><strong>基于 SLAM 占据栅格地图的拓扑门洞自动提取（Auto-Topological Portal Extraction）</strong><ul>
 <li><strong>痛点</strong>：当前更换新比赛场地后，需人工在地图上量取门洞内外两侧的安全过渡点（<code>_room_transition_waypoints</code>）以防穿门擦碰。</li>
 <li><strong>升级方案</strong>：在 Cartographer / Gmapping 生成 2D 占据栅格地图（Occupancy Grid）后，运行基于<strong>欧氏距离变换（EDT）与 Voronoi 拓扑骨架</strong>的自动分析脚本：自动识别距离变换局部极小值对应的狭窄通道（宽度 <code>0.7 m ~ 1.2 m</code> 即为门洞），沿门洞中心线法向两侧各自动外推 <code>0.45 m</code> 生成标准过渡路点对，并基于房间连通图利用 TSP 启发式算法自动输出低折返的巡检序列，设计目标是将新场地部署标定时间显著压缩（规划目标至 5 分钟以内）。</li>
-<li><strong>以目标为中心的在线圆周 NBV 候选视点生成器（Online Safe-Ring Viewpoint Generator）</strong></li>
+</ul>
+</li>
+<li><strong>以目标为中心的在线圆周 NBV 候选视点生成器（Online Safe-Ring Viewpoint Generator）</strong><ul>
 <li><strong>痛点</strong>：当前 <code>checklist_12.yaml</code> 中的备选视点 <code>alt_views</code> 需人工预先配置坐标，若决赛现场临时移动了椅子或纸箱，预设 <code>alt_views</code> 可能恰好被占据。</li>
-<li><strong>升级方案</strong>：只需在配置中声明待检目标的 3D 坐标 $(x_t, y_t, z_t)$ 与期望观测距离区间 $[r_{\min}, r_{\max}]$。当触发 L1 抵近复核时，系统围绕 $(x_t, y_t)$ 在半径 $r \in [0.8\text{ m}, 1.4\text{ m}]$ 圆弧上按 $\Delta\phi = 30^\circ$ 自动生成候选视点环，实时查询 ROS 局部代价地图（Local Costmap）剔除处于障碍物膨胀区或视线被遮挡的候选点，再将其余安全视点直接送入现有的 <a href="file:///home/tonywu/evibot/src/agent/nbv.py#L81-L108"><code>nbv.py::score_views</code></a> 计算信息增益/代价并择优导航。若在线生成失败或无安全候选，稳健回退至配置中的静态视点。</li>
-<li><strong>声明式多模态信源注册表（Declarative Sensor Fusion Registry）</strong></li>
-<li><strong>痛点</strong>：若决赛新增传感器品类（如厨房水浸传感器、卧室毫米波跌倒雷达、二氧化碳传感器），当前需在 <a href="file:///home/tonywu/evibot/src/agent/rules.py"><code>rules.py</code></a> 中编写对应的 <code>if/elif</code> 分支。</li>
-<li><strong>升级方案</strong>：将传感器判据抽离为声明式配置文件 <code>data/iot_rules.yaml</code>，统一定义各传感器的 <code>metric_name</code>、安全阈值区间 $[v_{\text{safe_min}}, v_{\text{safe_max}}]$、高危阈值 $v_{\text{danger}}$ 以及映射至 <a href="file:///home/tonywu/evibot/src/agent/fusion.py"><code>fusion.py</code></a> 的 D-S 基本概率分配函数（BPA 映射曲线）。接入全新智能家居设备时，仅需在 YAML 中追加声明即可自动参与多源交叉核验与冲突消解，未通过校验或缺失的规则将被严格拒绝参与结案并记录审计原因。</li>
+<li><strong>升级方案</strong>：只需在配置中声明待检目标的 3D 坐标 $(x_t, y_t, z_t)$ 与期望观测距离区间 $[r_{\min}, r_{\max}]$。当触发 L1 抵近复核时，系统围绕 $(x_t, y_t)$ 在半径 $r \in [0.8\text{ m}, 1.4\text{ m}]$ 圆弧上按 $\Delta\phi = 30^\circ$ 自动生成候选视点环，实时查询 ROS 局部代价地图（Local Costmap）剔除处于障碍物膨胀区或视线被遮挡的候选点，再将其余安全视点直接送入现有的 <code>nbv.py::score_views</code> 计算信息增益/代价并择优导航。若在线生成失败或无安全候选，稳健回退至配置中的静态视点。</li>
+</ul>
+</li>
+<li><strong>声明式多模态信源注册表（Declarative Sensor Fusion Registry）</strong><ul>
+<li><strong>痛点</strong>：若决赛新增传感器品类（如厨房水浸传感器、卧室毫米波跌倒雷达、二氧化碳传感器），当前需在 <code>rules.py</code> 中编写对应的 <code>if/elif</code> 分支。</li>
+<li><strong>升级方案</strong>：将传感器判据抽离为声明式配置文件 <code>data/iot_rules.yaml</code>，统一定义各传感器的 <code>metric_name</code>、安全阈值区间 $[v_{\text{safe\_min}}, v_{\text{safe\_max}}]$、高危阈值 $v_{\text{danger}}$ 以及映射至 <code>fusion.py</code> 的 D-S 基本概率分配函数（BPA 映射曲线）。接入全新智能家居设备时，仅需在 YAML 中追加声明即可自动参与多源交叉核验与冲突消解，未通过校验或缺失的规则将被严格拒绝参与结案并记录审计原因。</li>
+</ul>
+</li>
 </ol>
 <hr />
 <h3 id="83-3">8.3 晋级总决赛后 3 周真机落地执行计划</h3>
@@ -2033,7 +2088,7 @@ flowchart TD
 <tr>
 <td style="text-align: center;"><strong>第一周：驱动打通、接口验收与基线导航</strong></td>
 <td style="text-align: center;">Day 1 – Day 7</td>
-<td style="text-align: left;">1. 开箱实测 S100 底盘尺寸、相机/雷达安装高度，回填 <a href="file:///home/tonywu/evibot/profiles/wheeltec_s100.yaml"><code>profiles/wheeltec_s100.yaml</code></a><br/>2. 跑通 S100 底盘 STM32 串口驱动、TOF 2D 激光雷达建图与 <code>move_base</code> 导航<br/>3. 编写 <code>RealRobotClaw</code> 适配器并对接真实底盘运动与传感器接口</td>
+<td style="text-align: left;">1. 开箱实测 S100 底盘尺寸、相机/雷达安装高度，回填 <code>profiles/wheeltec_s100.yaml</code><br/>2. 跑通 S100 底盘 STM32 串口驱动、TOF 2D 激光雷达建图与 <code>move_base</code> 导航<br/>3. 编写 <code>RealRobotClaw</code> 适配器并对接真实底盘运动与传感器接口</td>
 <td style="text-align: left;"><strong>完成接口与驱动验收</strong>：真机可在现场实际场地内通过人工标定路点稳定走完 12 个点位，底层接口字段、异常超时处理通过契约测试验证</td>
 <td style="text-align: left;">研发基于 Occupancy Grid 的拓扑门洞自动提取与 Voronoi 骨架分析辅助脚本</td>
 </tr>
@@ -2053,13 +2108,12 @@ flowchart TD
 </tr>
 </tbody>
 </table>
-<blockquote class="alert-note">> **风险控制与兜底机制**：三周开发严格遵循主线优先原则。若第一周自动拓扑模块开发不及预期，立即回退至经过初赛检验的人工标定路网，不阻塞第二周核心感知闭环；若深度点云或动态 NBV 在复杂现场发生退化，系统自动降级使用预设视点与规则级判定，确保现场演示具备确定性的保底完赛能力。
+<blockquote class="alert-note">
+<p><strong>风险控制与兜底机制</strong>：三周开发严格遵循主线优先原则。若第一周自动拓扑模块开发不及预期，立即回退至经过初赛检验的人工标定路网，不阻塞第二周核心感知闭环；若深度点云或动态 NBV 在复杂现场发生退化，系统自动降级使用预设视点与规则级判定，确保现场演示具备确定性的保底完赛能力。</p>
 </blockquote>
 <hr />
 <h2 id="_1">附录：代码工程目录结构与运行环境说明</h2>
-<h3 id="a1">A.1 课题核心摘要</h3>
-<p>针对传统家庭巡检机器人“固定路线抓拍 + 未报错即默认安全”导致视线遮挡漏检被伪装成正常的核心痛点，本项目提出“把确认作为一等公民”的证据驱动主动巡检系统 <strong>EviBot</strong>。系统构建 <strong>L0 掠过、L1 主动抵近/变焦、L2 多源交叉（IoT 遥测 + 双向语音）、L3 显式未确认</strong> 四级证据链与有界状态机，将评价标准从单一识别率升级为结论可信度与“未确认项显性化率”。通过设计统一 <code>RobotClaw</code> 六原语工具层与声明式 <code>Capability Profile</code> 硬件能力档案，实现认知决策与底盘硬件解耦，支持从 ROS/Gazebo 三房间物理仿真向轮趣 S100（RK3588）真机平滑迁移，输出全链路可复核的结构化证据清单。</p>
-<h3 id="a2">A.2 仓库目录结构</h3>
+<h3 id="a1">A.1 仓库目录结构</h3>
 <pre><code class="language-text">evibot/
 ├── data/
 │   ├── checklist_12.yaml          # 12 项可验证家庭巡检清单（空间拓扑单向动线 + 备选视点 + 交叉信源）
@@ -2087,9 +2141,8 @@ flowchart TD
 │   └── check_experiments.py       # 实验材料完备性与配对一致性校验工具
 ├── tests/                         # 全量 217 项自动化测试套件（契约测试、状态机流转、评测回归）
 ├── results/                       # 仿真原始证据 JSON、审计轨迹与评测分析报告
-└── docs/                          # 初赛技术报告（第 1 章 ~ 第 8 章）与配套验证说明
-</code></pre>
-<h3 id="a3">A.3 基础仿真环境与外部组件说明</h3>
+└── docs/                          # 初赛技术报告（第 1 章 ~ 第 8 章）与配套验证说明</code></pre>
+<h3 id="a2">A.2 基础仿真环境与外部组件说明</h3>
 <table>
 <thead>
 <tr>
@@ -2126,7 +2179,6 @@ flowchart TD
 
 <script>
 document.addEventListener("DOMContentLoaded", function() {
-    // Render Mermaid first
     if (typeof mermaid !== 'undefined') {
         mermaid.initialize({
             startOnLoad: true,
@@ -2136,14 +2188,11 @@ document.addEventListener("DOMContentLoaded", function() {
         });
     }
 
-    // Render KaTeX, strictly ignoring .mermaid elements
     if (typeof renderMathInElement !== 'undefined') {
         renderMathInElement(document.body, {
             delimiters: [
                 {left: '$$', right: '$$', display: true},
-                {left: '$', right: '$', display: false},
-                {left: '\(', right: '\)', display: false},
-                {left: '\[', right: '\]', display: true}
+                {left: '$', right: '$', display: false}
             ],
             ignoredClasses: ["mermaid"],
             throwOnError: false

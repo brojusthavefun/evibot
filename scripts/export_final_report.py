@@ -5,6 +5,7 @@ EviBot 初赛技术方案报告总装与导出工具
 将 Chapter 0 (封面) 至 Chapter 8 (附录) 顺序合并，并生成 HTML 与 高清 PDF 文件。
 """
 
+import html
 import os
 import re
 import subprocess
@@ -22,7 +23,7 @@ CHAPTERS = [
     ("docs/chapter7_8_engineering_and_plan.md", "第 7/8 章 工程化迁移、决赛演进与附录")
 ]
 
-HTML_TEMPLATE = """<!DOCTYPE html>
+HTML_TEMPLATE = r"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -40,7 +41,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 <style>
 @page {
     size: A4 portrait;
-    margin: 22mm 18mm 22mm 18mm;
+    margin: 20mm 16mm 20mm 16mm;
     @bottom-center {
         content: counter(page);
         font-size: 9pt;
@@ -50,12 +51,12 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
 body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "WenQuanYi Micro Hei", sans-serif;
-    font-size: 10.5pt;
-    line-height: 1.65;
+    font-size: 10pt;
+    line-height: 1.6;
     color: #24292e;
     background-color: #fff;
     margin: 0 auto;
-    padding: 10px;
+    padding: 6px;
     max-width: 900px;
 }
 
@@ -69,48 +70,48 @@ body {
 
 /* Headings */
 h1 {
-    font-size: 19pt;
+    font-size: 18pt;
     font-weight: 700;
     color: #0d1117;
     border-bottom: 2px solid #0969da;
-    padding-bottom: 8px;
-    margin-top: 24px;
-    margin-bottom: 16px;
+    padding-bottom: 6px;
+    margin-top: 18px;
+    margin-bottom: 14px;
     page-break-after: avoid;
 }
 
 h2 {
-    font-size: 15pt;
+    font-size: 14pt;
     font-weight: 600;
     color: #1f2328;
     border-bottom: 1px solid #d0d7de;
-    padding-bottom: 6px;
-    margin-top: 20px;
-    margin-bottom: 12px;
+    padding-bottom: 5px;
+    margin-top: 16px;
+    margin-bottom: 10px;
     page-break-after: avoid;
 }
 
 h3 {
-    font-size: 12.5pt;
+    font-size: 12pt;
     font-weight: 600;
     color: #1f2328;
-    margin-top: 16px;
-    margin-bottom: 8px;
+    margin-top: 14px;
+    margin-bottom: 6px;
     page-break-after: avoid;
 }
 
 h4 {
-    font-size: 11pt;
+    font-size: 10.5pt;
     font-weight: 600;
     color: #24292f;
-    margin-top: 12px;
-    margin-bottom: 6px;
+    margin-top: 10px;
+    margin-bottom: 5px;
     page-break-after: avoid;
 }
 
 p {
     margin-top: 0;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
     text-align: justify;
 }
 
@@ -118,15 +119,15 @@ p {
 table {
     border-collapse: collapse;
     width: 100%;
-    margin: 14px 0;
-    font-size: 9.5pt;
-    line-height: 1.5;
+    margin: 10px 0;
+    font-size: 9pt;
+    line-height: 1.45;
     page-break-inside: avoid;
 }
 
 th, td {
     border: 1px solid #d0d7de;
-    padding: 7px 10px;
+    padding: 6px 8px;
     text-align: left;
     vertical-align: top;
 }
@@ -146,20 +147,20 @@ pre {
     background-color: #f6f8fa;
     border: 1px solid #e1e4e8;
     border-radius: 6px;
-    padding: 12px 14px;
+    padding: 10px 12px;
     overflow-x: auto;
-    font-size: 9pt;
-    line-height: 1.45;
+    font-size: 8.5pt;
+    line-height: 1.42;
     font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
     page-break-inside: avoid;
-    margin: 12px 0;
+    margin: 10px 0;
 }
 
 code {
     font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
-    font-size: 9pt;
+    font-size: 8.8pt;
     background-color: rgba(175, 184, 193, 0.2);
-    padding: 0.18em 0.4em;
+    padding: 0.15em 0.35em;
     border-radius: 4px;
 }
 
@@ -171,9 +172,9 @@ pre code {
 
 /* Callouts / Blockquotes */
 blockquote {
-    margin: 12px 0;
-    padding: 8px 16px;
-    color: #57606a;
+    margin: 10px 0;
+    padding: 8px 14px;
+    color: #3b434b;
     background-color: #f6f8fa;
     border-left: 4px solid #0969da;
     border-radius: 0 4px 4px 0;
@@ -195,19 +196,24 @@ blockquote {
     background-color: #fbefff33;
 }
 
+.alert-caution {
+    border-left-color: #cf222e;
+    background-color: #ffebe966;
+}
+
 /* Images & Diagrams */
 img {
-    max-width: 95%;
+    max-width: 92%;
     height: auto;
     display: block;
-    margin: 14px auto;
+    margin: 12px auto;
     border-radius: 4px;
     box-shadow: 0 1px 4px rgba(0,0,0,0.1);
 }
 
 .mermaid {
     text-align: center;
-    margin: 16px auto;
+    margin: 12px auto;
     page-break-inside: avoid;
 }
 
@@ -215,7 +221,7 @@ hr {
     height: 1px;
     background-color: #d0d7de;
     border: none;
-    margin: 20px 0;
+    margin: 16px 0;
 }
 
 /* Links */
@@ -230,7 +236,7 @@ a:hover {
 /* Cover styling */
 .cover-page {
     text-align: center;
-    padding: 10px 0 0 0;
+    padding: 6px 0 0 0;
 }
 
 .cover-page ul, .cover-page li {
@@ -248,23 +254,26 @@ a:hover {
 }
 
 /* General Body List Styling */
-.chapter-container:not(.cover-page) ul {
-    padding-left: 24px;
-    margin-top: 6px;
-    margin-bottom: 8px;
-}
-.chapter-container:not(.cover-page) ul ul {
+.chapter-container:not(.cover-page) ul,
+.chapter-container:not(.cover-page) ol {
     padding-left: 22px;
-    list-style-type: circle;
+    margin-top: 4px;
+    margin-bottom: 6px;
+}
+.chapter-container:not(.cover-page) ul ul,
+.chapter-container:not(.cover-page) ol ul {
+    padding-left: 20px;
+    list-style-type: disc;
     margin-top: 3px;
     margin-bottom: 3px;
 }
-.chapter-container:not(.cover-page) ul ul ul {
-    padding-left: 20px;
-    list-style-type: square;
+.chapter-container:not(.cover-page) ul ul ul,
+.chapter-container:not(.cover-page) ol ul ul {
+    padding-left: 18px;
+    list-style-type: circle;
 }
 li {
-    margin-bottom: 4px;
+    margin-bottom: 3px;
     line-height: 1.5;
 }
 </style>
@@ -277,7 +286,6 @@ __BODY_CONTENT__
 
 <script>
 document.addEventListener("DOMContentLoaded", function() {
-    // Render Mermaid first
     if (typeof mermaid !== 'undefined') {
         mermaid.initialize({
             startOnLoad: true,
@@ -287,14 +295,11 @@ document.addEventListener("DOMContentLoaded", function() {
         });
     }
 
-    // Render KaTeX, strictly ignoring .mermaid elements
     if (typeof renderMathInElement !== 'undefined') {
         renderMathInElement(document.body, {
             delimiters: [
                 {left: '$$', right: '$$', display: true},
-                {left: '$', right: '$', display: false},
-                {left: '\\(', right: '\\)', display: false},
-                {left: '\\[', right: '\\]', display: true}
+                {left: '$', right: '$', display: false}
             ],
             ignoredClasses: ["mermaid"],
             throwOnError: false
@@ -306,25 +311,103 @@ document.addEventListener("DOMContentLoaded", function() {
 </html>
 """
 
-def clean_and_prepare_markdown(content: str, chapter_idx: int) -> str:
-    # 替换 GitHub style alerts 为 HTML styled blocks
-    content = re.sub(r'>\s*\[!TIP\]\s*\n((?:>.*\n?)+)', r'<blockquote class="alert-tip">\1</blockquote>', content)
-    content = re.sub(r'>\s*\[!NOTE\]\s*\n((?:>.*\n?)+)', r'<blockquote class="alert-note">\1</blockquote>', content)
-    content = re.sub(r'>\s*\[!IMPORTANT\]\s*\n((?:>.*\n?)+)', r'<blockquote class="alert-important">\1</blockquote>', content)
-    
-    # 清理 blockquote 内部的引用符号
-    def clean_quote(m):
-        inner = m.group(1)
-        cleaned = re.sub(r'^>\s?', '', inner, flags=re.MULTILINE)
-        cls = "alert-tip" if "alert-tip" in m.group(0) else ("alert-note" if "alert-note" in m.group(0) else "alert-important")
-        return f'<blockquote class="{cls}">\n\n{cleaned}\n\n</blockquote>'
 
-    content = re.sub(r'<blockquote class="([^"]+)">\s*\n((?:>.*\n?)+)</blockquote>', clean_quote, content)
+def convert_markdown_chapter(content: str, chapter_idx: int) -> str:
+    # 1. Strip local file:// links while keeping link text (except in cover TOC where we keep clean text/anchor)
+    if chapter_idx == 0:
+        content = re.sub(r'\[([^\]]+)\]\(file:///[^)]+\)', r'<span style="color:#0969da;font-weight:600;">\1</span>', content)
+    else:
+        content = re.sub(r'\[([^\]]+)\]\(file:///[^)]+\)', r'\1', content)
 
-    # 规范化 mermaid 代码块为 <div class="mermaid">
-    content = re.sub(r'```mermaid\s*\n(.*?)\n```', r'<div class="mermaid">\n\1\n</div>', content, flags=re.DOTALL)
+    # 2. Protect fenced code blocks (including ```mermaid) before math & alert extraction
+    code_store = {}
+    def save_code(m):
+        key = f"@@CODEBLOCK{len(code_store)}@@"
+        lang = m.group(1).strip()
+        body = m.group(2)
+        if lang == "mermaid":
+            code_store[key] = f'<div class="mermaid">\n{body}\n</div>'
+        else:
+            escaped = html.escape(body)
+            code_store[key] = f'<pre><code class="language-{lang}">{escaped}</code></pre>'
+        return f"\n\n{key}\n\n"
 
-    return content
+    content = re.sub(r'```([^\n]*)\n(.*?)\n```', save_code, content, flags=re.DOTALL)
+
+    # 3. Protect inline code `...` so $ inside inline code isn't treated as math
+    inline_code_store = {}
+    def save_inline_code(m):
+        key = f"@@INLINECODE{len(inline_code_store)}@@"
+        inline_code_store[key] = f"<code>{html.escape(m.group(1))}</code>"
+        return key
+
+    content = re.sub(r'`([^`\n]+)`', save_inline_code, content)
+
+    # 4. Protect display math $$...$$ and \[...\] and inline math $...$
+    math_store = {}
+    def save_display_math(m):
+        key = f"@@MATHBLOCK{len(math_store)}@@"
+        expr = m.group(1).strip()
+        math_store[key] = f"$${html.escape(expr)}$$"
+        return key
+
+    def save_inline_math(m):
+        key = f"@@MATHINLINE{len(math_store)}@@"
+        expr = m.group(1).strip()
+        math_store[key] = f"${html.escape(expr)}$"
+        return key
+
+    content = re.sub(r'\$\$(.*?)\$\$', save_display_math, content, flags=re.DOTALL)
+    content = re.sub(r'\\\[(.*?)\\\]', save_display_math, content, flags=re.DOTALL)
+    content = re.sub(r'(?<!\$)\$(?!\$)([^\$\n]+?)(?<!\$)\$(?!\$)', save_inline_math, content)
+
+    # 5. Fix 2- or 3-space indented sub-lists under numbered lists to 4 spaces for python-markdown
+    content = re.sub(r'^( {2,3})([\*\-]\s+)', r'    \2', content, flags=re.MULTILINE)
+    content = re.sub(r'^( {5,7})([\*\-]\s+)', r'        \2', content, flags=re.MULTILINE)
+
+    # 6. Convert GitHub-style alerts > [!(TIP|NOTE|IMPORTANT|CAUTION|WARNING)] by recursively rendering inner markdown
+    md_inner = markdown.Markdown(extensions=['tables', 'fenced_code'])
+
+    def render_alert(m):
+        alert_type = m.group(1).lower()
+        cls_map = {
+            "tip": "alert-tip",
+            "note": "alert-note",
+            "important": "alert-important",
+            "caution": "alert-caution",
+            "warning": "alert-caution",
+        }
+        cls = cls_map.get(alert_type, "alert-note")
+        raw_lines = m.group(2).splitlines()
+        cleaned_lines = [re.sub(r'^>\s?', '', line) for line in raw_lines]
+        inner_md = "\n".join(cleaned_lines)
+        inner_md = re.sub(r'^( {2,3})([\*\-]\s+)', r'    \2', inner_md, flags=re.MULTILINE)
+        inner_html = md_inner.reset().convert(inner_md)
+        key = f"@@CODEBLOCK{len(code_store)}@@"
+        code_store[key] = f'<blockquote class="{cls}">\n{inner_html}\n</blockquote>'
+        return f"\n\n{key}\n\n"
+
+    content = re.sub(
+        r'>\s*\[!(TIP|NOTE|IMPORTANT|CAUTION|WARNING)\]\s*\n((?:>.*\n?)+)',
+        render_alert,
+        content,
+        flags=re.IGNORECASE
+    )
+
+    # 7. Convert main chapter markdown
+    md_main = markdown.Markdown(extensions=['tables', 'fenced_code', 'toc'])
+    rendered_html = md_main.reset().convert(content)
+
+    # 8. Restore blocks, inline code, and math
+    for key, val in code_store.items():
+        rendered_html = rendered_html.replace(f"<p>{key}</p>", val).replace(key, val)
+    for key, val in inline_code_store.items():
+        rendered_html = rendered_html.replace(key, val)
+    for key, val in math_store.items():
+        rendered_html = rendered_html.replace(key, val)
+
+    return rendered_html
+
 
 def main():
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -338,13 +421,6 @@ def main():
     full_md_text = ""
     html_sections = []
 
-    md_converter = markdown.Markdown(extensions=[
-        'tables',
-        'fenced_code',
-        'toc',
-        'nl2br'
-    ])
-
     for idx, (rel_path, title) in enumerate(CHAPTERS):
         full_path = os.path.join(repo_root, rel_path)
         if not os.path.exists(full_path):
@@ -354,32 +430,25 @@ def main():
         with open(full_path, "r", encoding="utf-8") as f:
             chap_content = f.read()
 
-        # 追加到合并 Markdown
         if idx == 0:
             full_md_text += chap_content + "\n\n"
         else:
             full_md_text += f"\n\n---\n\n{chap_content}\n\n"
 
-        # 处理并转换为 HTML
-        processed_md = clean_and_prepare_markdown(chap_content, idx)
-        rendered_html = md_converter.reset().convert(processed_md)
-        
+        rendered_html = convert_markdown_chapter(chap_content, idx)
         container_class = "chapter-container cover-page" if idx == 0 else "chapter-container"
         html_sections.append(f'<div class="{container_class}">\n{rendered_html}\n</div>')
 
-    # 写入统一 Markdown
     with open(combined_md_path, "w", encoding="utf-8") as f:
         f.write(full_md_text)
     print(f"      已生成统一 Markdown: {combined_md_path}")
 
-    # 写入 HTML
     print("[2/4] 正在渲染排版 HTML 申报书...")
     full_html = HTML_TEMPLATE.replace("__BODY_CONTENT__", "\n".join(html_sections))
     with open(combined_html_path, "w", encoding="utf-8") as f:
         f.write(full_html)
     print(f"      已生成排版 HTML: {combined_html_path}")
 
-    # 使用 Google Chrome Headless 导出高质量 PDF
     print("[3/4] 正在调用 Chrome Headless 引擎导出高清矢量 PDF...")
     chrome_cmd = [
         "google-chrome",
@@ -394,7 +463,7 @@ def main():
     ]
     
     try:
-        ret = subprocess.run(chrome_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+        ret = subprocess.run(chrome_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=45)
         if ret.returncode == 0 and os.path.exists(combined_pdf_path):
             pdf_size = os.path.getsize(combined_pdf_path) / 1024
             print(f"      成功导出 PDF: {combined_pdf_path} ({pdf_size:.1f} KB)")
