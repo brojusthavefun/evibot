@@ -1,0 +1,87 @@
+# Capability Profile: Wheeltec S100 Plus (RK3588 版)
+# 决赛目标真机硬件能力档案（严格对齐 AGENTS.md 硬件基准）
+# 注：部分物理/系统参数需在实物到货后按 calibration_tbd 清单实测更新
+
+robot_id: wheeltec-s100plus-rk3588
+calibration_status: pending_hardware
+
+mobility: differential                   # 两轮差速底盘（vy=0，无法横移；近距抵近与脱困需原地转向或重规划）
+body:
+  length_m: 0.437                        # 车体长 (m)
+  width_m: 0.347                         # 车体宽 (m)
+  height_m: 0.274                        # 车体高 (m)
+kinematics:
+  allow_strafe: false
+  wheel_base_m: null                     # TBD: 实物到货实测轮距后补填并同步 URDF
+  wheel_radius_m: null                   # TBD: 实物到货实测轮径后补填并同步 URDF
+  encoder_lines: 4096                    # 4096 线编码器
+
+max_speed_mps: 2.4                       # 底盘物理速度上限 (m/s)
+patrol_speed_limit_mps: 0.4              # 室内家庭巡检安全限速 (m/s)
+max_angular_speed_radps: 1.0             # 原地转向安全角速度上限 (rad/s)
+payload_kg: 60.0
+pan_tilt: none                           # 无独立云台，水平环视依赖底盘原地旋转，视距调整依赖整车移动
+
+camera:
+  model: "Orbbec Astra"
+  fov_h_deg: 58.4                        # 水平视场角（标称，到货复测）
+  fov_v_deg: 45.5                        # 垂直视场角（标称，到货复测）
+  mount_height_m: 0.30                   # 估计安装高度（pending_hardware，到货实测外参高度后更新）
+  min_range_m: 0.60                      # 深度有效近界 (m)，< 0.60 m 存在近距盲区
+  max_range_m: 4.00                      # 深度有效远界 (m)，对齐 0.6–4 m 规格
+  resolution: [640, 480]
+  fps: 30
+
+lidar:
+  model: "M10P"                          # 镭神 360° TOF 单线激光雷达
+  type: "TOF_2D"
+  mount_height_m: 0.15                   # 估计安装高度（pending_hardware，到货实测外参高度后更新）
+  scan_freq_hz: 12                       # 12 Hz 扫描频率
+  range_m: 10.0                          # 10% 反射率有效测距 10 m
+  range_high_reflectivity_m: 25.0        # 70% 反射率有效测距 25 m
+  angular_resolution_deg: 0.22
+  point_rate_hz: 20000
+  self_filter_radius_m: 0.24             # 滤除车体/支架自反射默认半径（到货结合实际扫描复核）
+  can_detect_3d_obstacles: false         # 单线 2D 雷达无法感知悬空桌沿/低矮悬挑物，抵近需融合 Astra 深度避障
+
+audio:
+  model: "iFlytek M260C"                 # 讯飞 M260C 环形 6 麦，USB 免驱 ALSA 声卡
+  mic_array_elements: 6                  # 环形 6 麦
+  pickup_range_m: 10.0
+  doa_supported: true
+  doa_resolution_deg: 1.0
+  doa_accuracy_deg: 10.0
+  alsa_device: null                      # TBD: 到货后在机载 Ubuntu 执行 `arecord -l` 实测填写（如 plughw:1,0）
+  speaker: true
+
+power:
+  battery: "24V 6000mAh LiFePO4"
+  runtime_hours_light_load: 6.5
+  auto_charge: false                     # Plus 版无自动回充底座，低电量仅触发告警与安全停车
+  low_battery_warn_pct: 20
+
+manipulator: none
+
+compute:
+  soc: "Rockchip RK3588"                 # 鲁班猫 4 为 RK3588S / 鲁班猫 5 为 RK3588，到货复核具体主板型号
+  cpu: "4x Cortex-A76 + 4x Cortex-A55"
+  memory_gb: 8
+  npu_tops: 6.0
+  os: "Ubuntu 22.04"
+  ros_distro: "humble"
+
+ros2_topics:                             # 通用默认话题名，需与轮趣出厂 ROS 2 工作空间实测对齐
+  scan: "/scan"
+  odom: "/odom"
+  cmd_vel: "/cmd_vel"
+  rgb_image: "/camera/color/image_raw"
+  depth_image: "/camera/depth/image_raw"
+  nav2_action: "/navigate_to_pose"
+
+calibration_tbd:
+  - "测量 camera.mount_height_m 与 lidar.mount_height_m（并写入静态 TF / URDF）"
+  - "核对 kinematics.wheel_base_m 与 kinematics.wheel_radius_m"
+  - "检查轮趣出厂 ROS 2 工作空间实际话题名（ros2 topic list / ros2 action list）"
+  - "执行 `arecord -l` 确认 M260C ALSA 设备名并验证 360° DOA 读取接口"
+  - "核实主板具体 SoC（RK3588 vs RK3588S）并实测 .rknn INT8 模型端侧推理耗时"
+  - "实测 Orbbec Astra 0.6–4.0 m 有效深度精度与 M10P 自反射过滤半径"

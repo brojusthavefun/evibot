@@ -1,14 +1,16 @@
-# Capability Profile: Wheeltec S100 (RK3588 版)
-# 目标实物机器人参数（决赛寄送设备）
-# 注：初赛基于已知规格与物理测量估算；实机到货后 3 周内完成实测标定
+# Capability Profile: Wheeltec S100 (RK3588 版 - 兼容别名)
+# 目标实物机器人参数（决赛寄送设备）；完整决赛 S100 Plus 档案见 profiles/wheeltec_s100_plus.yaml
+# 注：部分物理外参待实物到货后实测标定
 
 robot_id: wheeltec-s100-rk3588
+calibration_status: pending_hardware
 mobility: differential                   # 差速转向（无法直接横移，抵近需掉头与路径重规划）
 body:
   length_m: 0.437                        # 标称长
   width_m: 0.347                         # 标称宽
   height_m: 0.274                        # 标称车身高
 max_speed_mps: 2.4                       # 底盘物理上限；巡检安全限速 0.4 m/s
+patrol_speed_limit_mps: 0.4
 payload_kg: 60.0
 pan_tilt: none                           # 无独立云台，仰角调整依赖整车移动与视距变焦
 
@@ -16,19 +18,25 @@ camera:
   model: "Orbbec Astra"
   fov_h_deg: 58.4                        # 水平视场角 (标称)
   fov_v_deg: 45.5                        # 垂直视场角 (标称)
-  mount_height_m: 0.30                   # 估计安装高度（待实机校准，敏感性测试：0.25/0.30/0.35m）
+  mount_height_m: 0.30                   # 估计安装高度（待实机校准）
   min_range_m: 0.60
-  max_range_m: 8.00
+  max_range_m: 4.00                      # 对齐 Astra 0.6–4 m 有效深度范围
 
 lidar:
+  model: "M10P"
   type: "TOF_2D"
   mount_height_m: 0.15                   # 激光雷达估计安装高度
-  scan_freq_hz: 10
-  range_m: 12.0
+  scan_freq_hz: 12                       # 12 Hz 扫描频率
+  range_m: 10.0                          # 10 m @10% 反射率 / 25 m @70% 反射率
+  can_detect_3d_obstacles: false
 
 audio:
-  mic_array_elements: 4                  # 环形麦克风阵列 (仿真走 Mock)
+  model: "iFlytek M260C"
+  mic_array_elements: 6                  # 环形 6 麦阵列（DOA ±10°, USB 免驱 ALSA）
   speaker: true
+
+power:
+  auto_charge: false                     # S100 Plus 无自动回充功能
 
 manipulator: none
 

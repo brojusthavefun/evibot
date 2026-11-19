@@ -1,0 +1,27 @@
+# Cross-platform line ending rules: enforce LF for all source, config, ROS, and shell files.
+* text=auto eol=lf
+
+*.py text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.sh text eol=lf
+*.launch text eol=lf
+*.xml text eol=lf
+*.urdf text eol=lf
+*.xacro text eol=lf
+*.sdf text eol=lf
+*.world text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.jsonl text eol=lf
+*.ini text eol=lf
+*.txt text eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.pdf binary
+*.rknn binary
+*.onnx binary
+*.wav binary
+*.bag binary

@@ -41,10 +41,15 @@ def check_environment():
 def check_capability_profiles():
     print("\n[2/4] 校验 Capability Profile 硬件抽象文件...")
     import yaml
+    s100_plus_path = os.path.join(WORKSPACE_ROOT, "profiles", "wheeltec_s100_plus.yaml")
     s100_path = os.path.join(WORKSPACE_ROOT, "profiles", "wheeltec_s100.yaml")
     waffle_path = os.path.join(WORKSPACE_ROOT, "profiles", "turtlebot3_waffle.yaml")
 
-    for name, path in [("轮趣 S100 (目标真机)", s100_path), ("TurtleBot3 Waffle (仿真代理)", waffle_path)]:
+    for name, path in [
+        ("轮趣 S100 Plus (决赛目标真机)", s100_plus_path),
+        ("轮趣 S100 (兼容别名档案)", s100_path),
+        ("TurtleBot3 Waffle (仿真代理)", waffle_path),
+    ]:
         if os.path.exists(path):
             with open(path, "r", encoding="utf-8") as f:
                 data = yaml.safe_load(f)
