@@ -171,3 +171,26 @@ def test_onnx_backend_degrades_honestly_when_invalid_or_runtime_missing(tmp_path
     assert backend.initialize() is False
     assert backend.is_ready() is False
     assert backend.last_error == "onnxruntime_unavailable" or backend.last_error.startswith("onnx_load_failed:")
+
+
+def test_yolo_per_class_nms_does_not_suppress_across_classes():
+    rgb = np.zeros((480, 640, 3), dtype=np.uint8)
+    _, lb = preprocess_letterbox(rgb, input_size=(640, 640), normalize=True, layout="nchw")
+    # Two nearly identical boxes from DIFFERENT classes + one duplicate of class 0
+    raw_v5 = np.array([[
+        [320.0, 320.0, 160.0, 200.0, 0.95, 0.96, 0.04],  # class 0: door_closed
+        [322.0, 321.0, 158.0, 198.0, 0.90, 0.05, 0.95],  # class 1: door_open (must NOT be suppressed!)
+        [324.0, 322.0, 156.0, 196.0, 0.70, 0.92, 0.08],  # class 0 duplicate (must be suppressed)
+    ]], dtype=np.float32)
+    dets = decode_yolo_detections(
+        raw_v5,
+        lb,
+        class_names=["door_closed", "door_open"],
+        conf_threshold=0.50,
+        iou_threshold=0.45,
+        yolo_format="v5",
+    )
+    assert [d.label for d in dets] == ["door_closed", "door_open"]
+    mixed_out = build_vision_output("front_door", dets)
+    assert mixed_out.scene_graph["status"] == "anomaly_detected"
+    assert "door_state" not in mixed_out.scene_graph

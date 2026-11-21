@@ -38,10 +38,14 @@ def extract_scan_sectors(
     ranges: Sequence[float],
     range_max: float = 12.0,
     self_filter_radius_m: float = 0.24,
+    angle_min: float = 0.0,
+    angle_increment: float = 0.0,
 ) -> Optional[Dict[str, float]]:
     """
     从 360° 激光扫描序列提取前/左/右安全扇区最小距离 (m)。
     自动滤除车体与支架自反射 (< self_filter_radius_m) 与非有限值。
+    当 `angle_increment != 0` 时按弧度角分区（0 rad 正前，+pi/2 左侧，-pi/2 右侧）；
+    当 `angle_increment == 0` 时保留按索引偏移的兜底分区。
     """
     num_ranges = len(ranges)
     if num_ranges == 0:
@@ -55,6 +59,30 @@ def extract_scan_sectors(
         else fallback
         for r in ranges
     ]
+
+    ang_min = 0.0 if angle_min is None else float(angle_min)
+    ang_inc = 0.0 if angle_increment is None else float(angle_increment)
+    if math.isfinite(ang_min) and math.isfinite(ang_inc) and abs(ang_inc) > 1e-9:
+        front_vals: List[float] = []
+        left_vals: List[float] = []
+        right_vals: List[float] = []
+        front_half_angle = math.pi / 6.0
+        side_outer_angle = 5.0 * math.pi / 6.0
+        for idx, val in enumerate(valid):
+            raw_angle = ang_min + idx * ang_inc
+            ang = (raw_angle + math.pi) % (2.0 * math.pi) - math.pi
+            if abs(ang) <= front_half_angle:
+                front_vals.append(val)
+            elif front_half_angle < ang <= side_outer_angle:
+                left_vals.append(val)
+            elif -side_outer_angle <= ang < -front_half_angle:
+                right_vals.append(val)
+        return {
+            "front_min_m": min(front_vals) if front_vals else fallback,
+            "left_min_m": min(left_vals) if left_vals else fallback,
+            "right_min_m": min(right_vals) if right_vals else fallback,
+        }
+
     front_span = max(1, min(22, num_ranges // 8))
     side_span = max(1, min(55, num_ranges // 4))
     front_indices = list(range(0, front_span)) + list(range(num_ranges - front_span, num_ranges))
@@ -181,6 +209,7 @@ class RclpyNav2Transport(Ros2Transport):
         topics: Optional[Dict[str, str]] = None,
         self_filter_radius_m: float = 0.24,
         node_name: str = "evibot_ros2_claw",
+        max_rgbd_skew_s: float = 0.5,
     ):
         self.topics = {
             "scan": "/scan",
@@ -195,6 +224,7 @@ class RclpyNav2Transport(Ros2Transport):
         }
         self.self_filter_radius_m = self_filter_radius_m
         self.node_name = node_name
+        self.max_rgbd_skew_s = float(max_rgbd_skew_s)
 
         self._connected = False
         self._owns_rclpy_init = False
@@ -310,10 +340,14 @@ class RclpyNav2Transport(Ros2Transport):
             self._latest_amcl_pose = pose
 
     def _on_scan(self, msg: Any) -> None:
+        raw_angle_min = getattr(msg, "angle_min", 0.0)
+        raw_angle_inc = getattr(msg, "angle_increment", 0.0)
         sectors = extract_scan_sectors(
             msg.ranges,
             range_max=float(getattr(msg, "range_max", 12.0)),
             self_filter_radius_m=self.self_filter_radius_m,
+            angle_min=0.0 if raw_angle_min is None else float(raw_angle_min),
+            angle_increment=0.0 if raw_angle_inc is None else float(raw_angle_inc),
         )
         if sectors is not None:
             with self._lock:
@@ -453,7 +487,7 @@ class RclpyNav2Transport(Ros2Transport):
         result_future = goal_handle.get_result_async()
         if not self._wait_future(result_future, timeout_s=timeout_s):
             cancel_future = goal_handle.cancel_goal_async()
-            self._wait_future(cancel_future, timeout_sec=2.0)
+            self._wait_future(cancel_future, timeout_s=2.0)
             return False, "nav2_navigation_timeout"
 
         wrapped = result_future.result()
@@ -493,7 +527,15 @@ class RclpyNav2Transport(Ros2Transport):
             if self._latest_rgb is None:
                 return None
             rgb_data, width, height, stamp, frame_id, encoding = self._latest_rgb
-            depth_data = self._latest_depth[0] if self._latest_depth is not None else None
+            depth_entry = self._latest_depth
+        depth_data = None
+        depth_stamp: Optional[float] = None
+        if depth_entry is not None:
+            raw_depth, raw_depth_stamp = depth_entry
+            depth_stamp = raw_depth_stamp
+            if raw_depth is not None and raw_depth_stamp > 0.0 and stamp > 0.0:
+                if abs(stamp - raw_depth_stamp) <= self.max_rgbd_skew_s:
+                    depth_data = raw_depth
         return RgbdFrame(
             rgb=rgb_data,
             depth=depth_data,
@@ -502,6 +544,7 @@ class RclpyNav2Transport(Ros2Transport):
             timestamp_s=stamp,
             frame_id=frame_id,
             encoding=encoding,
+            depth_timestamp_s=depth_stamp,
         )
 
     def publish_speed_limit(self, max_linear_mps: float) -> None:

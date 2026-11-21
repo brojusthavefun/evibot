@@ -58,6 +58,7 @@ class Ros2RobotClaw(RobotClawInterface):
         depth_estimator: Optional[DepthSafetyEstimator] = None,
         evidence_log_path: Optional[Union[str, Path]] = None,
         max_frame_age_s: float = 1.5,
+        max_rgbd_skew_s: float = 0.5,
         min_lidar_clearance_m: float = 0.36,
         auto_connect: bool = False,
         sleep_fn: Callable[[float], None] = time.sleep,
@@ -92,6 +93,7 @@ class Ros2RobotClaw(RobotClawInterface):
 
         self.evidence_log_path = Path(evidence_log_path) if evidence_log_path is not None else None
         self.max_frame_age_s = float(max_frame_age_s)
+        self.max_rgbd_skew_s = float(max_rgbd_skew_s)
         self.min_lidar_clearance_m = float(min_lidar_clearance_m)
         self._sleep_fn = sleep_fn
         self._clock_fn = clock_fn
@@ -114,19 +116,40 @@ class Ros2RobotClaw(RobotClawInterface):
         return self.current_pose
 
     def _check_approach_clearance(self) -> Optional[str]:
-        """在抵近模式下综合检查 M10P 单线雷达扇区与 Astra 深度近场净空。"""
+        """在抵近模式下综合检查 M10P 单线雷达扇区与 Astra 深度近场净空（缺失/过期一律安全闭锁）。"""
         sectors = self.transport.get_latest_scan_sectors()
-        if sectors is not None:
-            front_min = sectors.get("front_min_m")
-            if front_min is not None and front_min < self.min_lidar_clearance_m:
-                return f"lidar_front_blocked:{front_min:.2f}m"
+        if sectors is None:
+            return "lidar_scan_unavailable"
+        front_min = sectors.get("front_min_m")
+        if (
+            front_min is None
+            or not isinstance(front_min, (int, float))
+            or isinstance(front_min, bool)
+            or not math.isfinite(front_min)
+        ):
+            return "lidar_front_sector_unavailable"
+        if front_min < self.min_lidar_clearance_m:
+            return f"lidar_front_blocked:{front_min:.2f}m"
 
         if not self.limits.lidar_can_detect_3d:
             frame = self.transport.get_latest_rgbd()
-            if frame is not None and frame.depth is not None:
-                assessment = self.depth_estimator.assess(frame.depth)
-                if not assessment.safe_for_approach:
-                    return assessment.reason or "depth_obstacle_too_close"
+            if frame is None:
+                return "depth_frame_unavailable"
+            now = self._clock_fn()
+            if frame.depth_timestamp_s is not None:
+                if frame.depth_timestamp_s <= 0.0 or (now - frame.depth_timestamp_s) > self.max_frame_age_s:
+                    return "depth_frame_stale"
+                if frame.timestamp_s > 0.0 and abs(frame.timestamp_s - frame.depth_timestamp_s) > self.max_rgbd_skew_s:
+                    return "rgbd_timestamp_skew"
+            if frame.depth is None:
+                return "depth_frame_unavailable"
+            if frame.timestamp_s <= 0.0 or (now - frame.timestamp_s) > self.max_frame_age_s:
+                return "depth_frame_stale"
+            assessment = self.depth_estimator.assess(frame.depth)
+            if not assessment.safe_for_approach:
+                return assessment.reason or "depth_obstacle_too_close"
+            if assessment.min_distance_m is None:
+                return assessment.reason or "depth_unavailable"
         return None
 
     @staticmethod
@@ -244,7 +267,8 @@ class Ros2RobotClaw(RobotClawInterface):
                 error_message="camera_frame_unavailable",
             )
 
-        age_s = self._clock_fn() - frame.timestamp_s
+        now = self._clock_fn()
+        age_s = now - frame.timestamp_s
         if frame.timestamp_s <= 0.0 or age_s > self.max_frame_age_s:
             return ObserveResult(
                 detections=[],
@@ -257,6 +281,25 @@ class Ros2RobotClaw(RobotClawInterface):
 
         depth_occlusion = None
         if frame.depth is not None:
+            if frame.depth_timestamp_s is not None:
+                if frame.depth_timestamp_s <= 0.0 or (now - frame.depth_timestamp_s) > self.max_frame_age_s:
+                    return ObserveResult(
+                        detections=[],
+                        scene_graph={"target": target_name, "status": "depth_stale"},
+                        occlusion=1.0,
+                        raw_frame_id=frame.frame_id,
+                        is_valid=False,
+                        error_message="camera_depth_stale",
+                    )
+                if abs(frame.timestamp_s - frame.depth_timestamp_s) > self.max_rgbd_skew_s:
+                    return ObserveResult(
+                        detections=[],
+                        scene_graph={"target": target_name, "status": "rgbd_skewed"},
+                        occlusion=1.0,
+                        raw_frame_id=frame.frame_id,
+                        is_valid=False,
+                        error_message="rgbd_timestamp_skew",
+                    )
             assessment = self.depth_estimator.assess(frame.depth)
             depth_occlusion = assessment.estimated_occlusion
 

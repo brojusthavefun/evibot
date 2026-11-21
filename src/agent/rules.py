@@ -1,6 +1,7 @@
 """Evidence predicates: chapter 5 table takes precedence over its pseudocode."""
 
 import math
+import re
 
 from src.robotclaw.interface import EvidenceLevel
 
@@ -119,10 +120,29 @@ def human_usable(result):
             and HUMAN_MIN_CONFIDENCE <= result.confidence <= 1)
 
 
+_HUMAN_NEGATIVE_OR_UNCERTAIN = (
+    "异常", "不适", "救命", "不舒服", "危险", "出事",
+    "不确定", "不太确定", "不是很确定", "不知道", "不知", "不清楚", "不太清楚", "不是很清楚",
+    "拿不准", "说不准", "说不好", "没看清", "看不清", "好像", "似乎", "可能", "也许", "大概",
+    "不一定", "未必", "是否", "是不是", "有没有",
+    "无法确认", "不能确认", "没法确认", "不敢确定", "不保证", "不能保证", "不好说",
+    "安不安全", "正不正常", "吗", "?", "？",
+)
+_HUMAN_NEGATED_OK_RE = re.compile(
+    r"(?:(?<!没)(?<!没有)有(?:事|问题))"
+    r"|(?:(?:不|不太|不是很|不是|并不|并非|非|没有|没|未|难以|无法|不能|谈不上|算不上)"
+    r"(?:太|很|算|完全|十分|特别|怎么)?"
+    r"(?:正常|安全|没事|无需担心|确定|清楚))"
+)
+_HUMAN_POSITIVE = ("正常", "无需担心", "没事", "安全")
+
+
 def human_normal(result):
     if not human_usable(result):
         return False
-    text = result.answer.strip()
-    if any(bad in text for bad in ("不正常", "异常", "不适", "救命", "不舒服")):
+    compact = "".join(result.answer.strip().split())
+    if any(bad in compact for bad in _HUMAN_NEGATIVE_OR_UNCERTAIN):
         return False
-    return any(ok in text for ok in ("正常", "无需担心", "没事", "安全"))
+    if _HUMAN_NEGATED_OK_RE.search(compact):
+        return False
+    return any(ok in compact for ok in _HUMAN_POSITIVE)

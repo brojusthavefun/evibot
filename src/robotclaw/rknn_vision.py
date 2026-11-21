@@ -271,16 +271,21 @@ def nms_boxes(
     boxes: Sequence[Sequence[float]],
     scores: Sequence[float],
     iou_threshold: float = 0.45,
+    class_ids: Optional[Sequence[int]] = None,
 ) -> List[int]:
-    """纯 Python/NumPy 贪心 NMS，返回保留索引列表（按置信度降序）。"""
+    """纯 Python/NumPy 贪心 NMS，支持按类别分组抑制，返回保留索引列表（按置信度降序）。"""
+    if class_ids is not None and len(class_ids) != len(boxes):
+        raise ValueError("class_ids length must match boxes length")
     order = sorted(range(len(scores)), key=lambda idx: scores[idx], reverse=True)
     kept: List[int] = []
     while order:
         best = order.pop(0)
         kept.append(best)
+        best_cls = class_ids[best] if class_ids is not None else None
         order = [
             idx for idx in order
-            if _box_iou(boxes[best], boxes[idx]) <= iou_threshold
+            if (class_ids is not None and class_ids[idx] != best_cls)
+            or _box_iou(boxes[best], boxes[idx]) <= iou_threshold
         ]
     return kept
 
@@ -405,7 +410,12 @@ def decode_yolo_detections(
     if not norm_boxes:
         return []
 
-    kept_indices = nms_boxes(norm_boxes, scores, iou_threshold=iou_threshold)
+    kept_indices = nms_boxes(
+        norm_boxes,
+        scores,
+        iou_threshold=iou_threshold,
+        class_ids=class_ids,
+    )
     detections: List[DetectionItem] = []
     for idx in kept_indices:
         cls_id = class_ids[idx]
@@ -457,6 +467,8 @@ def build_vision_output(target_name: Optional[str], detections: List[DetectionIt
         "target": target,
         "status": "clear" if all_normal else "anomaly_detected",
     }
+    # 对齐 src/agent/rules.py::normal_label 与 Golden Case 1 契约：
+    # 仅当目标为 front_door 且全部检测框均为 door_closed 时设置 door_state="closed_and_locked"
     if target == "front_door" and all(lbl == "door_closed" for lbl in labels_lower):
         scene_graph["door_state"] = "closed_and_locked"
 

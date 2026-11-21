@@ -252,18 +252,186 @@ def test_decode_rgb_and_depth_messages_support_bgr8_step_and_16uc1_32fc1():
 
 
 def test_amcl_pose_preferred_and_speed_limit_enforced():
+    frame = RgbdFrame(rgb=_sample_rgb(), depth=[[1.8, 1.8]], timestamp_s=100.0)
     transport = FakeRos2Transport(
         ready=True,
         initial_pose=Pose2D(0.0, 0.0, 0.0),
         amcl_pose=Pose2D(2.0, -1.0, 0.5),
         scan_sectors={"front_min_m": 2.0, "left_min_m": 2.0, "right_min_m": 2.0},
+        rgbd_frame=frame,
     )
     claw = Ros2RobotClaw(transport=transport, sleep_fn=lambda _: None, clock_fn=lambda: 100.0)
     assert claw.current_pose == Pose2D(2.0, -1.0, 0.5)
 
-    claw.move_to(Pose2D(2.5, -1.0, 0.5), mode=NavigationMode.CAREFUL)
-    claw.move_to(Pose2D(3.0, -1.0, 0.5), mode=NavigationMode.FAST)
+    res_careful = claw.move_to(Pose2D(2.5, -1.0, 0.5), mode=NavigationMode.CAREFUL)
+    res_fast = claw.move_to(Pose2D(3.0, -1.0, 0.5), mode=NavigationMode.FAST)
+    assert res_careful.reached is True
+    assert res_fast.reached is True
     assert transport.speed_limits == [pytest.approx(0.25), pytest.approx(0.4)]
 
     claw._publish_safe_cmd_vel(2.0, 3.0)
     assert transport.cmd_vel_history[-1] == (pytest.approx(0.4), pytest.approx(1.0))
+
+
+def test_extract_scan_sectors_uses_angles_when_angle_increment_nonzero():
+    # angle_min = -pi -> idx 180 is 0 rad (front), idx 270 is +pi/2 (left), idx 90 is -pi/2 (right)
+    ranges = [5.0] * 360
+    ranges[0] = 0.30    # rear (-pi), must be ignored
+    ranges[180] = 0.90  # front (0 rad)
+    ranges[270] = 0.55  # left (+pi/2)
+    ranges[90] = 0.70   # right (-pi/2)
+    sectors = extract_scan_sectors(
+        ranges,
+        range_max=10.0,
+        self_filter_radius_m=0.24,
+        angle_min=-math.pi,
+        angle_increment=(2.0 * math.pi) / 360.0,
+    )
+    assert sectors["front_min_m"] == pytest.approx(0.90)
+    assert sectors["left_min_m"] == pytest.approx(0.55)
+    assert sectors["right_min_m"] == pytest.approx(0.70)
+
+
+def test_rclpy_transport_rgbd_skew_and_timeout_cancel():
+    transport = RclpyNav2Transport(max_rgbd_skew_s=0.5)
+    rgb_msg = SimpleNamespace(
+        width=2,
+        height=2,
+        step=6,
+        encoding="rgb8",
+        data=bytes([10] * 12),
+        header=SimpleNamespace(stamp=SimpleNamespace(sec=100, nanosec=0), frame_id="cam"),
+    )
+    depth_stale_msg = SimpleNamespace(
+        width=2,
+        height=2,
+        step=4,
+        encoding="16UC1",
+        data=struct.pack("<4H", 1500, 1500, 1500, 1500),
+        header=SimpleNamespace(stamp=SimpleNamespace(sec=98, nanosec=0), frame_id="cam"),
+    )
+    transport._on_rgb(rgb_msg)
+    transport._on_depth(depth_stale_msg)
+
+    skewed = transport.get_latest_rgbd()
+    assert skewed is not None
+    assert skewed.depth is None
+    assert skewed.depth_timestamp_s == pytest.approx(98.0)
+
+    depth_sync_msg = SimpleNamespace(
+        width=2,
+        height=2,
+        step=4,
+        encoding="16UC1",
+        data=struct.pack("<4H", 1500, 1600, 1700, 1800),
+        header=SimpleNamespace(stamp=SimpleNamespace(sec=100, nanosec=200_000_000), frame_id="cam"),
+    )
+    transport._on_depth(depth_sync_msg)
+    synced = transport.get_latest_rgbd()
+    assert synced is not None
+    assert synced.depth is not None
+    assert synced.depth_timestamp_s == pytest.approx(100.2)
+
+    # Verify navigate_to_pose timeout cancel calls _wait_future with timeout_s=2.0 (no TypeError)
+    class _DoneFuture:
+        def __init__(self, res=None, done=True):
+            self._res = res
+            self._done = done
+        def done(self):
+            return self._done
+        def result(self):
+            return self._res
+
+    cancel_calls = []
+    class _GoalHandle:
+        accepted = True
+        def get_result_async(self):
+            return _DoneFuture(done=False)
+        def cancel_goal_async(self):
+            cancel_calls.append(True)
+            return _DoneFuture(done=True)
+
+    class _NavClient:
+        def wait_for_server(self, timeout_sec=0.0):
+            return True
+        def send_goal_async(self, msg):
+            return _DoneFuture(res=_GoalHandle(), done=True)
+
+    class _FakePoseMsg:
+        def __init__(self):
+            self.header = SimpleNamespace(frame_id="", stamp=None)
+            self.pose = SimpleNamespace(
+                position=SimpleNamespace(x=0.0, y=0.0, z=0.0),
+                orientation=SimpleNamespace(x=0.0, y=0.0, z=0.0, w=1.0),
+            )
+
+    class _FakeGoal:
+        def __init__(self):
+            self.pose = _FakePoseMsg()
+
+    transport._connected = True
+    transport._rclpy = SimpleNamespace(ok=lambda: True)
+    transport._node = SimpleNamespace(
+        get_clock=lambda: SimpleNamespace(now=lambda: SimpleNamespace(to_msg=lambda: 0))
+    )
+    transport._NavigateToPose = SimpleNamespace(Goal=_FakeGoal)
+    transport._nav_client = _NavClient()
+
+    reached, err = transport.navigate_to_pose(Pose2D(1.0, 0.0, 0.0), timeout_s=0.01)
+    assert reached is False
+    assert err == "nav2_navigation_timeout"
+    assert cancel_calls == [True]
+
+
+@pytest.mark.parametrize("scan_sectors,rgbd_frame,expected_reason", [
+    (None, RgbdFrame(rgb=_sample_rgb(), depth=[[1.5]], timestamp_s=100.0), "lidar_scan_unavailable"),
+    ({"left_min_m": 2.0}, RgbdFrame(rgb=_sample_rgb(), depth=[[1.5]], timestamp_s=100.0), "lidar_front_sector_unavailable"),
+    ({"front_min_m": 2.0}, None, "depth_frame_unavailable"),
+    ({"front_min_m": 2.0}, RgbdFrame(rgb=_sample_rgb(), depth=None, timestamp_s=100.0), "depth_frame_unavailable"),
+    ({"front_min_m": 2.0}, RgbdFrame(rgb=_sample_rgb(), depth=[], timestamp_s=100.0), "depth_unavailable"),
+    ({"front_min_m": 2.0}, RgbdFrame(rgb=_sample_rgb(), depth=[[1.5]], timestamp_s=90.0), "depth_frame_stale"),
+    ({"front_min_m": 2.0}, RgbdFrame(rgb=_sample_rgb(), depth=[[1.5]], timestamp_s=100.0, depth_timestamp_s=95.0), "depth_frame_stale"),
+    ({"front_min_m": 2.0}, RgbdFrame(rgb=_sample_rgb(), depth=[[1.5]], timestamp_s=100.0, depth_timestamp_s=99.0), "rgbd_timestamp_skew"),
+])
+def test_careful_move_fails_closed_when_sensors_missing_stale_or_skewed(scan_sectors, rgbd_frame, expected_reason):
+    transport = FakeRos2Transport(
+        ready=True,
+        scan_sectors=scan_sectors,
+        rgbd_frame=rgbd_frame,
+    )
+    claw = Ros2RobotClaw(
+        transport=transport,
+        max_frame_age_s=1.5,
+        max_rgbd_skew_s=0.5,
+        sleep_fn=lambda _: None,
+        clock_fn=lambda: 100.0,
+    )
+    res = claw.move_to(Pose2D(1.0, 0.0, 0.0), mode=NavigationMode.CAREFUL)
+    assert res.reached is False
+    assert res.error_message == expected_reason
+    assert transport.nav_goals == []
+    assert transport.cmd_vel_history[-1] == (0.0, 0.0)
+
+
+def test_observe_rejects_rgbd_timestamp_skew():
+    skewed = RgbdFrame(rgb=_sample_rgb(), depth=[[1.5]], timestamp_s=100.0, depth_timestamp_s=99.0)
+    transport = FakeRos2Transport(ready=True, rgbd_frame=skewed)
+    vision = RknnVisionBackend(
+        inference_fn=lambda rgb, depth, target: VisionOutput(
+            detections=[DetectionItem("normal", 0.99, [0, 0, 1, 1])],
+            scene_graph={"status": "normal"},
+            occlusion=0.0,
+            is_valid=True,
+        )
+    )
+    claw = Ros2RobotClaw(
+        transport=transport,
+        vision_backend=vision,
+        max_frame_age_s=1.5,
+        max_rgbd_skew_s=0.5,
+        sleep_fn=lambda _: None,
+        clock_fn=lambda: 100.0,
+    )
+    obs = claw.observe("front_door")
+    assert obs.is_valid is False
+    assert obs.error_message == "rgbd_timestamp_skew"
