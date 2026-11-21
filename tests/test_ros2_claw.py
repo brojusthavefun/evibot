@@ -2,8 +2,11 @@
 
 import json
 import math
+import struct
 import time
+from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from src.agent.agent import EvidenceAgent
@@ -23,10 +26,11 @@ from src.robotclaw.interface import (
     ZoomResult,
 )
 from src.robotclaw.m260c_audio import M260CAudioBackend
-from src.robotclaw.rknn_vision import RknnVisionBackend
+from src.robotclaw.rknn_vision import RknnVisionBackend, compute_laplacian_sharpness, crop_normalized_roi
 from src.robotclaw.ros2_claw import Ros2RobotClaw
 from src.robotclaw.ros2_transport import (
     FakeRos2Transport,
+    RclpyNav2Transport,
     extract_scan_sectors,
     quaternion_to_yaw,
     yaw_to_quaternion,
@@ -206,3 +210,60 @@ def test_evidence_agent_runs_unchanged_against_ros2_claw():
     records = EvidenceAgent(claw, mock_algorithm_profile(item), [item]).run()
     assert len(records) == 1
     assert records[0].level == EvidenceLevel.L0_GLANCE
+
+
+def test_decode_rgb_and_depth_messages_support_bgr8_step_and_16uc1_32fc1():
+    # 4x4 bgr8 with 2 bytes row padding (step = 4 * 3 + 2 = 14)
+    rows = []
+    for r in range(4):
+        row = bytearray()
+        for c in range(4):
+            val = 20 if (r + c) % 2 == 0 else 220
+            # B, G, R -> expect R=val, G=10, B=5 after decoding
+            row.extend([5, 10, val])
+        row.extend([0, 0])
+        rows.append(bytes(row))
+    bgr_msg = SimpleNamespace(
+        width=4, height=4, step=14, encoding="bgr8", data=b"".join(rows)
+    )
+    rgb = RclpyNav2Transport._decode_rgb_image(bgr_msg)
+    assert rgb.shape == (4, 4, 3)
+    assert int(rgb[0, 0, 0]) == 20 and int(rgb[0, 0, 1]) == 10 and int(rgb[0, 0, 2]) == 5
+    roi = crop_normalized_roi(rgb, [0.0, 0.0, 1.0, 1.0])
+    assert roi is not None and compute_laplacian_sharpness(roi) > 0.0
+
+    # 2x2 16UC1 in millimetres -> float32 metres
+    depth_16_msg = SimpleNamespace(
+        width=2, height=2, step=4, encoding="16UC1",
+        data=struct.pack("<4H", 1500, 1800, 2000, 2200),
+    )
+    depth_16 = RclpyNav2Transport._decode_depth_image(depth_16_msg)
+    assert depth_16.shape == (2, 2)
+    assert float(depth_16[0, 0]) == pytest.approx(1.5)
+
+    # 2x2 32FC1 in metres
+    depth_32_msg = SimpleNamespace(
+        width=2, height=2, step=8, encoding="32FC1",
+        data=struct.pack("<4f", 0.9, 1.1, 1.3, 1.7),
+    )
+    depth_32 = RclpyNav2Transport._decode_depth_image(depth_32_msg)
+    assert depth_32.shape == (2, 2)
+    assert float(depth_32[1, 1]) == pytest.approx(1.7)
+
+
+def test_amcl_pose_preferred_and_speed_limit_enforced():
+    transport = FakeRos2Transport(
+        ready=True,
+        initial_pose=Pose2D(0.0, 0.0, 0.0),
+        amcl_pose=Pose2D(2.0, -1.0, 0.5),
+        scan_sectors={"front_min_m": 2.0, "left_min_m": 2.0, "right_min_m": 2.0},
+    )
+    claw = Ros2RobotClaw(transport=transport, sleep_fn=lambda _: None, clock_fn=lambda: 100.0)
+    assert claw.current_pose == Pose2D(2.0, -1.0, 0.5)
+
+    claw.move_to(Pose2D(2.5, -1.0, 0.5), mode=NavigationMode.CAREFUL)
+    claw.move_to(Pose2D(3.0, -1.0, 0.5), mode=NavigationMode.FAST)
+    assert transport.speed_limits == [pytest.approx(0.25), pytest.approx(0.4)]
+
+    claw._publish_safe_cmd_vel(2.0, 3.0)
+    assert transport.cmd_vel_history[-1] == (pytest.approx(0.4), pytest.approx(1.0))

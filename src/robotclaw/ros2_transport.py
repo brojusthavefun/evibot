@@ -97,6 +97,9 @@ class Ros2Transport(ABC):
     def get_latest_rgbd(self) -> Optional[RgbdFrame]:
         pass
 
+    def publish_speed_limit(self, max_linear_mps: float) -> None:
+        pass
+
     def log_info(self, message: str) -> None:
         pass
 
@@ -114,17 +117,20 @@ class FakeRos2Transport(Ros2Transport):
         self,
         ready: bool = True,
         initial_pose: Optional[Pose2D] = None,
+        amcl_pose: Optional[Pose2D] = None,
         scan_sectors: Optional[Dict[str, float]] = None,
         rgbd_frame: Optional[RgbdFrame] = None,
         nav_handler: Optional[Callable[[Pose2D, float], Tuple[bool, Optional[str]]]] = None,
     ):
         self.ready = ready
         self.current_pose = initial_pose or Pose2D(0.0, 0.0, 0.0)
+        self.amcl_pose = amcl_pose
         self.scan_sectors = scan_sectors
         self.rgbd_frame = rgbd_frame
         self.nav_handler = nav_handler
         self.nav_goals: List[Tuple[Pose2D, float]] = []
         self.cmd_vel_history: List[Tuple[float, float]] = []
+        self.speed_limits: List[float] = []
         self.logs: List[Tuple[str, str]] = []
 
     def is_ready(self) -> bool:
@@ -145,8 +151,11 @@ class FakeRos2Transport(Ros2Transport):
     def publish_cmd_vel(self, linear_x: float, angular_z: float) -> None:
         self.cmd_vel_history.append((float(linear_x), float(angular_z)))
 
+    def publish_speed_limit(self, max_linear_mps: float) -> None:
+        self.speed_limits.append(float(max_linear_mps))
+
     def get_latest_pose(self) -> Optional[Pose2D]:
-        return self.current_pose
+        return self.amcl_pose if self.amcl_pose is not None else self.current_pose
 
     def get_latest_scan_sectors(self) -> Optional[Dict[str, float]]:
         return dict(self.scan_sectors) if self.scan_sectors is not None else None
@@ -176,7 +185,9 @@ class RclpyNav2Transport(Ros2Transport):
         self.topics = {
             "scan": "/scan",
             "odom": "/odom",
+            "amcl_pose": "/amcl_pose",
             "cmd_vel": "/cmd_vel",
+            "speed_limit": "/speed_limit",
             "rgb_image": "/camera/color/image_raw",
             "depth_image": "/camera/depth/image_raw",
             "nav2_action": "/navigate_to_pose",
@@ -195,7 +206,9 @@ class RclpyNav2Transport(Ros2Transport):
 
         self._nav_client = None
         self._cmd_vel_pub = None
-        self._latest_pose: Optional[Pose2D] = None
+        self._speed_limit_pub = None
+        self._latest_odom_pose: Optional[Pose2D] = None
+        self._latest_amcl_pose: Optional[Pose2D] = None
         self._latest_scan_sectors: Optional[Dict[str, float]] = None
         self._latest_rgb: Optional[Tuple[Any, int, int, float, str, str]] = None
         self._latest_depth: Optional[Tuple[Any, float]] = None
@@ -204,10 +217,11 @@ class RclpyNav2Transport(Ros2Transport):
         self._rclpy = None
         self._NavigateToPose = None
         self._Twist = None
+        self._SpeedLimit = None
         self._GoalStatus = None
 
     def connect(self, wait_server_s: float = 3.0) -> bool:
-        """初始化 rclpy 节点、订阅器、cmd_vel 发布器与 Nav2 ActionClient。"""
+        """初始化 rclpy 节点、订阅器、cmd_vel/speed_limit 发布器与 Nav2 ActionClient。"""
         if self._connected:
             return True
         if not ROS2_AVAILABLE:
@@ -218,14 +232,19 @@ class RclpyNav2Transport(Ros2Transport):
         from rclpy.executors import SingleThreadedExecutor
         from rclpy.qos import qos_profile_sensor_data
         from action_msgs.msg import GoalStatus
-        from geometry_msgs.msg import Twist
+        from geometry_msgs.msg import PoseWithCovarianceStamped, Twist
         from nav2_msgs.action import NavigateToPose
         from nav_msgs.msg import Odometry
         from sensor_msgs.msg import Image, LaserScan
+        try:
+            from nav2_msgs.msg import SpeedLimit
+        except ImportError:
+            SpeedLimit = None
 
         self._rclpy = rclpy
         self._NavigateToPose = NavigateToPose
         self._Twist = Twist
+        self._SpeedLimit = SpeedLimit
         self._GoalStatus = GoalStatus
 
         if not rclpy.ok():
@@ -234,9 +253,17 @@ class RclpyNav2Transport(Ros2Transport):
 
         self._node = rclpy.create_node(self.node_name)
         self._cmd_vel_pub = self._node.create_publisher(Twist, self.topics["cmd_vel"], 10)
+        if SpeedLimit is not None and self.topics.get("speed_limit"):
+            self._speed_limit_pub = self._node.create_publisher(
+                SpeedLimit, self.topics["speed_limit"], 10
+            )
         self._nav_client = ActionClient(self._node, NavigateToPose, self.topics["nav2_action"])
 
         self._node.create_subscription(Odometry, self.topics["odom"], self._on_odom, 10)
+        if self.topics.get("amcl_pose"):
+            self._node.create_subscription(
+                PoseWithCovarianceStamped, self.topics["amcl_pose"], self._on_amcl_pose, 10
+            )
         self._node.create_subscription(
             LaserScan, self.topics["scan"], self._on_scan, qos_profile_sensor_data
         )
@@ -265,12 +292,22 @@ class RclpyNav2Transport(Ros2Transport):
             except Exception:
                 break
 
-    def _on_odom(self, msg: Any) -> None:
+    @staticmethod
+    def _pose_from_msg(msg: Any) -> Pose2D:
         p = msg.pose.pose.position
         q = msg.pose.pose.orientation
         yaw = quaternion_to_yaw(q.x, q.y, q.z, q.w)
+        return Pose2D(x=float(p.x), y=float(p.y), theta=yaw)
+
+    def _on_odom(self, msg: Any) -> None:
+        pose = self._pose_from_msg(msg)
         with self._lock:
-            self._latest_pose = Pose2D(x=float(p.x), y=float(p.y), theta=yaw)
+            self._latest_odom_pose = pose
+
+    def _on_amcl_pose(self, msg: Any) -> None:
+        pose = self._pose_from_msg(msg)
+        with self._lock:
+            self._latest_amcl_pose = pose
 
     def _on_scan(self, msg: Any) -> None:
         sectors = extract_scan_sectors(
@@ -282,13 +319,64 @@ class RclpyNav2Transport(Ros2Transport):
             with self._lock:
                 self._latest_scan_sectors = sectors
 
+    @staticmethod
+    def _extract_image_bytes(buf: bytes, height: int, row_bytes: int, step: int) -> Optional[Any]:
+        import numpy as np
+
+        if height <= 0 or row_bytes <= 0:
+            return None
+        if step >= row_bytes and len(buf) >= height * step:
+            arr = np.frombuffer(buf[: height * step], dtype=np.uint8).reshape((height, step))
+            return np.ascontiguousarray(arr[:, :row_bytes])
+        if len(buf) >= height * row_bytes:
+            return np.frombuffer(buf[: height * row_bytes], dtype=np.uint8).reshape((height, row_bytes))
+        return None
+
+    @classmethod
+    def _decode_rgb_image(cls, msg: Any) -> Any:
+        """将 ROS sensor_msgs/Image 解码为 (H, W, 3) uint8 RGB ndarray；无 NumPy 时保留 bytes。"""
+        buf = bytes(getattr(msg, "data", b""))
+        width = int(getattr(msg, "width", 0))
+        height = int(getattr(msg, "height", 0))
+        step = int(getattr(msg, "step", 0))
+        encoding = str(getattr(msg, "encoding", "")).lower()
+        if not buf or width <= 0 or height <= 0:
+            return None
+
+        try:
+            import numpy as np
+        except ImportError:
+            return buf
+
+        channel_map = {"rgb8": 3, "bgr8": 3, "rgba8": 4, "bgra8": 4, "mono8": 1, "8uc1": 1}
+        channels = channel_map.get(encoding)
+        if channels is None:
+            return buf
+
+        raw_rows = cls._extract_image_bytes(buf, height, width * channels, step)
+        if raw_rows is None:
+            return None
+        arr = raw_rows.reshape((height, width, channels))
+        if encoding == "bgr8":
+            arr = arr[:, :, ::-1]
+        elif encoding == "rgba8":
+            arr = arr[:, :, :3]
+        elif encoding == "bgra8":
+            arr = arr[:, :, [2, 1, 0]]
+        elif channels == 1:
+            arr = np.repeat(arr, 3, axis=2)
+        return np.ascontiguousarray(arr)
+
     def _on_rgb(self, msg: Any) -> None:
         stamp = float(msg.header.stamp.sec) + float(msg.header.stamp.nanosec) * 1e-9
         if stamp <= 0.0:
             stamp = time.time()
+        decoded = self._decode_rgb_image(msg)
+        if decoded is None:
+            return
         with self._lock:
             self._latest_rgb = (
-                bytes(msg.data),
+                decoded,
                 int(msg.width),
                 int(msg.height),
                 stamp,
@@ -304,20 +392,34 @@ class RclpyNav2Transport(Ros2Transport):
         with self._lock:
             self._latest_depth = (parsed, stamp)
 
-    @staticmethod
-    def _decode_depth_image(msg: Any) -> Any:
+    @classmethod
+    def _decode_depth_image(cls, msg: Any) -> Any:
         try:
             import numpy as np
         except ImportError:
             return None
         encoding = str(getattr(msg, "encoding", "")).lower()
-        buf = bytes(msg.data)
+        buf = bytes(getattr(msg, "data", b""))
+        width = int(getattr(msg, "width", 0))
+        height = int(getattr(msg, "height", 0))
+        step = int(getattr(msg, "step", 0))
+        if not buf:
+            return None
+
         if encoding in ("16uc1", "mono16"):
-            arr = np.frombuffer(buf, dtype=np.uint16).astype(np.float32) * 0.001
+            dtype, scale, bpp = np.uint16, 0.001, 2
+        elif encoding == "32fc1":
+            dtype, scale, bpp = np.float32, 1.0, 4
+        else:
+            return None
+
+        if width > 0 and height > 0:
+            raw_rows = cls._extract_image_bytes(buf, height, width * bpp, step)
+            if raw_rows is None:
+                return None
+            arr = raw_rows.view(dtype).reshape((height, width)).astype(np.float32) * scale
             return arr
-        if encoding == "32fc1":
-            return np.frombuffer(buf, dtype=np.float32)
-        return None
+        return np.frombuffer(buf, dtype=dtype).astype(np.float32) * scale
 
     def is_ready(self) -> bool:
         return bool(self._connected and self._node is not None and self._rclpy is not None and self._rclpy.ok())
@@ -380,7 +482,7 @@ class RclpyNav2Transport(Ros2Transport):
 
     def get_latest_pose(self) -> Optional[Pose2D]:
         with self._lock:
-            return self._latest_pose
+            return self._latest_amcl_pose if self._latest_amcl_pose is not None else self._latest_odom_pose
 
     def get_latest_scan_sectors(self) -> Optional[Dict[str, float]]:
         with self._lock:
@@ -390,10 +492,10 @@ class RclpyNav2Transport(Ros2Transport):
         with self._lock:
             if self._latest_rgb is None:
                 return None
-            rgb_bytes, width, height, stamp, frame_id, encoding = self._latest_rgb
+            rgb_data, width, height, stamp, frame_id, encoding = self._latest_rgb
             depth_data = self._latest_depth[0] if self._latest_depth is not None else None
         return RgbdFrame(
-            rgb=rgb_bytes,
+            rgb=rgb_data,
             depth=depth_data,
             width=width,
             height=height,
@@ -401,6 +503,14 @@ class RclpyNav2Transport(Ros2Transport):
             frame_id=frame_id,
             encoding=encoding,
         )
+
+    def publish_speed_limit(self, max_linear_mps: float) -> None:
+        if not self.is_ready() or self._speed_limit_pub is None or self._SpeedLimit is None:
+            return
+        msg = self._SpeedLimit()
+        msg.percentage = False
+        msg.speed_limit = float(max(0.0, max_linear_mps))
+        self._speed_limit_pub.publish(msg)
 
     def log_info(self, message: str) -> None:
         if self._node is not None:

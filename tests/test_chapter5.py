@@ -12,7 +12,7 @@ from src.robotclaw.interface import DetectionItem, MoveResult, ObserveResult, Po
 from src.robotclaw.mock_claw import MockRobotClaw
 
 
-def setup(name):
+def _build_scenario(name):
     claw = MockRobotClaw()
     item = configure_scenario(claw, name)
     return claw, item, mock_algorithm_profile(item)
@@ -30,7 +30,7 @@ def normal_observation(confidence):
 
 @pytest.mark.parametrize("confidence,level", [(0.8999, "L3_未确认"), (0.9, "L1_抵近"), (0.95, "L1_抵近")])
 def test_l1_uses_chapter_table_threshold(confidence, level):
-    claw, item, profile = setup("l1")
+    claw, item, profile = _build_scenario("l1")
     claw.observe_sequences["front_door"][1] = normal_observation(confidence)
     record = run(claw, item, profile)
     assert record.level == level
@@ -39,7 +39,7 @@ def test_l1_uses_chapter_table_threshold(confidence, level):
 
 @pytest.mark.parametrize("confidence,level", [(0.9199, "L3_未确认"), (0.92, "L2_交叉"), (0.95, "L2_交叉")])
 def test_l2_applies_fused_belief_threshold_without_adding_to_visual_score(confidence, level):
-    claw, item, profile = setup("l2")
+    claw, item, profile = _build_scenario("l2")
     model = profile["algorithm"]["fusion"]["normal_masses"]
     model["visual"] = {"normal": confidence, "hazard": 0, "unknown": 1 - confidence}
     model["gas_sensor_kitchen"] = {"normal": 0, "hazard": 0, "unknown": 1}
@@ -49,7 +49,7 @@ def test_l2_applies_fused_belief_threshold_without_adding_to_visual_score(confid
 
 
 def test_missing_fusion_calibration_cannot_be_guessed_from_detection_confidence():
-    claw, item, profile = setup("l2")
+    claw, item, profile = _build_scenario("l2")
     del profile["algorithm"]["fusion"]
     record = run(claw, item, profile)
     assert record.level == "L3_未确认"
@@ -57,7 +57,7 @@ def test_missing_fusion_calibration_cannot_be_guessed_from_detection_confidence(
 
 
 def test_missing_nbv_model_does_not_silently_follow_view_order():
-    claw, item, profile = setup("l1")
+    claw, item, profile = _build_scenario("l1")
     del profile["algorithm"]["nbv"]
     record = run(claw, item, profile)
     assert record.level == "L3_未确认"
@@ -66,7 +66,7 @@ def test_missing_nbv_model_does_not_silently_follow_view_order():
 
 
 def test_total_budget_includes_initial_observation_and_failed_views_and_blocks_extra_zoom():
-    claw, item, profile = setup("l1")
+    claw, item, profile = _build_scenario("l1")
     item["alt_views"] = [{"pose": {"x": x, "y": 0.5, "theta": 0}, "label": "v" + str(x)}
                          for x in (2, 3, 4)]
     profile = mock_algorithm_profile(item)
@@ -81,14 +81,14 @@ def test_total_budget_includes_initial_observation_and_failed_views_and_blocks_e
 
 
 def test_local_zoom_consumes_one_shared_budget_slot():
-    claw, item, profile = setup("l2")
+    claw, item, profile = _build_scenario("l2")
     record = run(claw, item, profile)
     assert record.details["budget"] == {"used": 2, "limit": 3}
     assert record.details["trace"][-1]["budget_used"] == 2
 
 
 def test_escalation_ticket_has_item_reasons_budget_and_trace_references():
-    claw, item, profile = setup("l3")
+    claw, item, profile = _build_scenario("l3")
     record = run(claw, item, profile)
     ticket = record.details["escalation_ticket"]
     assert ticket["item_id"] == item["id"]
@@ -126,7 +126,7 @@ def test_invalid_or_zero_cost_is_not_patched_with_an_invented_epsilon(coefficien
 
 
 def test_nbv_selects_better_utility_instead_of_first_list_entry():
-    claw, item, profile = setup("l1")
+    claw, item, profile = _build_scenario("l1")
     near = item["alt_views"][0]
     far = {"label": "far", "pose": {"x": 5, "y": 0.5, "theta": 0}}
     item["alt_views"] = [far, near]
@@ -139,7 +139,7 @@ def test_nbv_selects_better_utility_instead_of_first_list_entry():
 
 
 def test_no_positive_information_gain_skips_candidate_move():
-    claw, item, profile = setup("l1")
+    claw, item, profile = _build_scenario("l1")
     for prediction in profile["algorithm"]["nbv"]["rounds"]:
         prediction["predictions"]["door_front"] = [
             {"probability": 1, "posterior": {"normal": 0.5, "hazard": 0.5}}]
@@ -150,7 +150,7 @@ def test_no_positive_information_gain_skips_candidate_move():
 
 
 def test_missing_later_round_model_is_recorded_without_guessing_a_new_prior():
-    claw, item, profile = setup("l1")
+    claw, item, profile = _build_scenario("l1")
     item["alt_views"].append({"label": "second", "pose": {"x": 2, "y": 0.5, "theta": 0}})
     profile = mock_algorithm_profile(item)
     profile["algorithm"]["nbv"]["rounds"] = profile["algorithm"]["nbv"]["rounds"][:1]
@@ -186,7 +186,7 @@ def test_invalid_masses_are_rejected(mass):
 
 
 def test_agent_uses_ds_conflict_to_escalate():
-    claw, item, profile = setup("l2")
+    claw, item, profile = _build_scenario("l2")
     masses = profile["algorithm"]["fusion"]["normal_masses"]
     masses["visual"] = {"normal": 1, "hazard": 0, "unknown": 0}
     masses["gas_sensor_kitchen"] = {"normal": 0, "hazard": 0.35, "unknown": 0.65}
@@ -197,7 +197,7 @@ def test_agent_uses_ds_conflict_to_escalate():
 
 
 def test_independence_assumption_cannot_be_omitted():
-    claw, item, profile = setup("l2")
+    claw, item, profile = _build_scenario("l2")
     profile["algorithm"]["fusion"]["independent_sources"] = False
     result = run(claw, item, profile)
     assert result.level == "L3_未确认"

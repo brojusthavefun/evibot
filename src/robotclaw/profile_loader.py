@@ -98,7 +98,9 @@ def extract_safety_limits(profile: Dict[str, Any]) -> RobotSafetyLimits:
     default_topics = {
         "scan": "/scan",
         "odom": "/odom",
+        "amcl_pose": "/amcl_pose",
         "cmd_vel": "/cmd_vel",
+        "speed_limit": "/speed_limit",
         "rgb_image": "/camera/color/image_raw",
         "depth_image": "/camera/depth/image_raw",
         "nav2_action": "/navigate_to_pose",

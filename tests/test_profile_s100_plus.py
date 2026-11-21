@@ -65,3 +65,13 @@ def test_legacy_s100_profile_remains_loadable_and_aligned():
     assert legacy["camera"]["max_range_m"] == pytest.approx(4.00)
     assert legacy["lidar"]["scan_freq_hz"] == 12
     assert legacy["audio"]["mic_array_elements"] == 6
+
+
+def test_tb3_waffle_ros2_sim_profile_maps_gazebo_topics():
+    sim_profile = load_capability_profile("profiles/tb3_waffle_ros2_sim.yaml")
+    limits = extract_safety_limits(sim_profile)
+    assert limits.allow_strafe is False
+    assert limits.has_pan_tilt is False
+    assert limits.ros2_topics["rgb_image"] == "/intel_realsense_r200_depth/image_raw"
+    assert limits.ros2_topics["depth_image"] == "/intel_realsense_r200_depth/depth/image_raw"
+    assert limits.ros2_topics["amcl_pose"] == "/amcl_pose"

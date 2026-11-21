@@ -2,8 +2,10 @@
 
 import math
 
+import numpy as np
 import pytest
 
+from src.agent import rules
 from src.agent.agent import EvidenceAgent
 from src.agent.scenarios import configure_scenario, mock_algorithm_profile
 from src.robotclaw.backends import (
@@ -12,10 +14,17 @@ from src.robotclaw.backends import (
     RgbdFrame,
     UnavailableIotBackend,
 )
-from src.robotclaw.interface import EvidenceLevel
+from src.robotclaw.interface import EvidenceLevel, ObserveResult
 from src.robotclaw.m260c_audio import M260CAudioBackend, parse_doa_to_relative_yaw
 from src.robotclaw.mock_claw import MockRobotClaw
-from src.robotclaw.rknn_vision import RknnVisionBackend, compute_laplacian_sharpness, crop_normalized_roi
+from src.robotclaw.rknn_vision import (
+    RknnVisionBackend,
+    build_vision_output,
+    compute_laplacian_sharpness,
+    crop_normalized_roi,
+    decode_yolo_detections,
+    preprocess_letterbox,
+)
 from src.robotclaw.ros2_claw import Ros2RobotClaw
 from src.robotclaw.ros2_transport import FakeRos2Transport
 
@@ -102,3 +111,63 @@ def test_in_memory_iot_checks_staleness():
     assert iot.query("gas", "ppm").stale is True
     iot.update("gas", "ppm", 12.0, timestamp=1.0)
     assert iot.query("gas", "ppm").stale is True
+
+
+def test_yolo_preprocess_decode_nms_depth_roi_and_rules_contract():
+    rgb = np.zeros((480, 640, 3), dtype=np.uint8)
+    depth = np.full((480, 640), 1.85, dtype=np.float32)
+    tensor, lb = preprocess_letterbox(rgb, input_size=(640, 640), normalize=True, layout="nchw")
+    assert tensor.shape == (1, 3, 640, 640)
+    assert lb.pad_y == pytest.approx(80.0)
+
+    # YOLOv5 format (1, 3, 7): 2 overlapping boxes for class 0 (door_closed) + 1 low-conf box
+    raw_v5 = np.array([[
+        [320.0, 320.0, 160.0, 240.0, 0.96, 0.98, 0.02],
+        [324.0, 322.0, 158.0, 236.0, 0.80, 0.95, 0.05],
+        [100.0, 100.0, 60.0, 60.0, 0.20, 0.90, 0.10],
+    ]], dtype=np.float32)
+    dets = decode_yolo_detections(
+        raw_v5,
+        lb,
+        class_names=["door_closed", "door_open"],
+        conf_threshold=0.50,
+        iou_threshold=0.45,
+        yolo_format="v5",
+        depth_map=depth,
+    )
+    assert len(dets) == 1
+    assert dets[0].label == "door_closed"
+    assert dets[0].depth == pytest.approx(1.85, abs=0.02)
+    assert dets[0].bbox[0] == pytest.approx(0.375, abs=0.01)
+
+    vision_out = build_vision_output("front_door", dets)
+    obs = ObserveResult(
+        detections=vision_out.detections,
+        scene_graph=vision_out.scene_graph,
+        occlusion=vision_out.occlusion,
+        is_valid=vision_out.is_valid,
+    )
+    assert rules.observation_normal(obs, {"target_id": "front_door"}) is True
+
+
+def test_yolov8_transposed_output_decoding():
+    rgb = np.zeros((480, 640, 3), dtype=np.uint8)
+    _, lb = preprocess_letterbox(rgb, input_size=(640, 640), normalize=False, layout="nhwc")
+    # (1, 6, 120): 4 bbox + 2 classes across 120 anchors
+    raw_v8 = np.zeros((1, 6, 120), dtype=np.float32)
+    raw_v8[0, :4, 10] = [320.0, 320.0, 120.0, 120.0]
+    raw_v8[0, 4, 10] = 0.92  # knob_off
+    raw_v8[0, 5, 10] = 0.05
+    dets = decode_yolo_detections(
+        raw_v8, lb, class_names=["knob_off", "knob_on"], conf_threshold=0.50
+    )
+    assert len(dets) == 1 and dets[0].label == "knob_off"
+
+
+def test_onnx_backend_degrades_honestly_when_invalid_or_runtime_missing(tmp_path):
+    dummy_onnx = tmp_path / "evibot.onnx"
+    dummy_onnx.write_bytes(b"not_a_valid_onnx")
+    backend = RknnVisionBackend(model_path=dummy_onnx)
+    assert backend.initialize() is False
+    assert backend.is_ready() is False
+    assert backend.last_error == "onnxruntime_unavailable" or backend.last_error.startswith("onnx_load_failed:")

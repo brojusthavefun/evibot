@@ -100,6 +100,13 @@ class Ros2RobotClaw(RobotClawInterface):
         self.emitted_evidences: List[EvidenceRecord] = []
         self._last_target_name: Optional[str] = None
 
+    def _ensure_vision_ready(self) -> bool:
+        if self.vision_backend.is_ready():
+            return True
+        if hasattr(self.vision_backend, "initialize"):
+            self.vision_backend.initialize()
+        return self.vision_backend.is_ready()
+
     def _sync_pose(self) -> Pose2D:
         latest = self.transport.get_latest_pose()
         if latest is not None:
@@ -122,10 +129,22 @@ class Ros2RobotClaw(RobotClawInterface):
                     return assessment.reason or "depth_obstacle_too_close"
         return None
 
+    @staticmethod
+    def _normalize_angle(angle_rad: float) -> float:
+        return (float(angle_rad) + math.pi) % (2.0 * math.pi) - math.pi
+
+    def _publish_safe_cmd_vel(self, linear_x: float, angular_z: float) -> None:
+        max_v = max(0.0, float(self.limits.patrol_speed_limit_mps))
+        max_w = max(0.0, float(self.limits.max_angular_speed_radps))
+        safe_v = max(-max_v, min(max_v, float(linear_x)))
+        safe_w = max(-max_w, min(max_w, float(angular_z)))
+        self.transport.publish_cmd_vel(safe_v, safe_w)
+
     def _rotate_in_place(self, delta_yaw_rad: float) -> bool:
         """
         针对 `pan_tilt: none` 差速底盘执行安全原地转向 (vx=0, vy=0)。
-        通过小步长角速度发布实现受控转向，结束或异常时必定发布零速停稳。
+        支持基于实时 Pose 的闭环截止，并在无实时位姿更新时回退至受控时间步长；
+        结束或异常时必定发布零速停稳。
         """
         if abs(delta_yaw_rad) < 1e-3:
             return True
@@ -137,10 +156,21 @@ class Ros2RobotClaw(RobotClawInterface):
         total_duration = min(4.0, abs(delta_yaw_rad) / angular_speed)
         steps = max(1, int(math.ceil(total_duration / 0.1)))
         dt = total_duration / steps
+        start_pose = self.transport.get_latest_pose()
+        target_yaw = (
+            self._normalize_angle(start_pose.theta + delta_yaw_rad)
+            if start_pose is not None
+            else None
+        )
         try:
             for _ in range(steps):
-                self.transport.publish_cmd_vel(0.0, signed_omega)
+                self._publish_safe_cmd_vel(0.0, signed_omega)
                 self._sleep_fn(dt)
+                if target_yaw is not None and start_pose is not None:
+                    cur_pose = self.transport.get_latest_pose()
+                    if cur_pose is not None and abs(cur_pose.theta - start_pose.theta) > 1e-4:
+                        if abs(self._normalize_angle(target_yaw - cur_pose.theta)) <= 0.05:
+                            break
             return True
         finally:
             self.transport.publish_cmd_vel(0.0, 0.0)
@@ -156,6 +186,13 @@ class Ros2RobotClaw(RobotClawInterface):
                 final_pose=self.current_pose,
                 error_message="ros2_transport_disconnected",
             )
+
+        speed_limit = (
+            self.limits.careful_speed_limit_mps
+            if mode == NavigationMode.CAREFUL
+            else self.limits.patrol_speed_limit_mps
+        )
+        self.transport.publish_speed_limit(speed_limit)
 
         if mode == NavigationMode.CAREFUL:
             blocked_reason = self._check_approach_clearance()
@@ -223,7 +260,7 @@ class Ros2RobotClaw(RobotClawInterface):
             assessment = self.depth_estimator.assess(frame.depth)
             depth_occlusion = assessment.estimated_occlusion
 
-        if not self.vision_backend.is_ready():
+        if not self._ensure_vision_ready():
             return ObserveResult(
                 detections=[],
                 scene_graph={"target": target_name, "status": "vision_backend_unavailable"},
@@ -289,7 +326,7 @@ class Ros2RobotClaw(RobotClawInterface):
                 error_message="camera_frame_unavailable_or_stale",
             )
 
-        if not self.vision_backend.is_ready():
+        if not self._ensure_vision_ready():
             return ZoomResult(
                 sharpness=0.0,
                 detections=[],

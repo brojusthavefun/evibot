@@ -1,0 +1,68 @@
+# Capability Profile: TurtleBot3 Waffle (Ubuntu 22.04 + ROS 2 Humble + Gazebo 仿真联调)
+# 专用于 VM Gazebo (waffle.model) 与 Nav2 联调，避免污染 S100 Plus 真机档案默认话题
+
+robot_id: turtlebot3-waffle-ros2-sim
+calibration_status: simulation_gazebo
+
+mobility: differential
+body:
+  length_m: 0.281
+  width_m: 0.306
+  height_m: 0.141
+kinematics:
+  allow_strafe: false
+  wheel_base_m: 0.287
+  wheel_radius_m: 0.033
+  encoder_lines: 4096
+
+max_speed_mps: 0.26
+patrol_speed_limit_mps: 0.26
+max_angular_speed_radps: 1.0
+payload_kg: 30.0
+pan_tilt: none
+
+camera:
+  model: "Gazebo Intel RealSense R200"
+  fov_h_deg: 62.2
+  fov_v_deg: 48.8
+  mount_height_m: 0.10
+  min_range_m: 0.20
+  max_range_m: 5.00
+  resolution: [640, 480]
+  fps: 30
+
+lidar:
+  model: "LDS-01"
+  type: "TOF_2D"
+  mount_height_m: 0.17
+  scan_freq_hz: 5
+  range_m: 3.5
+  self_filter_radius_m: 0.22
+  can_detect_3d_obstacles: false
+
+audio:
+  mic_array_elements: 0
+  doa_supported: false
+  alsa_device: null
+  speaker: false
+
+power:
+  auto_charge: false
+  low_battery_warn_pct: 20
+
+manipulator: none
+
+compute:
+  soc: "x86_64 Simulation"
+  os: "Ubuntu 22.04"
+  ros_distro: "humble"
+
+ros2_topics:
+  scan: "/scan"
+  odom: "/odom"
+  amcl_pose: "/amcl_pose"
+  cmd_vel: "/cmd_vel"
+  speed_limit: "/speed_limit"
+  rgb_image: "/intel_realsense_r200_depth/image_raw"
+  depth_image: "/intel_realsense_r200_depth/depth/image_raw"
+  nav2_action: "/navigate_to_pose"
