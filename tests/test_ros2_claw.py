@@ -557,3 +557,50 @@ def test_battery_status_reports_raw_voltage_without_faking_soc():
     assert status["voltage_v"] == pytest.approx(23.15)
     assert status["low_voltage"] is None
     assert "soc" not in status
+
+
+def test_rclpy_transport_defers_rgbd_decode_until_read_and_drains_spin_loop(monkeypatch):
+    transport = RclpyNav2Transport(max_rgbd_skew_s=0.5)
+    decode_calls = []
+
+    monkeypatch.setattr(
+        RclpyNav2Transport,
+        "_decode_rgb_image",
+        classmethod(lambda cls, msg: decode_calls.append(("rgb", msg.width)) or [[[1, 2, 3]]]),
+    )
+    monkeypatch.setattr(
+        RclpyNav2Transport,
+        "_decode_depth_image",
+        classmethod(lambda cls, msg: decode_calls.append(("depth", msg.width)) or [[1.5]]),
+    )
+
+    rgb_msg = SimpleNamespace(
+        width=2, height=1, encoding="rgb8",
+        header=SimpleNamespace(stamp=SimpleNamespace(sec=100, nanosec=0), frame_id="cam"),
+    )
+    depth_skewed = SimpleNamespace(
+        width=2, height=1, encoding="16UC1",
+        header=SimpleNamespace(stamp=SimpleNamespace(sec=98, nanosec=0), frame_id="cam"),
+    )
+    transport._on_rgb(rgb_msg)
+    transport._on_depth(depth_skewed)
+    assert decode_calls == []
+
+    frame = transport.get_latest_rgbd()
+    assert frame is not None and frame.depth is None
+    assert decode_calls == [("rgb", 2)]
+
+    spin_timeouts = []
+
+    class _Executor:
+        def spin_once(self, timeout_sec=0.0):
+            spin_timeouts.append(timeout_sec)
+            if len(spin_timeouts) >= 17:
+                transport._stop_event.set()
+
+    transport._executor = _Executor()
+    transport._rclpy = SimpleNamespace(ok=lambda: True)
+    transport._stop_event.clear()
+    transport._spin_loop()
+    assert spin_timeouts[0] == pytest.approx(0.05)
+    assert spin_timeouts[1:] == [0.0] * 16

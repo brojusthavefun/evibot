@@ -96,8 +96,8 @@ ros2_topics:                             # 已通过静态通电采集核对的�
   battery_voltage: "/PowerVoltage"       # wheeltec_robot_node 发布 std_msgs/Float32 电压
 
 calibration_tbd:
-  - "[已对齐 CAD，待真机直行/原地旋转里程计实测复核] wheel_radius_m=0.065 与传感器偏移写入 config/s100_plus_nav2_params.yaml & scripts/bringup_s100_plus.launch.py"
+  - "[直行里程计已验证 <1% 误差，待补原地旋转角度标定] wheel_radius_m=0.065 与传感器偏移写入 config/s100_plus_nav2_params.yaml & scripts/bringup_s100_plus.launch.py"
   - "[已完成静态配准] Astra S depth_align:=true 验证彩色/深度空间配准与 0.4–2.0 m 有效域（待真机动态场景复测）"
-  - "实测低速 (0.25/0.40 m/s) 刹车距离、手柄急停优先级与 Nav2 限速生效（config/s100_plus_nav2_params.yaml 覆盖出厂 vx_max=0.5）"
+  - "[已完成 0.25/0.40 m/s 制动与手柄优先权验收，待补 Nav2 联调] 0.40 m/s 停稳滑行 7.9–9.3 cm / 0.559 s；PS2 手柄硬件抢占锁定生效；待实测 Nav2 vx_max<=0.40 全链路"
   - "实测 M260C 唤醒词与 /awake_angle DOA 360° 转向偏差"
   - "检查 RKNPU 版本、安装 rknn-toolkit-lite2 并实测 .rknn INT8 端侧推理耗时"

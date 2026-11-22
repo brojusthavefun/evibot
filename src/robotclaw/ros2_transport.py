@@ -278,7 +278,7 @@ class RclpyNav2Transport(Ros2Transport):
         self._latest_amcl_pose: Optional[Pose2D] = None
         self._latest_scan_sectors: Optional[Dict[str, float]] = None
         self._latest_scan_timestamp_s: Optional[float] = None
-        self._latest_rgb: Optional[Tuple[Any, int, int, float, str, str]] = None
+        self._latest_rgb: Optional[Tuple[Any, float]] = None
         self._latest_depth: Optional[Tuple[Any, float]] = None
         self._latest_battery_voltage: Optional[float] = None
 
@@ -299,7 +299,7 @@ class RclpyNav2Transport(Ros2Transport):
         import rclpy
         from rclpy.action import ActionClient
         from rclpy.executors import SingleThreadedExecutor
-        from rclpy.qos import qos_profile_sensor_data
+        from rclpy.qos import QoSProfile, qos_profile_sensor_data
         from action_msgs.msg import GoalStatus
         from geometry_msgs.msg import PoseWithCovarianceStamped, Twist
         from nav2_msgs.action import NavigateToPose
@@ -329,23 +329,30 @@ class RclpyNav2Transport(Ros2Transport):
             )
         self._nav_client = ActionClient(self._node, NavigateToPose, self.topics["nav2_action"])
 
-        self._node.create_subscription(Odometry, self.topics["odom"], self._on_odom, 10)
+        latest_reliable_qos = QoSProfile(depth=1)
+        latest_sensor_qos = QoSProfile(
+            depth=1,
+            reliability=qos_profile_sensor_data.reliability,
+            durability=qos_profile_sensor_data.durability,
+        )
+
+        self._node.create_subscription(Odometry, self.topics["odom"], self._on_odom, latest_reliable_qos)
         if self.topics.get("amcl_pose"):
             self._node.create_subscription(
-                PoseWithCovarianceStamped, self.topics["amcl_pose"], self._on_amcl_pose, 10
+                PoseWithCovarianceStamped, self.topics["amcl_pose"], self._on_amcl_pose, latest_reliable_qos
             )
         self._node.create_subscription(
-            LaserScan, self.topics["scan"], self._on_scan, qos_profile_sensor_data
+            LaserScan, self.topics["scan"], self._on_scan, latest_sensor_qos
         )
         self._node.create_subscription(
-            Image, self.topics["rgb_image"], self._on_rgb, qos_profile_sensor_data
+            Image, self.topics["rgb_image"], self._on_rgb, latest_sensor_qos
         )
         self._node.create_subscription(
-            Image, self.topics["depth_image"], self._on_depth, qos_profile_sensor_data
+            Image, self.topics["depth_image"], self._on_depth, latest_sensor_qos
         )
         if self.topics.get("battery_voltage"):
             self._node.create_subscription(
-                Float32, self.topics["battery_voltage"], self._on_battery_voltage, 10
+                Float32, self.topics["battery_voltage"], self._on_battery_voltage, latest_reliable_qos
             )
 
         self._executor = SingleThreadedExecutor()
@@ -363,6 +370,10 @@ class RclpyNav2Transport(Ros2Transport):
         while not self._stop_event.is_set() and self._rclpy is not None and self._rclpy.ok():
             try:
                 self._executor.spin_once(timeout_sec=0.05)
+                for _ in range(16):
+                    if self._stop_event.is_set():
+                        break
+                    self._executor.spin_once(timeout_sec=0.0)
             except Exception:
                 break
 
@@ -461,30 +472,26 @@ class RclpyNav2Transport(Ros2Transport):
             arr = np.repeat(arr, 3, axis=2)
         return np.ascontiguousarray(arr)
 
+    @staticmethod
+    def _extract_stamp(msg: Any) -> float:
+        header = getattr(msg, "header", None)
+        stamp_msg = getattr(header, "stamp", None)
+        stamp = (
+            float(getattr(stamp_msg, "sec", 0)) + float(getattr(stamp_msg, "nanosec", 0)) * 1e-9
+            if stamp_msg is not None
+            else 0.0
+        )
+        return stamp if stamp > 0.0 else time.time()
+
     def _on_rgb(self, msg: Any) -> None:
-        stamp = float(msg.header.stamp.sec) + float(msg.header.stamp.nanosec) * 1e-9
-        if stamp <= 0.0:
-            stamp = time.time()
-        decoded = self._decode_rgb_image(msg)
-        if decoded is None:
-            return
+        stamp = self._extract_stamp(msg)
         with self._lock:
-            self._latest_rgb = (
-                decoded,
-                int(msg.width),
-                int(msg.height),
-                stamp,
-                str(msg.header.frame_id),
-                str(msg.encoding),
-            )
+            self._latest_rgb = (msg, stamp)
 
     def _on_depth(self, msg: Any) -> None:
-        stamp = float(msg.header.stamp.sec) + float(msg.header.stamp.nanosec) * 1e-9
-        if stamp <= 0.0:
-            stamp = time.time()
-        parsed = self._decode_depth_image(msg)
+        stamp = self._extract_stamp(msg)
         with self._lock:
-            self._latest_depth = (parsed, stamp)
+            self._latest_depth = (msg, stamp)
 
     @classmethod
     def _decode_depth_image(cls, msg: Any) -> Any:
@@ -620,18 +627,25 @@ class RclpyNav2Transport(Ros2Transport):
 
     def get_latest_rgbd(self) -> Optional[RgbdFrame]:
         with self._lock:
-            if self._latest_rgb is None:
-                return None
-            rgb_data, width, height, stamp, frame_id, encoding = self._latest_rgb
+            rgb_entry = self._latest_rgb
             depth_entry = self._latest_depth
+        if rgb_entry is None:
+            return None
+        rgb_msg, stamp = rgb_entry
+        rgb_data = self._decode_rgb_image(rgb_msg)
+        if rgb_data is None:
+            return None
+        width = int(rgb_msg.width)
+        height = int(rgb_msg.height)
+        frame_id = str(rgb_msg.header.frame_id)
+        encoding = str(rgb_msg.encoding)
         depth_data = None
         depth_stamp: Optional[float] = None
         if depth_entry is not None:
-            raw_depth, raw_depth_stamp = depth_entry
+            depth_msg, raw_depth_stamp = depth_entry
             depth_stamp = raw_depth_stamp
-            if raw_depth is not None and raw_depth_stamp > 0.0 and stamp > 0.0:
-                if abs(stamp - raw_depth_stamp) <= self.max_rgbd_skew_s:
-                    depth_data = raw_depth
+            if raw_depth_stamp > 0.0 and stamp > 0.0 and abs(stamp - raw_depth_stamp) <= self.max_rgbd_skew_s:
+                depth_data = self._decode_depth_image(depth_msg)
         return RgbdFrame(
             rgb=rgb_data,
             depth=depth_data,

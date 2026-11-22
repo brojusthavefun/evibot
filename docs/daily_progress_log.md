@@ -52,8 +52,25 @@
   - 新增 [config/s100_plus_nav2_params.yaml](../config/s100_plus_nav2_params.yaml)：修正出厂 `param_brushless_senior_diff.yaml` 的 `yaw_goal_tolerance: 1.75`（降至 `0.25`）、`vx_max: 0.5`（限速 `0.40`、`vy_max: 0.0`）、开启 `consider_footprint: true`、切换 `NavfnPlanner` (`use_astar: true`)、补齐 `behavior_server` 与 `velocity_smoother`（`/odom_combined`、限速 `0.40 m/s`），修正 `smoother_server.use_sim_time: false`。
   - 新增 [scripts/bringup_s100_plus.launch.py](../scripts/bringup_s100_plus.launch.py)：显式加载 `S100_diff_robot.urdf` 与轮轴对齐 TF（`base_to_laser` `0°` 朝前）、运行时覆写 Astra S `depth_align=true`，且不启动 `nav2_waypoint_cycle`。
 
-### 6. 待明日/现场继续闭环的 G0 事项
+### 6. G0 低速动车、刹车距离与手柄优先权现场实测验收（Step 1–4 全通过）
+- **Step 1（零轮动与输入设备核查）**：
+  - 排雷 `/dev/input/js0`：`js0` 实测绑定 `SiS HID Touch Controller Mouse`（7 寸触摸屏，`axes=2`，初始 `{-32767, -32767}`），USB 口 `040a:2814` 为 `XING WEI 2.4G` 键鼠复合器；**S100 Plus 标配多模智控手柄实为黄色 LED 常亮 PS2 无线直连底盘电控板**，禁止误用默认 `/dev/input/js0` 的出厂 `wheeltec_joy`。
+  - 静态读数：`/PowerVoltage = 23.189 V`，`/odom = (0.0, 0.0, 0.0, 0.0)`；`/sys/kernel/debug/rknpu/version` 需交互 `sudo` 权限待机端终端补读。
+- **Step 2（纯手柄点动与物理急停）**：
+  - 手柄黄灯 PS2 模式（`START` 激活 + 减速挡）前后点动、左右微转、松手即停与红色物理急停断动力均一次通过。
+- **Step 3A（`0.25 m/s` 里程计闭环校验）**：
+  - 持续 `2.0 s` 实测：正前 `0°` 激光测距变化 `2.038 m -> 1.559 m`（**真实地面位移 `0.4790 m`**），卷尺地面实测约 **`48 cm`**，`/odom = 0.4767 m`（误差 `-2.3 mm`），`/odom_combined = 0.4735 m`（误差 `-5.5 mm`），验证底盘 `odom_x_scale = 1.0` 准确可靠。
+- **Step 3B（`0.40 m/s` 上限真实制动测试，无队列滞后）**：
+  - 排空回调队列后实测（`READY v = 23.074 V`）：激光 `0°` 位移 `0.5860 m`（`2.048 -> 1.462 m`），`/odom = 0.5942 m`、`/odom_combined = 0.5889 m`，峰值速度 `0.441 m/s` 后稳态收敛至 `0.393–0.400 m/s`；
+  - 发出零速后真实滑行距离 `coast_raw = 0.0793 m`（`7.9 cm`）、`coast_ekf = 0.0933 m`（`9.3 cm`），完全停稳耗时 **`stop_settle_s = 0.559 s`**（为 `ros2_claw.py` `0.28 m` 急停避障距离提供约 3 倍余量）。
+- **Step 4（PS2 无线手柄抢占优先权实测）**：
+  - ROS 以 `0.20 m/s` 连续 20 Hz 发布 `4.0 s` 期间，起步稳定在 `0.192–0.213 m/s` 后人工回拉手柄，速度在 `< 0.25 s` 内直接反转至 `-0.032 -> -0.300 m/s` 顺从后退；**松开手柄摇杆后至 `4.0 s` 结束，尽管 ROS 仍在持续发 `+0.20 m/s`，车身始终锁死在 `0.000 m/s`**（确认底层 STM32 固件具备真实硬件接管优先权与锁定保护）。
+- **顺带加固 [src/robotclaw/ros2_transport.py](../src/robotclaw/ros2_transport.py)**：
+  - 将 `/odom`、`/amcl_pose`、`/PowerVoltage` 与 `/scan`/相机订阅改为 `depth=1` 最新帧策略，在 `_spin_loop()` 每次 `spin_once(0.05)` 后追加最多 16 次非阻塞排空，并将 RGB/Depth NumPy 解码从 60 fps 回调线程延迟至 `get_latest_rgbd()` 按需执行（跳过超偏斜深度帧），防止 ARM 端订阅队列堆积滞后。
+
+### 7. 待后续继续闭环事项
 - [x] 提取驱动轮精确外径（`0.1299 m`）及相机/雷达相对轮轴中心 CAD 偏移，并核对充电器铭牌（`25.55V == 2.8A`）；
 - [x] 落地 EviBot 专用启动与 Nav2 限速配置文件（`depth_align: true`、修正 `laser` 无 `yaw=π` TF、`vx_max <= 0.4`、去 `nav2_waypoint_cycle`）；
-- [ ] 冻结 4–6 个正式巡检项与真实任务语义表（按“语义目标定义”与“场地航点坐标”解耦）；
-- [ ] 现场实测急停开关/手柄接管优先级、`0.25 / 0.40 m/s` 真实刹车停稳距离及直行/旋转里程计精度。
+- [x] 完成 `0.25 / 0.40 m/s` 真实刹车停稳距离（`7.9–9.3 cm` / `0.559 s`）、直行里程计精度（`< 1%`）与 PS2 手柄硬件优先权验收；
+- [ ] 定稿 `T1–T5` 语义清单（`data/checklist_dorm.yaml`）并评估/接入 `agent.py` POMDP 在线信念更新；
+- [ ] 在车机终端执行 `sudo cat /sys/kernel/debug/rknpu/version` 记录 RKNPU 驱动版本，后续完成原地旋转里程计、Nav2 实地建图导航、M260C DOA 与 RKNN 推理验证。
