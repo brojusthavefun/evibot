@@ -42,8 +42,18 @@
 - GPU 实测：`torch.cuda.is_available() == True`（`NVIDIA GeForce RTX 4050 Laptop GPU`），矩阵乘法验证通过。
 - 全量测试：使用 `E:\evibot_train\.venv\Scripts\python.exe -m pytest -q` 在仓库跑通 **`259 passed, 23 subtests passed in 21.10s`**。
 
-### 5. 待明日/现场继续闭环的 G0 事项
-- [ ] 复测驱动轮精确外径、相机/雷达相对轮轴中心的 X/Y 偏移及车体/雷达/电池铭牌；
-- [ ] 冻结 4–6 个正式巡检项与真实任务语义表；
-- [ ] 落地 EviBot 专用启动与 Nav2 限速配置文件（`depth_align: true`、修正 `laser` 无 `yaw=π` TF、`vx_max <= 0.4`、去 `nav2_waypoint_cycle`）；
-- [ ] 现场实测急停开关/手柄接管优先级与 `0.25 / 0.40 m/s` 真实刹车停稳距离。
+### 5. CAD 精确几何提取与 EviBot 专用启动/Nav2 配置落盘
+- **官方 CAD (`S100_diff_robot.urdf` + `S100_diff_robot_meshes/*.STL`) + 实物照片对齐结果**：
+  - 驱动轮外径 `0.1299 m`（`wheel_radius_m: 0.065`，解决外侧黑色围裙遮挡导致的目测低估）；左右轮距 `0.2302 m`；车体 STL 包络 `0.4170 × 0.3270 m`。
+  - 驱动轮轴心（`base_footprint`）距前缘 `0.0745 m`、距后缘 `0.3425 m`；雷达相对轮轴 `x=+0.0255 m, z=0.1461 m`（`0°` 朝正前，`rpy=0`）；Astra S 相对轮轴 `x=+0.0375 m, y=+0.0001 m, z=0.2144 m`（水平不可俯仰，RGB 镜头右偏由 `depth_align: true` 配准消除）。
+  - 电源适配器 `SJT-999-255280` 标称输出 `25.55 V == 2.8 A`（7S 磷酸铁锂满电电压）。
+- **新增 EviBot 专用 ROS 2 配置与启动入口（不动出厂 `~/wheeltec_ros2/src`）**：
+  - 更新 [profiles/wheeltec_s100_plus.yaml](../profiles/wheeltec_s100_plus.yaml)（补齐 `wheel_radius_m: 0.065`、CAD 偏移与安全足迹 `[[-0.36,-0.18],[-0.36,0.18],[0.09,0.18],[0.09,-0.18]]`）。
+  - 新增 [config/s100_plus_nav2_params.yaml](../config/s100_plus_nav2_params.yaml)：修正出厂 `param_brushless_senior_diff.yaml` 的 `yaw_goal_tolerance: 1.75`（降至 `0.25`）、`vx_max: 0.5`（限速 `0.40`、`vy_max: 0.0`）、开启 `consider_footprint: true`、切换 `NavfnPlanner` (`use_astar: true`)、补齐 `behavior_server` 与 `velocity_smoother`（`/odom_combined`、限速 `0.40 m/s`），修正 `smoother_server.use_sim_time: false`。
+  - 新增 [scripts/bringup_s100_plus.launch.py](../scripts/bringup_s100_plus.launch.py)：显式加载 `S100_diff_robot.urdf` 与轮轴对齐 TF（`base_to_laser` `0°` 朝前）、运行时覆写 Astra S `depth_align=true`，且不启动 `nav2_waypoint_cycle`。
+
+### 6. 待明日/现场继续闭环的 G0 事项
+- [x] 提取驱动轮精确外径（`0.1299 m`）及相机/雷达相对轮轴中心 CAD 偏移，并核对充电器铭牌（`25.55V == 2.8A`）；
+- [x] 落地 EviBot 专用启动与 Nav2 限速配置文件（`depth_align: true`、修正 `laser` 无 `yaw=π` TF、`vx_max <= 0.4`、去 `nav2_waypoint_cycle`）；
+- [ ] 冻结 4–6 个正式巡检项与真实任务语义表（按“语义目标定义”与“场地航点坐标”解耦）；
+- [ ] 现场实测急停开关/手柄接管优先级、`0.25 / 0.40 m/s` 真实刹车停稳距离及直行/旋转里程计精度。

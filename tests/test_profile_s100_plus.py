@@ -1,8 +1,10 @@
 """Tests for Wheeltec S100 Plus Capability Profile alignment and safety validation."""
 
 from copy import deepcopy
+from pathlib import Path
 
 import pytest
+import yaml
 
 from src.robotclaw.profile_loader import (
     DEFAULT_S100_PLUS_PROFILE,
@@ -19,15 +21,19 @@ def test_s100_plus_profile_matches_hardware_baseline():
     assert profile["mobility"] == "differential"
     assert profile["pan_tilt"] == "none"
     assert profile["patrol_speed_limit_mps"] == pytest.approx(0.4)
-    assert profile["kinematics"]["wheel_base_m"] == pytest.approx(0.23)
-    assert profile["kinematics"]["axle_to_front_m"] == pytest.approx(0.07)
-    assert profile["kinematics"]["axle_to_rear_m"] == pytest.approx(0.35)
+    assert profile["kinematics"]["wheel_base_m"] == pytest.approx(0.2302)
+    assert profile["kinematics"]["wheel_radius_m"] == pytest.approx(0.065)
+    assert profile["kinematics"]["axle_to_front_m"] == pytest.approx(0.0745)
+    assert profile["kinematics"]["axle_to_rear_m"] == pytest.approx(0.3425)
     assert profile["camera"]["model"] == "Orbbec Astra S"
+    assert profile["camera"]["mount_offset_xy_m"] == pytest.approx([0.0375, 0.0001])
+    assert profile["camera"]["mount_height_m"] == pytest.approx(0.2144)
     assert profile["camera"]["min_range_m"] == pytest.approx(0.40)
     assert profile["camera"]["max_range_m"] == pytest.approx(2.00)
     assert profile["camera"]["depth_align_required"] is True
     assert profile["lidar"]["model"] == "N10P"
-    assert profile["lidar"]["mount_height_m"] == pytest.approx(0.146)
+    assert profile["lidar"]["mount_offset_xy_m"] == pytest.approx([0.0255, 0.0])
+    assert profile["lidar"]["mount_height_m"] == pytest.approx(0.1461)
     assert profile["lidar"]["scan_freq_hz"] == 12
     assert profile["lidar"]["range_m"] == pytest.approx(10.0)
     assert profile["lidar"]["can_detect_3d_obstacles"] is False
@@ -84,3 +90,49 @@ def test_tb3_waffle_ros2_sim_profile_maps_gazebo_topics():
     assert limits.ros2_topics["rgb_image"] == "/intel_realsense_r200_depth/image_raw"
     assert limits.ros2_topics["depth_image"] == "/intel_realsense_r200_depth/depth/image_raw"
     assert limits.ros2_topics["amcl_pose"] == "/amcl_pose"
+
+
+def test_s100_plus_nav2_params_enforce_safety_and_kinematics():
+    repo_root = Path(__file__).resolve().parent.parent
+    nav2_path = repo_root / "config" / "s100_plus_nav2_params.yaml"
+    data = yaml.safe_load(nav2_path.read_text(encoding="utf-8"))
+
+    controller = data["controller_server"]["ros__parameters"]
+    assert controller["use_sim_time"] is False
+    assert controller["odom_topic"] == "/odom_combined"
+    assert controller["goal_checker"]["yaw_goal_tolerance"] <= 0.30
+
+    mppi = controller["FollowPath"]
+    assert mppi["motion_model"] == "DiffDrive"
+    assert mppi["vx_max"] <= 0.40
+    assert mppi["vy_max"] == 0.0
+    assert mppi["wz_max"] <= 1.0
+    assert mppi["ObstaclesCritic"]["consider_footprint"] is True
+
+    footprint = yaml.safe_load(data["local_costmap"]["local_costmap"]["ros__parameters"]["footprint"])
+    assert footprint == yaml.safe_load(data["global_costmap"]["global_costmap"]["ros__parameters"]["footprint"])
+    xs = [pt[0] for pt in footprint]
+    ys = [pt[1] for pt in footprint]
+    assert min(xs) <= -0.3425
+    assert max(xs) >= 0.0745
+    assert max(ys) >= 0.1635
+
+    smoother = data["smoother_server"]["ros__parameters"]
+    assert smoother["use_sim_time"] is False
+
+    vel_smoother = data["velocity_smoother"]["ros__parameters"]
+    assert vel_smoother["use_sim_time"] is False
+    assert vel_smoother["odom_topic"] == "/odom_combined"
+    assert vel_smoother["max_velocity"][0] <= 0.40
+    assert vel_smoother["max_velocity"][1] == 0.0
+
+
+def test_bringup_launch_script_enforces_s100_tf_and_depth_align():
+    repo_root = Path(__file__).resolve().parent.parent
+    launch_src = (repo_root / "scripts" / "bringup_s100_plus.launch.py").read_text(encoding="utf-8")
+    assert "S100_diff_robot.urdf" in launch_src
+    assert 'params["depth_align"] = True' in launch_src
+    assert 'arguments=["-0.1307", "0", "0.0277", "0", "0", "0", "base_footprint", "base_link"]' in launch_src
+    assert 'arguments=["0.0255", "0", "0.1461", "0", "0", "0", "base_footprint", "laser"]' in launch_src
+    assert "nav2_waypoint_cycle" not in launch_src or "omits nav2_waypoint_cycle" in launch_src
+    assert 'package="nav2_waypoint_cycle"' not in launch_src

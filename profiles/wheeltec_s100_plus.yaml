@@ -1,26 +1,26 @@
 # Capability Profile: Wheeltec S100 Plus (RK3588S / LubanCat-4 真机)
-# 决赛目标真机硬件能力档案（严格对齐 AGENTS.md 硬件基准与 2026-11-21/22 实测线索）
-# 注：轮径、传感器相对轮轴 X/Y 偏移与实测刹车距离完成前保持 pending_hardware
+# 决赛目标真机硬件能力档案（严格对齐 AGENTS.md 硬件基准与 2026-11-21/22 实测 + S100_diff_robot CAD 网格线索）
+# 注：动态刹车距离、DOA 实际转向角偏差与 RKNPU 验证完成前保持 pending_hardware
 
 robot_id: wheeltec-s100plus-rk3588
 calibration_status: pending_hardware
 
 mobility: differential                   # 两轮差速底盘（vy=0，无法横移；近距抵近与脱困需原地转向或重规划）
 body:
-  length_m: 0.410                        # 卷尺实测车体总长 (m)
-  width_m: 0.330                         # 卷尺实测车体总宽 (m)
-  height_m: 0.290                        # 卷尺实测车体总高 (m)
+  length_m: 0.417                        # S100_diff_robot STL CAD 包络长 0.4170m（卷尺实测含胶条 ~0.410m）
+  width_m: 0.327                         # S100_diff_robot STL CAD 包络宽 0.3270m（卷尺实测 ~0.330m）
+  height_m: 0.290                        # 卷尺实测整机高度 (m)
 kinematics:
   allow_strafe: false
-  wheel_base_m: 0.230                    # 卷尺实测轮距 23 cm（与 S100_diff_robot.urdf 0.2302m 吻合）
-  wheel_radius_m: null                   # TBD: 复测轮子外径后补填（初估 ~0.025m）并对齐 URDF
-  axle_to_front_m: 0.07                  # 卷尺实测驱动轮轴心距前保险杠 6–7 cm
-  axle_to_rear_m: 0.35                   # 卷尺实测驱动轮轴心距后保险杠 34–35 cm
-  footprint:
-    - [-0.35, -0.17]
-    - [-0.35, 0.17]
-    - [0.07, 0.17]
-    - [0.07, -0.17]
+  wheel_base_m: 0.2302                   # S100_diff_robot.urdf 左右轮距 0.2302m（与卷尺 ~23cm 吻合）
+  wheel_radius_m: 0.065                  # S100_diff_robot STL 轮毂外径 0.1299m -> 半径 0.065m（外侧受围裙遮挡）
+  axle_to_front_m: 0.0745                # CAD 轮轴中心距前缘 0.0745m（与卷尺 6–7cm 吻合）
+  axle_to_rear_m: 0.3425                 # CAD 轮轴中心距后缘 0.3425m（与卷尺 34–35cm 吻合）
+  footprint:                             # 含 ~1.5cm 安全冗余（覆盖 CAD [-0.3425,+0.0745] 与胶条尺寸）
+    - [-0.36, -0.18]
+    - [-0.36, 0.18]
+    - [0.09, 0.18]
+    - [0.09, -0.18]
   encoder_lines: 4096                    # 4096 线编码器
 
 max_speed_mps: 2.4                       # 底盘物理速度上限 (m/s)
@@ -33,17 +33,19 @@ camera:
   model: "Orbbec Astra S"                # 实机 USB/ROS2 实测型号（/dev/astra_s）
   fov_h_deg: 58.4                        # 水平视场角（标称，待实测复核）
   fov_v_deg: 45.5                        # 垂直视场角（标称，待实测复核）
-  mount_height_m: 0.220                  # 卷尺/URDF 对齐离地高度 ~0.214–0.220m（X 偏移待复测）
+  mount_offset_xy_m: [0.0375, 0.0001]    # CAD 相对驱动轮轴中心（base_footprint）X/Y 偏移 (m)
+  mount_height_m: 0.2144                 # CAD camera_joint z=0.1867 + base_to_link z=0.0277 = 0.2144m
   min_range_m: 0.40                      # Astra S 短距结构光标称有效近界 (m)
   max_range_m: 2.00                      # Astra S 深度标称有效远界 (m)（>2.0m 仅保留 RGB 识别）
-  depth_align_required: true             # 出厂默认 depth_align=false，EviBot 启动需开启 D2C 对齐
+  depth_align_required: true             # 出厂默认 depth_align=false，EviBot 启动需开启 D2C 对齐（静态实测已通过）
   resolution: [640, 480]
   fps: 30
 
 lidar:
   model: "N10P"                          # 实机 lsn10p.yaml 确认 N10_P 2D TOF 激光雷达
   type: "TOF_2D"
-  mount_height_m: 0.146                  # 照片含轮实测 14–15 cm（与 S100_diff_robot.urdf 0.1461m 一致）
+  mount_offset_xy_m: [0.0255, 0.0]       # CAD 相对驱动轮轴中心（base_footprint）X/Y 偏移 (m)；0° 朝正前（覆盖 URDF 误标的 pi 旋转）
+  mount_height_m: 0.1461                 # CAD laser_joint z=0.1184 + base_to_link z=0.0277 = 0.1461m（与照片含轮实测 ~14.6cm 一致）
   scan_freq_hz: 12                       # 12 Hz 扫描频率（待 ros2 topic hz 实测复核）
   range_m: 10.0                          # 10% 反射率有效测距 10 m
   range_high_reflectivity_m: 25.0        # 70% 反射率有效测距 25 m
@@ -65,11 +67,12 @@ audio:
   speaker: true
 
 power:
-  battery: "24V 6000mAh LiFePO4"
+  battery: "24V 6000mAh 7S LiFePO4"
+  charger: "SJT-999-255280 (25.55V == 2.8A)"
   runtime_hours_light_load: 6.5
   auto_charge: false                     # Plus 版无自动回充底座，低电量仅触发告警与安全停车
   low_battery_warn_pct: 20
-  low_voltage_warn_v: null               # TBD: 仅使用供方核实阈值，不虚构 SOC%
+  low_voltage_warn_v: null               # TBD: 实测负载放电曲线或确认供方阈值，不虚构 SOC%
 
 manipulator: none
 
@@ -93,8 +96,8 @@ ros2_topics:                             # 已通过静态通电采集核对的�
   battery_voltage: "/PowerVoltage"       # wheeltec_robot_node 发布 std_msgs/Float32 电压
 
 calibration_tbd:
-  - "精确复测 kinematics.wheel_radius_m 与相机/雷达相对轮轴中心的 X/Y 偏移并同步 EviBot 专用 TF/URDF"
-  - "开启 Astra S depth_align:=true 验证彩色/深度空间配准与 0.4–2.0 m 有效域"
-  - "实测低速 (0.25/0.40 m/s) 刹车距离、手柄急停优先级与 Nav2 限速生效（覆盖出厂 vx_max=0.5）"
+  - "[已对齐 CAD，待真机直行/原地旋转里程计实测复核] wheel_radius_m=0.065 与传感器偏移写入 config/s100_plus_nav2_params.yaml & scripts/bringup_s100_plus.launch.py"
+  - "[已完成静态配准] Astra S depth_align:=true 验证彩色/深度空间配准与 0.4–2.0 m 有效域（待真机动态场景复测）"
+  - "实测低速 (0.25/0.40 m/s) 刹车距离、手柄急停优先级与 Nav2 限速生效（config/s100_plus_nav2_params.yaml 覆盖出厂 vx_max=0.5）"
   - "实测 M260C 唤醒词与 /awake_angle DOA 360° 转向偏差"
   - "检查 RKNPU 版本、安装 rknn-toolkit-lite2 并实测 .rknn INT8 端侧推理耗时"
