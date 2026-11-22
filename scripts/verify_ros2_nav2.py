@@ -76,6 +76,7 @@ def _summarize_rgbd(claw: Ros2RobotClaw) -> None:
 def run_smoke(claw: Ros2RobotClaw, args: argparse.Namespace) -> int:
     _wait_for_sensors(claw.transport, args.wait_s)
     print(f"[Transport] ready={claw.transport.is_ready()}")
+    print(f"[Battery] {claw.get_battery_status()}")
     print(f"[Pose] {claw.transport.get_latest_pose()}")
     print(f"[Scan] {claw.transport.get_latest_scan_sectors()}")
     _summarize_rgbd(claw)

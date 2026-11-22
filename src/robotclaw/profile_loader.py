@@ -38,6 +38,7 @@ class RobotSafetyLimits:
     auto_charge: bool
     calibration_status: str
     ros2_topics: Dict[str, str] = field(default_factory=dict)
+    low_voltage_warn_v: Optional[float] = None
 
 
 def validate_capability_profile(profile: Dict[str, Any]) -> Dict[str, Any]:
@@ -104,8 +105,11 @@ def extract_safety_limits(profile: Dict[str, Any]) -> RobotSafetyLimits:
         "rgb_image": "/camera/color/image_raw",
         "depth_image": "/camera/depth/image_raw",
         "nav2_action": "/navigate_to_pose",
+        "battery_voltage": "/PowerVoltage",
     }
     topics = {**default_topics, **(validated.get("ros2_topics") or {})}
+    raw_low_v = power.get("low_voltage_warn_v")
+    low_voltage_warn_v = float(raw_low_v) if raw_low_v is not None else None
 
     return RobotSafetyLimits(
         robot_id=validated["robot_id"],
@@ -125,6 +129,7 @@ def extract_safety_limits(profile: Dict[str, Any]) -> RobotSafetyLimits:
         auto_charge=bool(power.get("auto_charge", False)),
         calibration_status=str(validated.get("calibration_status", "unknown")),
         ros2_topics=topics,
+        low_voltage_warn_v=low_voltage_warn_v,
     )
 
 

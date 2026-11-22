@@ -19,18 +19,27 @@ def test_s100_plus_profile_matches_hardware_baseline():
     assert profile["mobility"] == "differential"
     assert profile["pan_tilt"] == "none"
     assert profile["patrol_speed_limit_mps"] == pytest.approx(0.4)
-    assert profile["camera"]["model"] == "Orbbec Astra"
-    assert profile["camera"]["min_range_m"] == pytest.approx(0.60)
-    assert profile["camera"]["max_range_m"] == pytest.approx(4.00)
-    assert profile["lidar"]["model"] == "M10P"
+    assert profile["kinematics"]["wheel_base_m"] == pytest.approx(0.23)
+    assert profile["kinematics"]["axle_to_front_m"] == pytest.approx(0.07)
+    assert profile["kinematics"]["axle_to_rear_m"] == pytest.approx(0.35)
+    assert profile["camera"]["model"] == "Orbbec Astra S"
+    assert profile["camera"]["min_range_m"] == pytest.approx(0.40)
+    assert profile["camera"]["max_range_m"] == pytest.approx(2.00)
+    assert profile["camera"]["depth_align_required"] is True
+    assert profile["lidar"]["model"] == "N10P"
+    assert profile["lidar"]["mount_height_m"] == pytest.approx(0.146)
     assert profile["lidar"]["scan_freq_hz"] == 12
     assert profile["lidar"]["range_m"] == pytest.approx(10.0)
     assert profile["lidar"]["can_detect_3d_obstacles"] is False
     assert profile["audio"]["model"] == "iFlytek M260C"
     assert profile["audio"]["mic_array_elements"] == 6
     assert profile["audio"]["doa_supported"] is True
+    assert profile["audio"]["alsa_device"] == "plughw:4,0"
     assert profile["power"]["auto_charge"] is False
+    assert profile["compute"]["soc"] == "Rockchip RK3588S"
     assert profile["compute"]["ros_distro"] == "humble"
+    assert profile["ros2_topics"]["odom"] == "/odom_combined"
+    assert profile["ros2_topics"]["battery_voltage"] == "/PowerVoltage"
     assert profile["calibration_tbd"]
 
 

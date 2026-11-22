@@ -191,7 +191,12 @@ def test_observe_rejects_stale_camera_frame_without_faking_normal():
 def test_evidence_agent_runs_unchanged_against_ros2_claw():
     now = 500.0
     frame = RgbdFrame(rgb=_sample_rgb(), depth=[[1.8, 1.8]], timestamp_s=now)
-    transport = FakeRos2Transport(ready=True, rgbd_frame=frame)
+    transport = FakeRos2Transport(
+        ready=True,
+        scan_sectors={"front_min_m": 2.0, "left_min_m": 2.0, "right_min_m": 2.0},
+        scan_timestamp_s=now,
+        rgbd_frame=frame,
+    )
     vision = RknnVisionBackend(
         inference_fn=lambda rgb, depth, target: VisionOutput(
             detections=[DetectionItem("door_closed", 0.96, [0.1, 0.1, 0.9, 0.9])],
@@ -435,3 +440,120 @@ def test_observe_rejects_rgbd_timestamp_skew():
     obs = claw.observe("front_door")
     assert obs.is_valid is False
     assert obs.error_message == "rgbd_timestamp_skew"
+
+
+def test_fast_move_fails_closed_when_scan_missing_stale_or_critical():
+    frame = RgbdFrame(rgb=_sample_rgb(), depth=[[1.8]], timestamp_s=100.0)
+    for sectors, scan_ts, expected in [
+        (None, 100.0, "lidar_scan_unavailable"),
+        ({"front_min_m": 2.0}, 95.0, "lidar_scan_stale"),
+        ({"front_min_m": 0.22}, 100.0, "lidar_front_blocked:0.22m"),
+    ]:
+        transport = FakeRos2Transport(
+            ready=True, scan_sectors=sectors, scan_timestamp_s=scan_ts, rgbd_frame=frame
+        )
+        claw = Ros2RobotClaw(
+            transport=transport, max_scan_age_s=1.5, sleep_fn=lambda _: None, clock_fn=lambda: 100.0
+        )
+        res = claw.move_to(Pose2D(1.0, 0.0, 0.0), mode=NavigationMode.FAST)
+        assert res.reached is False
+        assert res.error_message == expected
+        assert transport.nav_goals == []
+        assert transport.cmd_vel_history[-1] == (0.0, 0.0)
+
+
+def test_mid_navigation_safety_abort_triggers_stop_and_returns_reason():
+    frame = RgbdFrame(rgb=_sample_rgb(), depth=[[1.8]], timestamp_s=100.0)
+    transport = FakeRos2Transport(
+        ready=True,
+        scan_sectors={"front_min_m": 2.0, "left_min_m": 2.0, "right_min_m": 2.0},
+        scan_timestamp_s=100.0,
+        rgbd_frame=frame,
+    )
+
+    def mid_nav_obstacle(pose, timeout_s):
+        transport.scan_sectors = {"front_min_m": 0.25, "left_min_m": 2.0, "right_min_m": 2.0}
+        return True, None
+
+    transport.nav_handler = mid_nav_obstacle
+    claw = Ros2RobotClaw(transport=transport, sleep_fn=lambda _: None, clock_fn=lambda: 100.0)
+    res = claw.move_to(Pose2D(2.0, 0.0, 0.0), mode=NavigationMode.CAREFUL)
+    assert res.reached is False
+    assert res.error_message == "safety_aborted:lidar_front_blocked:0.25m"
+    assert transport.cmd_vel_history[-1] == (0.0, 0.0)
+
+
+def test_rclpy_transport_wait_result_with_safety_aborts_and_cancels():
+    class _DoneFuture:
+        def __init__(self, res=None, done=True):
+            self._res = res
+            self._done = done
+        def done(self):
+            return self._done
+        def result(self):
+            return self._res
+
+    cancel_calls = []
+    class _GoalHandle:
+        accepted = True
+        def get_result_async(self):
+            return _DoneFuture(done=False)
+        def cancel_goal_async(self):
+            cancel_calls.append(True)
+            return _DoneFuture(done=True)
+
+    class _NavClient:
+        def wait_for_server(self, timeout_sec=0.0):
+            return True
+        def send_goal_async(self, msg):
+            return _DoneFuture(res=_GoalHandle(), done=True)
+
+    class _FakePoseMsg:
+        def __init__(self):
+            self.header = SimpleNamespace(frame_id="", stamp=None)
+            self.pose = SimpleNamespace(
+                position=SimpleNamespace(x=0.0, y=0.0, z=0.0),
+                orientation=SimpleNamespace(x=0.0, y=0.0, z=0.0, w=1.0),
+            )
+
+    class _FakeGoal:
+        def __init__(self):
+            self.pose = _FakePoseMsg()
+
+    transport = RclpyNav2Transport()
+    transport._connected = True
+    transport._rclpy = SimpleNamespace(ok=lambda: True)
+    transport._node = SimpleNamespace(
+        get_clock=lambda: SimpleNamespace(now=lambda: SimpleNamespace(to_msg=lambda: 0))
+    )
+    transport._Twist = lambda: SimpleNamespace(
+        linear=SimpleNamespace(x=0.0, y=0.0), angular=SimpleNamespace(z=0.0)
+    )
+    published_vel = []
+    transport._cmd_vel_pub = SimpleNamespace(publish=lambda msg: published_vel.append((msg.linear.x, msg.angular.z)))
+    transport._NavigateToPose = SimpleNamespace(Goal=_FakeGoal)
+    transport._nav_client = _NavClient()
+
+    reached, err = transport.navigate_to_pose(
+        Pose2D(1.0, 0.0, 0.0),
+        timeout_s=1.0,
+        safety_check=lambda: "lidar_scan_stale",
+    )
+    assert reached is False
+    assert err == "safety_aborted:lidar_scan_stale"
+    assert cancel_calls == [True]
+    assert published_vel[-1] == (0.0, 0.0)
+
+
+def test_battery_status_reports_raw_voltage_without_faking_soc():
+    transport = FakeRos2Transport(
+        ready=True,
+        battery_voltage=23.15,
+        scan_sectors={"front_min_m": 2.0},
+        rgbd_frame=RgbdFrame(rgb=_sample_rgb(), depth=[[1.5]], timestamp_s=100.0),
+    )
+    claw = Ros2RobotClaw(transport=transport, sleep_fn=lambda _: None, clock_fn=lambda: 100.0)
+    status = claw.get_battery_status()
+    assert status["voltage_v"] == pytest.approx(23.15)
+    assert status["low_voltage"] is None
+    assert "soc" not in status

@@ -106,7 +106,12 @@ class Ros2Transport(ABC):
         pass
 
     @abstractmethod
-    def navigate_to_pose(self, target_pose: Pose2D, timeout_s: float) -> Tuple[bool, Optional[str]]:
+    def navigate_to_pose(
+        self,
+        target_pose: Pose2D,
+        timeout_s: float,
+        safety_check: Optional[Callable[[], Optional[str]]] = None,
+    ) -> Tuple[bool, Optional[str]]:
         pass
 
     @abstractmethod
@@ -124,6 +129,12 @@ class Ros2Transport(ABC):
     @abstractmethod
     def get_latest_rgbd(self) -> Optional[RgbdFrame]:
         pass
+
+    def get_latest_scan_timestamp(self) -> Optional[float]:
+        return None
+
+    def get_battery_voltage(self) -> Optional[float]:
+        return None
 
     def publish_speed_limit(self, max_linear_mps: float) -> None:
         pass
@@ -147,14 +158,18 @@ class FakeRos2Transport(Ros2Transport):
         initial_pose: Optional[Pose2D] = None,
         amcl_pose: Optional[Pose2D] = None,
         scan_sectors: Optional[Dict[str, float]] = None,
+        scan_timestamp_s: Optional[float] = None,
         rgbd_frame: Optional[RgbdFrame] = None,
+        battery_voltage: Optional[float] = None,
         nav_handler: Optional[Callable[[Pose2D, float], Tuple[bool, Optional[str]]]] = None,
     ):
         self.ready = ready
         self.current_pose = initial_pose or Pose2D(0.0, 0.0, 0.0)
         self.amcl_pose = amcl_pose
         self.scan_sectors = scan_sectors
+        self.scan_timestamp_s = scan_timestamp_s
         self.rgbd_frame = rgbd_frame
+        self.battery_voltage = battery_voltage
         self.nav_handler = nav_handler
         self.nav_goals: List[Tuple[Pose2D, float]] = []
         self.cmd_vel_history: List[Tuple[float, float]] = []
@@ -164,15 +179,30 @@ class FakeRos2Transport(Ros2Transport):
     def is_ready(self) -> bool:
         return self.ready
 
-    def navigate_to_pose(self, target_pose: Pose2D, timeout_s: float) -> Tuple[bool, Optional[str]]:
+    def navigate_to_pose(
+        self,
+        target_pose: Pose2D,
+        timeout_s: float,
+        safety_check: Optional[Callable[[], Optional[str]]] = None,
+    ) -> Tuple[bool, Optional[str]]:
         self.nav_goals.append((target_pose, timeout_s))
         if self.nav_handler is not None:
             reached, err = self.nav_handler(target_pose, timeout_s)
+            if safety_check is not None:
+                reason = safety_check()
+                if reason is not None:
+                    self.publish_cmd_vel(0.0, 0.0)
+                    return False, f"safety_aborted:{reason}"
             if reached:
                 self.current_pose = Pose2D(target_pose.x, target_pose.y, target_pose.theta)
             return reached, err
         if not self.ready:
             return False, "ros2_transport_disconnected"
+        if safety_check is not None:
+            reason = safety_check()
+            if reason is not None:
+                self.publish_cmd_vel(0.0, 0.0)
+                return False, f"safety_aborted:{reason}"
         self.current_pose = Pose2D(target_pose.x, target_pose.y, target_pose.theta)
         return True, None
 
@@ -188,8 +218,14 @@ class FakeRos2Transport(Ros2Transport):
     def get_latest_scan_sectors(self) -> Optional[Dict[str, float]]:
         return dict(self.scan_sectors) if self.scan_sectors is not None else None
 
+    def get_latest_scan_timestamp(self) -> Optional[float]:
+        return self.scan_timestamp_s
+
     def get_latest_rgbd(self) -> Optional[RgbdFrame]:
         return self.rgbd_frame
+
+    def get_battery_voltage(self) -> Optional[float]:
+        return self.battery_voltage
 
     def log_info(self, message: str) -> None:
         self.logs.append(("info", message))
@@ -220,6 +256,7 @@ class RclpyNav2Transport(Ros2Transport):
             "rgb_image": "/camera/color/image_raw",
             "depth_image": "/camera/depth/image_raw",
             "nav2_action": "/navigate_to_pose",
+            "battery_voltage": "/PowerVoltage",
             **(topics or {}),
         }
         self.self_filter_radius_m = self_filter_radius_m
@@ -240,8 +277,10 @@ class RclpyNav2Transport(Ros2Transport):
         self._latest_odom_pose: Optional[Pose2D] = None
         self._latest_amcl_pose: Optional[Pose2D] = None
         self._latest_scan_sectors: Optional[Dict[str, float]] = None
+        self._latest_scan_timestamp_s: Optional[float] = None
         self._latest_rgb: Optional[Tuple[Any, int, int, float, str, str]] = None
         self._latest_depth: Optional[Tuple[Any, float]] = None
+        self._latest_battery_voltage: Optional[float] = None
 
         # 延迟缓存的 ROS 2 消息类型
         self._rclpy = None
@@ -266,6 +305,7 @@ class RclpyNav2Transport(Ros2Transport):
         from nav2_msgs.action import NavigateToPose
         from nav_msgs.msg import Odometry
         from sensor_msgs.msg import Image, LaserScan
+        from std_msgs.msg import Float32
         try:
             from nav2_msgs.msg import SpeedLimit
         except ImportError:
@@ -303,6 +343,10 @@ class RclpyNav2Transport(Ros2Transport):
         self._node.create_subscription(
             Image, self.topics["depth_image"], self._on_depth, qos_profile_sensor_data
         )
+        if self.topics.get("battery_voltage"):
+            self._node.create_subscription(
+                Float32, self.topics["battery_voltage"], self._on_battery_voltage, 10
+            )
 
         self._executor = SingleThreadedExecutor()
         self._executor.add_node(self._node)
@@ -340,6 +384,15 @@ class RclpyNav2Transport(Ros2Transport):
             self._latest_amcl_pose = pose
 
     def _on_scan(self, msg: Any) -> None:
+        header = getattr(msg, "header", None)
+        stamp_msg = getattr(header, "stamp", None)
+        stamp = (
+            float(getattr(stamp_msg, "sec", 0)) + float(getattr(stamp_msg, "nanosec", 0)) * 1e-9
+            if stamp_msg is not None
+            else 0.0
+        )
+        if stamp <= 0.0:
+            stamp = time.time()
         raw_angle_min = getattr(msg, "angle_min", 0.0)
         raw_angle_inc = getattr(msg, "angle_increment", 0.0)
         sectors = extract_scan_sectors(
@@ -352,6 +405,13 @@ class RclpyNav2Transport(Ros2Transport):
         if sectors is not None:
             with self._lock:
                 self._latest_scan_sectors = sectors
+                self._latest_scan_timestamp_s = stamp
+
+    def _on_battery_voltage(self, msg: Any) -> None:
+        val = getattr(msg, "data", None)
+        if isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val):
+            with self._lock:
+                self._latest_battery_voltage = float(val)
 
     @staticmethod
     def _extract_image_bytes(buf: bytes, height: int, row_bytes: int, step: int) -> Optional[Any]:
@@ -458,7 +518,12 @@ class RclpyNav2Transport(Ros2Transport):
     def is_ready(self) -> bool:
         return bool(self._connected and self._node is not None and self._rclpy is not None and self._rclpy.ok())
 
-    def navigate_to_pose(self, target_pose: Pose2D, timeout_s: float) -> Tuple[bool, Optional[str]]:
+    def navigate_to_pose(
+        self,
+        target_pose: Pose2D,
+        timeout_s: float,
+        safety_check: Optional[Callable[[], Optional[str]]] = None,
+    ) -> Tuple[bool, Optional[str]]:
         if not self.is_ready() or self._nav_client is None:
             return False, "ros2_transport_disconnected"
         if not self._nav_client.wait_for_server(timeout_sec=3.0):
@@ -485,16 +550,39 @@ class RclpyNav2Transport(Ros2Transport):
             return False, "nav2_goal_rejected"
 
         result_future = goal_handle.get_result_async()
-        if not self._wait_future(result_future, timeout_s=timeout_s):
+        outcome = self._wait_result_with_safety(result_future, timeout_s=timeout_s, safety_check=safety_check)
+        if outcome != "done":
             cancel_future = goal_handle.cancel_goal_async()
             self._wait_future(cancel_future, timeout_s=2.0)
-            return False, "nav2_navigation_timeout"
+            self.publish_cmd_vel(0.0, 0.0)
+            if outcome == "timeout":
+                return False, "nav2_navigation_timeout"
+            return False, outcome
 
         wrapped = result_future.result()
         status = getattr(wrapped, "status", None)
         if status == self._GoalStatus.STATUS_SUCCEEDED:
             return True, None
         return False, f"nav2_navigation_failed:status={status}"
+
+    def _wait_result_with_safety(
+        self,
+        future: Any,
+        timeout_s: float,
+        safety_check: Optional[Callable[[], Optional[str]]] = None,
+    ) -> str:
+        deadline = time.monotonic() + max(0.0, timeout_s)
+        while not future.done():
+            if not self.is_ready():
+                return "ros2_transport_disconnected"
+            if safety_check is not None:
+                reason = safety_check()
+                if reason is not None:
+                    return f"safety_aborted:{reason}"
+            if time.monotonic() >= deadline:
+                return "timeout"
+            time.sleep(0.02)
+        return "done"
 
     @staticmethod
     def _wait_future(future: Any, timeout_s: float) -> bool:
@@ -521,6 +609,14 @@ class RclpyNav2Transport(Ros2Transport):
     def get_latest_scan_sectors(self) -> Optional[Dict[str, float]]:
         with self._lock:
             return dict(self._latest_scan_sectors) if self._latest_scan_sectors is not None else None
+
+    def get_latest_scan_timestamp(self) -> Optional[float]:
+        with self._lock:
+            return self._latest_scan_timestamp_s
+
+    def get_battery_voltage(self) -> Optional[float]:
+        with self._lock:
+            return self._latest_battery_voltage
 
     def get_latest_rgbd(self) -> Optional[RgbdFrame]:
         with self._lock:

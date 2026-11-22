@@ -194,3 +194,22 @@ def test_yolo_per_class_nms_does_not_suppress_across_classes():
     mixed_out = build_vision_output("front_door", dets)
     assert mixed_out.scene_graph["status"] == "anomaly_detected"
     assert "door_state" not in mixed_out.scene_graph
+
+
+def test_depth_estimator_handles_smooth_floor_holes_and_far_field_vs_covered_lens():
+    estimator = DepthSafetyEstimator(min_range_m=0.40, max_range_m=2.00, min_approach_clearance_m=0.50)
+
+    # Simulate real Astra S corridor frame: bottom 46% smooth floor=0.0, top 54% positive in [1.6, 3.3]m
+    corridor = np.zeros((480, 640), dtype=np.float32)
+    corridor[:260, :] = 2.25
+    corridor[100:260, :200] = 1.75
+    res_corridor = estimator.assess(corridor)
+    assert res_corridor.safe_for_approach is True
+    assert res_corridor.min_distance_m == pytest.approx(1.75)
+    assert res_corridor.estimated_occlusion < 0.20
+
+    # Covered lens / 88% zero dropout -> must raise occlusion >= 0.20 (cannot confirm L0)
+    occluded = np.zeros((100, 100), dtype=np.float32)
+    occluded[:12, :] = 1.2
+    res_occluded = estimator.assess(occluded)
+    assert res_occluded.estimated_occlusion >= 0.20

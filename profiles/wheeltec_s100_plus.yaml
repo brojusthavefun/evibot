@@ -1,19 +1,26 @@
-# Capability Profile: Wheeltec S100 Plus (RK3588 版)
-# 决赛目标真机硬件能力档案（严格对齐 AGENTS.md 硬件基准）
-# 注：部分物理/系统参数需在实物到货后按 calibration_tbd 清单实测更新
+# Capability Profile: Wheeltec S100 Plus (RK3588S / LubanCat-4 真机)
+# 决赛目标真机硬件能力档案（严格对齐 AGENTS.md 硬件基准与 2026-11-21/22 实测线索）
+# 注：轮径、传感器相对轮轴 X/Y 偏移与实测刹车距离完成前保持 pending_hardware
 
 robot_id: wheeltec-s100plus-rk3588
 calibration_status: pending_hardware
 
 mobility: differential                   # 两轮差速底盘（vy=0，无法横移；近距抵近与脱困需原地转向或重规划）
 body:
-  length_m: 0.437                        # 车体长 (m)
-  width_m: 0.347                         # 车体宽 (m)
-  height_m: 0.274                        # 车体高 (m)
+  length_m: 0.410                        # 卷尺实测车体总长 (m)
+  width_m: 0.330                         # 卷尺实测车体总宽 (m)
+  height_m: 0.290                        # 卷尺实测车体总高 (m)
 kinematics:
   allow_strafe: false
-  wheel_base_m: null                     # TBD: 实物到货实测轮距后补填并同步 URDF
-  wheel_radius_m: null                   # TBD: 实物到货实测轮径后补填并同步 URDF
+  wheel_base_m: 0.230                    # 卷尺实测轮距 23 cm（与 S100_diff_robot.urdf 0.2302m 吻合）
+  wheel_radius_m: null                   # TBD: 复测轮子外径后补填（初估 ~0.025m）并对齐 URDF
+  axle_to_front_m: 0.07                  # 卷尺实测驱动轮轴心距前保险杠 6–7 cm
+  axle_to_rear_m: 0.35                   # 卷尺实测驱动轮轴心距后保险杠 34–35 cm
+  footprint:
+    - [-0.35, -0.17]
+    - [-0.35, 0.17]
+    - [0.07, 0.17]
+    - [0.07, -0.17]
   encoder_lines: 4096                    # 4096 线编码器
 
 max_speed_mps: 2.4                       # 底盘物理速度上限 (m/s)
@@ -23,35 +30,38 @@ payload_kg: 60.0
 pan_tilt: none                           # 无独立云台，水平环视依赖底盘原地旋转，视距调整依赖整车移动
 
 camera:
-  model: "Orbbec Astra"
-  fov_h_deg: 58.4                        # 水平视场角（标称，到货复测）
-  fov_v_deg: 45.5                        # 垂直视场角（标称，到货复测）
-  mount_height_m: 0.30                   # 估计安装高度（pending_hardware，到货实测外参高度后更新）
-  min_range_m: 0.60                      # 深度有效近界 (m)，< 0.60 m 存在近距盲区
-  max_range_m: 4.00                      # 深度有效远界 (m)，对齐 0.6–4 m 规格
+  model: "Orbbec Astra S"                # 实机 USB/ROS2 实测型号（/dev/astra_s）
+  fov_h_deg: 58.4                        # 水平视场角（标称，待实测复核）
+  fov_v_deg: 45.5                        # 垂直视场角（标称，待实测复核）
+  mount_height_m: 0.220                  # 卷尺/URDF 对齐离地高度 ~0.214–0.220m（X 偏移待复测）
+  min_range_m: 0.40                      # Astra S 短距结构光标称有效近界 (m)
+  max_range_m: 2.00                      # Astra S 深度标称有效远界 (m)（>2.0m 仅保留 RGB 识别）
+  depth_align_required: true             # 出厂默认 depth_align=false，EviBot 启动需开启 D2C 对齐
   resolution: [640, 480]
   fps: 30
 
 lidar:
-  model: "M10P"                          # 镭神 360° TOF 单线激光雷达
+  model: "N10P"                          # 实机 lsn10p.yaml 确认 N10_P 2D TOF 激光雷达
   type: "TOF_2D"
-  mount_height_m: 0.15                   # 估计安装高度（pending_hardware，到货实测外参高度后更新）
-  scan_freq_hz: 12                       # 12 Hz 扫描频率
+  mount_height_m: 0.146                  # 照片含轮实测 14–15 cm（与 S100_diff_robot.urdf 0.1461m 一致）
+  scan_freq_hz: 12                       # 12 Hz 扫描频率（待 ros2 topic hz 实测复核）
   range_m: 10.0                          # 10% 反射率有效测距 10 m
   range_high_reflectivity_m: 25.0        # 70% 反射率有效测距 25 m
   angular_resolution_deg: 0.22
   point_rate_hz: 20000
-  self_filter_radius_m: 0.24             # 滤除车体/支架自反射默认半径（到货结合实际扫描复核）
-  can_detect_3d_obstacles: false         # 单线 2D 雷达无法感知悬空桌沿/低矮悬挑物，抵近需融合 Astra 深度避障
+  rear_blind_deg: [110.0, 250.0]         # lsn10p.yaml 与实测 /scan 验证的后向立柱/凹槽裁剪盲区（0°朝正前）
+  self_filter_radius_m: 0.24             # 滤除车体/支架自反射默认半径（需结合后摆 0.35m 复核）
+  can_detect_3d_obstacles: false         # 单线 2D 雷达无法感知悬空桌沿/低矮悬挑物，抵近需融合 Astra S 深度避障
 
 audio:
-  model: "iFlytek M260C"                 # 讯飞 M260C 环形 6 麦，USB 免驱 ALSA 声卡
+  model: "iFlytek M260C"                 # 实机 ListenGo 环形 6 麦（USB 免驱 ALSA 声卡）
   mic_array_elements: 6                  # 环形 6 麦
   pickup_range_m: 10.0
   doa_supported: true
   doa_resolution_deg: 1.0
   doa_accuracy_deg: 10.0
-  alsa_device: null                      # TBD: 到货后在机载 Ubuntu 执行 `arecord -l` 实测填写（如 plughw:1,0）
+  alsa_device: "plughw:4,0"              # 实机 arecord -l 确认 L6Microphone (card 4, dev 0)
+  speaker_device: "plughw:3,0"           # 实机 aplay -l 确认 C-Media USB Audio (card 3, dev 0)
   speaker: true
 
 power:
@@ -59,29 +69,32 @@ power:
   runtime_hours_light_load: 6.5
   auto_charge: false                     # Plus 版无自动回充底座，低电量仅触发告警与安全停车
   low_battery_warn_pct: 20
+  low_voltage_warn_v: null               # TBD: 仅使用供方核实阈值，不虚构 SOC%
 
 manipulator: none
 
 compute:
-  soc: "Rockchip RK3588"                 # 鲁班猫 4 为 RK3588S / 鲁班猫 5 为 RK3588，到货复核具体主板型号
+  soc: "Rockchip RK3588S"                # 实机主板 Embedfire LubanCat-4 (RK3588S)
   cpu: "4x Cortex-A76 + 4x Cortex-A55"
   memory_gb: 8
   npu_tops: 6.0
   os: "Ubuntu 22.04"
   ros_distro: "humble"
 
-ros2_topics:                             # 通用默认话题名，需与轮趣出厂 ROS 2 工作空间实测对齐
+ros2_topics:                             # 已通过静态通电采集核对的真实 ROS 2 话题名
   scan: "/scan"
-  odom: "/odom"
+  odom: "/odom_combined"                 # wheeltec_ekf 滤波里程计（底层另有原始 /odom）
+  amcl_pose: "/amcl_pose"
   cmd_vel: "/cmd_vel"
+  speed_limit: "/speed_limit"
   rgb_image: "/camera/color/image_raw"
   depth_image: "/camera/depth/image_raw"
   nav2_action: "/navigate_to_pose"
+  battery_voltage: "/PowerVoltage"       # wheeltec_robot_node 发布 std_msgs/Float32 电压
 
 calibration_tbd:
-  - "测量 camera.mount_height_m 与 lidar.mount_height_m（并写入静态 TF / URDF）"
-  - "核对 kinematics.wheel_base_m 与 kinematics.wheel_radius_m"
-  - "检查轮趣出厂 ROS 2 工作空间实际话题名（ros2 topic list / ros2 action list）"
-  - "执行 `arecord -l` 确认 M260C ALSA 设备名并验证 360° DOA 读取接口"
-  - "核实主板具体 SoC（RK3588 vs RK3588S）并实测 .rknn INT8 模型端侧推理耗时"
-  - "实测 Orbbec Astra 0.6–4.0 m 有效深度精度与 M10P 自反射过滤半径"
+  - "精确复测 kinematics.wheel_radius_m 与相机/雷达相对轮轴中心的 X/Y 偏移并同步 EviBot 专用 TF/URDF"
+  - "开启 Astra S depth_align:=true 验证彩色/深度空间配准与 0.4–2.0 m 有效域"
+  - "实测低速 (0.25/0.40 m/s) 刹车距离、手柄急停优先级与 Nav2 限速生效（覆盖出厂 vx_max=0.5）"
+  - "实测 M260C 唤醒词与 /awake_angle DOA 360° 转向偏差"
+  - "检查 RKNPU 版本、安装 rknn-toolkit-lite2 并实测 .rknn INT8 端侧推理耗时"

@@ -59,7 +59,9 @@ class Ros2RobotClaw(RobotClawInterface):
         evidence_log_path: Optional[Union[str, Path]] = None,
         max_frame_age_s: float = 1.5,
         max_rgbd_skew_s: float = 0.5,
+        max_scan_age_s: float = 1.5,
         min_lidar_clearance_m: float = 0.36,
+        min_emergency_clearance_m: float = 0.28,
         auto_connect: bool = False,
         sleep_fn: Callable[[float], None] = time.sleep,
         clock_fn: Callable[[], float] = time.time,
@@ -94,7 +96,9 @@ class Ros2RobotClaw(RobotClawInterface):
         self.evidence_log_path = Path(evidence_log_path) if evidence_log_path is not None else None
         self.max_frame_age_s = float(max_frame_age_s)
         self.max_rgbd_skew_s = float(max_rgbd_skew_s)
+        self.max_scan_age_s = float(max_scan_age_s)
         self.min_lidar_clearance_m = float(min_lidar_clearance_m)
+        self.min_emergency_clearance_m = float(min_emergency_clearance_m)
         self._sleep_fn = sleep_fn
         self._clock_fn = clock_fn
 
@@ -115,11 +119,30 @@ class Ros2RobotClaw(RobotClawInterface):
             self.current_pose = latest
         return self.current_pose
 
-    def _check_approach_clearance(self) -> Optional[str]:
-        """在抵近模式下综合检查 M10P 单线雷达扇区与 Astra 深度近场净空（缺失/过期一律安全闭锁）。"""
+    def get_battery_status(self) -> Dict[str, Any]:
+        """返回底层驱动上报的真实电压读数，不虚构 SOC 百分比。"""
+        voltage = self.transport.get_battery_voltage()
+        warn_v = self.limits.low_voltage_warn_v
+        low_voltage = (
+            bool(voltage < warn_v)
+            if (voltage is not None and warn_v is not None)
+            else None
+        )
+        return {
+            "voltage_v": voltage,
+            "low_voltage_warn_v": warn_v,
+            "low_voltage": low_voltage,
+        }
+
+    def _check_scan_clearance(self, min_clearance_m: float) -> Optional[str]:
         sectors = self.transport.get_latest_scan_sectors()
         if sectors is None:
             return "lidar_scan_unavailable"
+        scan_ts = self.transport.get_latest_scan_timestamp()
+        if scan_ts is not None:
+            now = self._clock_fn()
+            if scan_ts <= 0.0 or (now - scan_ts) > self.max_scan_age_s:
+                return "lidar_scan_stale"
         front_min = sectors.get("front_min_m")
         if (
             front_min is None
@@ -128,28 +151,58 @@ class Ros2RobotClaw(RobotClawInterface):
             or not math.isfinite(front_min)
         ):
             return "lidar_front_sector_unavailable"
-        if front_min < self.min_lidar_clearance_m:
+        if front_min < min_clearance_m:
             return f"lidar_front_blocked:{front_min:.2f}m"
+        return None
 
+    def _check_depth_clearance(self) -> Optional[str]:
+        if self.limits.lidar_can_detect_3d:
+            return None
+        frame = self.transport.get_latest_rgbd()
+        if frame is None:
+            return "depth_frame_unavailable"
+        now = self._clock_fn()
+        if frame.depth_timestamp_s is not None:
+            if frame.depth_timestamp_s <= 0.0 or (now - frame.depth_timestamp_s) > self.max_frame_age_s:
+                return "depth_frame_stale"
+            if frame.timestamp_s > 0.0 and abs(frame.timestamp_s - frame.depth_timestamp_s) > self.max_rgbd_skew_s:
+                return "rgbd_timestamp_skew"
+        if frame.depth is None:
+            return "depth_frame_unavailable"
+        if frame.timestamp_s <= 0.0 or (now - frame.timestamp_s) > self.max_frame_age_s:
+            return "depth_frame_stale"
+        assessment = self.depth_estimator.assess(frame.depth)
+        if not assessment.safe_for_approach:
+            return assessment.reason or "depth_obstacle_too_close"
+        if assessment.min_distance_m is None:
+            return assessment.reason or "depth_unavailable"
+        return None
+
+    def _check_approach_clearance(self) -> Optional[str]:
+        """在抵近模式下综合检查 M10P/N10P 单线雷达扇区与 Astra 深度近场净空（缺失/过期一律安全闭锁）。"""
+        scan_err = self._check_scan_clearance(self.min_lidar_clearance_m)
+        if scan_err is not None:
+            return scan_err
+        return self._check_depth_clearance()
+
+    def _check_motion_safety(self, mode: NavigationMode) -> Optional[str]:
+        """发车前及导航过程中持续执行的传感安全检查。"""
+        if not self.transport.is_ready():
+            return "ros2_transport_disconnected"
+        if mode == NavigationMode.CAREFUL:
+            return self._check_approach_clearance()
+        scan_err = self._check_scan_clearance(self.min_emergency_clearance_m)
+        if scan_err is not None:
+            return scan_err
         if not self.limits.lidar_can_detect_3d:
             frame = self.transport.get_latest_rgbd()
-            if frame is None:
-                return "depth_frame_unavailable"
-            now = self._clock_fn()
-            if frame.depth_timestamp_s is not None:
-                if frame.depth_timestamp_s <= 0.0 or (now - frame.depth_timestamp_s) > self.max_frame_age_s:
-                    return "depth_frame_stale"
-                if frame.timestamp_s > 0.0 and abs(frame.timestamp_s - frame.depth_timestamp_s) > self.max_rgbd_skew_s:
-                    return "rgbd_timestamp_skew"
-            if frame.depth is None:
-                return "depth_frame_unavailable"
-            if frame.timestamp_s <= 0.0 or (now - frame.timestamp_s) > self.max_frame_age_s:
-                return "depth_frame_stale"
-            assessment = self.depth_estimator.assess(frame.depth)
-            if not assessment.safe_for_approach:
-                return assessment.reason or "depth_obstacle_too_close"
-            if assessment.min_distance_m is None:
-                return assessment.reason or "depth_unavailable"
+            if frame is not None and frame.depth is not None:
+                now = self._clock_fn()
+                depth_fresh = (now - (frame.depth_timestamp_s or frame.timestamp_s)) <= self.max_frame_age_s
+                if depth_fresh:
+                    assessment = self.depth_estimator.assess(frame.depth)
+                    if not assessment.safe_for_approach:
+                        return assessment.reason or "depth_obstacle_too_close"
         return None
 
     @staticmethod
@@ -187,6 +240,8 @@ class Ros2RobotClaw(RobotClawInterface):
         )
         try:
             for _ in range(steps):
+                if not self.transport.is_ready():
+                    return False
                 self._publish_safe_cmd_vel(0.0, signed_omega)
                 self._sleep_fn(dt)
                 if target_yaw is not None and start_pose is not None:
@@ -217,20 +272,23 @@ class Ros2RobotClaw(RobotClawInterface):
         )
         self.transport.publish_speed_limit(speed_limit)
 
-        if mode == NavigationMode.CAREFUL:
-            blocked_reason = self._check_approach_clearance()
-            if blocked_reason is not None:
-                self.transport.publish_cmd_vel(0.0, 0.0)
-                return MoveResult(
-                    reached=False,
-                    cost=max(0.0, self._clock_fn() - start),
-                    final_pose=self.current_pose,
-                    error_message=blocked_reason,
-                )
+        blocked_reason = self._check_motion_safety(mode)
+        if blocked_reason is not None:
+            self.transport.publish_cmd_vel(0.0, 0.0)
+            return MoveResult(
+                reached=False,
+                cost=max(0.0, self._clock_fn() - start),
+                final_pose=self.current_pose,
+                error_message=blocked_reason,
+            )
 
         timeout_s = 45.0 if mode == NavigationMode.FAST else 60.0
         try:
-            reached, error_message = self.transport.navigate_to_pose(target_pose, timeout_s=timeout_s)
+            reached, error_message = self.transport.navigate_to_pose(
+                target_pose,
+                timeout_s=timeout_s,
+                safety_check=lambda: self._check_motion_safety(mode),
+            )
         finally:
             self.transport.publish_cmd_vel(0.0, 0.0)
 

@@ -87,10 +87,51 @@ class DepthSafetyEstimator:
                     values.append(val)
         return values
 
+    @staticmethod
+    def _analyze_samples(depth: Any, min_range_m: float, max_range_m: float) -> Optional[Tuple[int, int, int, int, float]]:
+        """
+        优先使用 NumPy 向量化统计深度样本；缺少 NumPy 或输入非规则数组时回退纯 Python。
+        返回 (total, clear_positive_count, in_range_count, near_blind_count, min_positive_dist) 或 None。
+        """
+        if depth is None:
+            return None
+        try:
+            import numpy as np
+
+            arr = np.asarray(depth, dtype=np.float32)
+            if arr.ndim > 0 and arr.size > 0 and arr.dtype != object:
+                total = int(arr.size)
+                finite = np.isfinite(arr)
+                if not np.any(finite):
+                    return None
+                pos = arr[finite & (arr > 0.0)]
+                if pos.size == 0:
+                    return (total, 0, 0, 0, 0.0)
+                min_dist = float(np.min(pos))
+                near_blind_count = int(np.count_nonzero(pos < min_range_m))
+                clear_positive_count = int(pos.size - near_blind_count)
+                in_range_count = int(np.count_nonzero((pos >= min_range_m) & (pos <= max_range_m)))
+                return (total, clear_positive_count, in_range_count, near_blind_count, min_dist)
+        except (ImportError, TypeError, ValueError):
+            pass
+
+        samples = DepthSafetyEstimator._flatten_depth(depth)
+        if not samples:
+            return None
+        total = len(samples)
+        positive = [v for v in samples if v > 0.0]
+        if not positive:
+            return (total, 0, 0, 0, 0.0)
+        min_dist = min(positive)
+        near_blind_count = sum(1 for v in positive if v < min_range_m)
+        clear_positive_count = len(positive) - near_blind_count
+        in_range_count = sum(1 for v in positive if min_range_m <= v <= max_range_m)
+        return (total, clear_positive_count, in_range_count, near_blind_count, min_dist)
+
     def assess(self, depth: Any) -> DepthAssessment:
         """评估深度图中的有效点占比、近距障碍与遮挡风险。"""
-        samples = self._flatten_depth(depth)
-        if not samples:
+        stats = self._analyze_samples(depth, self.min_range_m, self.max_range_m)
+        if stats is None:
             return DepthAssessment(
                 min_distance_m=None,
                 valid_ratio=0.0,
@@ -100,9 +141,8 @@ class DepthSafetyEstimator:
                 reason="depth_unavailable",
             )
 
-        total = len(samples)
-        positive = [v for v in samples if v > 0.0]
-        if not positive:
+        total, clear_positive_count, in_range_count, near_blind_count, min_dist = stats
+        if clear_positive_count == 0 and near_blind_count == 0:
             return DepthAssessment(
                 min_distance_m=None,
                 valid_ratio=0.0,
@@ -112,14 +152,13 @@ class DepthSafetyEstimator:
                 reason="depth_all_zero_or_blind",
             )
 
-        in_range = [v for v in positive if self.min_range_m <= v <= self.max_range_m]
-        near_blind = [v for v in positive if v < self.min_range_m]
-        min_dist = min(positive)
-        valid_ratio = len(in_range) / total
-        near_blind_ratio = len(near_blind) / total
+        valid_ratio = in_range_count / total
+        clear_positive_ratio = clear_positive_count / total
+        near_blind_ratio = near_blind_count / total
 
-        # 近距盲区占比较高或最小距离小于抵近安全净空时，判定遮挡偏高且禁止继续抵近
-        occlusion = min(1.0, max(0.0, near_blind_ratio * 0.9 + (1.0 - valid_ratio) * 0.35))
+        # 允许平滑地面近场/边缘自然存在一定比例零值空洞，仅当有效正值覆盖坍塌或存在近距盲区遮挡时抬高遮挡度
+        missing_penalty = max(0.0, 0.50 - clear_positive_ratio) * 0.6
+        occlusion = min(1.0, max(0.0, near_blind_ratio * 0.9 + missing_penalty))
         too_close = (
             min_dist < self.min_approach_clearance_m
             or near_blind_ratio >= 0.35
