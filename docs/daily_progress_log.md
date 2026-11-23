@@ -75,7 +75,8 @@
 - [x] 定稿 `T1–T5` 语义清单（`data/checklist_dorm.yaml`）并评估/接入 `agent.py` POMDP 在线信念更新；
 - [x] 在车机终端执行 `sudo cat /sys/kernel/debug/rknpu/version` 记录 RKNPU 驱动版本（`0.9.8`）；
 - [x] 在车机安装 `rknn-toolkit-lite2==2.3.2` 与 `/usr/lib/librknnrt.so`（`2.3.2`）并跑通官方 `resnet18_for_rk3588.rknn` 实机 NPU 推理（G2 官方样例门槛前置闭环）；
-- [ ] 后续完成原地旋转里程计、Nav2 实地建图导航、M260C DOA 与自训 YOLO `.rknn` 推理验证。
+- [x] 完成 G0 收尾实车验收（`360°` 原地旋转 EKF/雷达角标定、雷达/深度遮挡与断流安全闭锁、`slam_toolbox` + Nav2 `0.25 m/s` 超时取消与停稳距离）；
+- [ ] 后续推进 G1/G2/G3：全室 `slam_toolbox` 建图并回填 `T1–T5` 坐标、M260C 纯音频与 `/awake_angle` DOA、首批采图训练及自训 YOLO `.rknn` 推理验证。
 
 ---
 
@@ -98,3 +99,15 @@
   - `test.py` 输出与官方 `README.md` 期望完全一致：`[812] score:0.999680 class:"space shuttle"`（Top-2 `[404] airliner 0.000249`），运行时日志确认 `librknnrt version: 2.3.2` 与内核 `RKNN Driver Information, version: 0.9.8` 匹配；
   - 预热 5 帧后连续 30 帧真实推理：`load_ms = 10.24 ms`，`init_ms = 82.66 ms`，单帧推理 **`p50 = 4.22 ms`**、**`p95 = 4.85 ms`**（`min = 4.05 ms`、`max = 4.91 ms`）；
   - [src/robotclaw/rknn_vision.py](../src/robotclaw/rknn_vision.py) 实机联调确认 `is_rknn_runtime_available() == True` 且 `RknnVisionBackend.initialize() == True`（`err=None`）。
+
+### 4. G0 收尾全项真机验收与 SLAM/Nav2 启动配置修复（G0 闭环）
+- **G0-A 原地 `360°` 旋转航向标定**（`cmd_wz = 0.50 rad/s` 闭环至 EKF `360°`，前方参照箱雷达几何校验）：
+  - `/odom_combined`：触发零速 `360.11°`，角滑行 `coast_ekf_deg = 3.51°`，停稳耗时 `0.756 s`，终值 **`363.62°`**；峰值角速度 `0.490 rad/s`，稳态 `0.423 rad/s`；
+  - 雷达拟合前方参照箱边线夹角 `12.11° -> 18.57°`（净多转 `+6.46°`，扣除 `3.51°` 停稳滑行后 EKF+IMU 整圈误差约 `~3°` / `< 1%`）；同期未融合 IMU 的原始 `/odom` 累计报 `383.04°`（高估 `+5.5%`），实证采用 `/odom_combined` 正确。
+- **G0-B 传感异常安全阻断实车验收**（全程零轮动，`Ros2RobotClaw.move_to` 原地拒发车）：
+  - 雷达近障（`front_min = 0.241 m`，相机视距 `1.462 m` 正常）：`CAREFUL`/`FAST` 均返回 `reached=False, error_message='lidar_front_blocked:0.24m'`；
+  - 深度盲区/遮挡（雷达前方 `1.666 m` 畅通，手挡 Astra S）：返回 `depth_all_zero_or_blind`（`valid_ratio=0.0, near_blind_ratio=1.0`）；
+  - 节点断流/缺失：杀相机等 `> 1.5 s` 返回 `depth_frame_stale`；杀雷达等 `> 1.5 s` 返回 `lidar_scan_stale`；新连无传感器状态返回 `lidar_scan_unavailable`。
+- **G0-C `slam_toolbox` + Nav2 真机超时取消与启动修复**：
+  - 修复两处真机联调暴露的问题：[scripts/bringup_s100_plus.launch.py](../scripts/bringup_s100_plus.launch.py) 用 `PythonExpression` 规范化 `slam` 为 `'True'/'False'`（规避原厂 `bringup_launch.py` 对小写 `true` 报 `NameError`）；[config/s100_plus_nav2_params.yaml](../config/s100_plus_nav2_params.yaml) 补全 `slam_toolbox:` 段（强制 `odom_frame: odom_combined`、`base_frame: base_footprint`），打通 `/map` 与 `map -> odom_combined -> base_footprint` TF 并成功激活 `/bt_navigator`。
+  - 真机实跑 `CAREFUL`（`/speed_limit = 0.25 m/s`）`0.95 m` 目标 + `timeout_s = 3.0 s` 超时取消：`ok=False, err='nav2_navigation_timeout'`（`elapsed=3.062 s` 无崩溃），峰值线速度 **`0.252 m/s`**（严格受限），返参前位移 `0.6748 m`、停稳总位移 `0.7314 m`，取消后真实滑行 **`5.66 cm`**、**`0.574 s`** 后 `/odom_combined` 速度完全归零（`vx=-0.000, wz=-0.000`），前方余距 `1.038 m`。

@@ -127,6 +127,12 @@ def test_s100_plus_nav2_params_enforce_safety_and_kinematics():
     assert vel_smoother["max_velocity"][0] <= 0.40
     assert vel_smoother["max_velocity"][1] == 0.0
 
+    slam_params = data["slam_toolbox"]["ros__parameters"]
+    assert slam_params["use_sim_time"] is False
+    assert slam_params["odom_frame"] == "odom_combined"
+    assert slam_params["map_frame"] == "map"
+    assert slam_params["base_frame"] == "base_footprint"
+
 
 def test_bringup_launch_script_enforces_s100_tf_and_depth_align():
     repo_root = Path(__file__).resolve().parent.parent
@@ -135,5 +141,6 @@ def test_bringup_launch_script_enforces_s100_tf_and_depth_align():
     assert 'params["depth_align"] = True' in launch_src
     assert 'arguments=["-0.1307", "0", "0.0277", "0", "0", "0", "base_footprint", "base_link"]' in launch_src
     assert 'arguments=["0.0255", "0", "0.1461", "0", "0", "0", "base_footprint", "laser"]' in launch_src
+    assert "PythonExpression" in launch_src
     assert "nav2_waypoint_cycle" not in launch_src or "omits nav2_waypoint_cycle" in launch_src
     assert 'package="nav2_waypoint_cycle"' not in launch_src

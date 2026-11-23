@@ -17,7 +17,7 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import ComposableNodeContainer, Node
 from launch_ros.descriptions import ComposableNode
 
@@ -61,7 +61,7 @@ def generate_launch_description():
         DeclareLaunchArgument("launch_lidar", default_value="true"),
         DeclareLaunchArgument("launch_camera", default_value="true"),
         DeclareLaunchArgument("launch_nav2", default_value="false"),
-        DeclareLaunchArgument("slam", default_value="false"),
+        DeclareLaunchArgument("slam", default_value="False"),
         DeclareLaunchArgument("map", default_value=default_map),
         DeclareLaunchArgument("params_file", default_value=DEFAULT_NAV2_PARAMS),
 
@@ -145,8 +145,8 @@ def generate_launch_description():
             condition=IfCondition(launch_nav2),
             launch_arguments={
                 "map": map_yaml,
-                "slam": slam,
-                "use_sim_time": "false",
+                "slam": PythonExpression(["'True' if '", slam, "'.lower() == 'true' else 'False'"]),
+                "use_sim_time": "False",
                 "params_file": nav2_params,
             }.items(),
         ),
