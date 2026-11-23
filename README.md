@@ -18,6 +18,7 @@
 | **第 7 & 8 章** | [第 7 章 工程化可迁移性 & 第 8 章 局限与决赛计划](docs/chapter7_8_engineering_and_plan.md) | 零改码换机流程、RK3588 端侧资源预算、三大决赛核心能力演进方案、3 周真机落地计划与工程附录 |
 
 ### 配套开发与实验复核文档
+* 真机纯音频录放音与云端语音转写：[音频第一天操作说明](docs/audio_day1.md)
 * 纯 Python Mock L0–L3 运行、测试与调试说明：[本地开发指南](docs/local_development.md)
 * 两套策略跑批、CSV 导出与指标分析：[跑批指南](docs/batch_evaluation.md)
 * 外部仿真结果导出、多轮配对分析及图表：[接入指南](docs/external_evaluation.md)

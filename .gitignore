@@ -230,6 +230,8 @@ results/*.png
 .pytest-tmp*/
 results/*.jsonl
 results/mock_batch/
+results/audio/
+results/audio-day1/
 results/analysis_review/
 
 # Local planning and captain task files (keep local, do not push to GitHub)
