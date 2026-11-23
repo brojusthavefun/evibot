@@ -43,6 +43,7 @@ def test_s100_plus_profile_matches_hardware_baseline():
     assert profile["audio"]["alsa_device"] == "plughw:4,0"
     assert profile["power"]["auto_charge"] is False
     assert profile["compute"]["soc"] == "Rockchip RK3588S"
+    assert profile["compute"]["rknpu_driver_version"] == "0.9.8"
     assert profile["compute"]["ros_distro"] == "humble"
     assert profile["ros2_topics"]["odom"] == "/odom_combined"
     assert profile["ros2_topics"]["battery_voltage"] == "/PowerVoltage"

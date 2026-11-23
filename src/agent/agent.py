@@ -32,7 +32,7 @@ class EvidenceAgent:
         self.profile = profile
         self.checklist = checklist
         self.inspection_strategy = profile.get("inspection_strategy", "evidence")
-        if self.inspection_strategy not in ("fixed_glance", "evidence"):
+        if self.inspection_strategy not in ("fixed_glance", "evidence", "belief_pomdp"):
             raise ValueError("Unknown inspection strategy: " + str(self.inspection_strategy))
         self.algorithm = profile.get("algorithm", {})
         if not isinstance(self.algorithm, dict):
@@ -50,8 +50,25 @@ class EvidenceAgent:
         self._approach_attempts = 0
         self._budget_used = 0
         self._nbv_decisions = []
+        self._pomdp_decisions = []
+        self._belief = {"normal": 0.5, "hazard": 0.5}
+        self._belief_trajectory = []
         self._fusion_result = None
         self._current_pose = None
+
+    def _record_belief(self, source: str, likelihood: Dict[str, float]) -> None:
+        prior = dict(self._belief)
+        posterior = fusion.bayesian_update(prior, likelihood)
+        self._belief = posterior
+        self._belief_trajectory.append({
+            "step": len(self._trace),
+            "source": source,
+            "prior": prior,
+            "likelihood": dict(likelihood),
+            "posterior": dict(posterior),
+            "entropy": nbv.entropy(posterior),
+            "provenance": fusion.OBSERVATION_LIKELIHOOD_PROVENANCE,
+        })
 
     def _reserve_observation(self):
         if self._budget_used >= rules.MAX_EXPLORATION_BUDGET:
@@ -100,6 +117,9 @@ class EvidenceAgent:
                    "spec_reference": rules.SPEC_REFERENCE,
                    "budget": {"used": self._budget_used, "limit": rules.MAX_EXPLORATION_BUDGET},
                    "nbv_decisions": snapshot(self._nbv_decisions),
+                   "belief": snapshot(self._belief),
+                   "belief_trajectory": snapshot(self._belief_trajectory),
+                   "pomdp_decisions": snapshot(self._pomdp_decisions),
                    "fusion": snapshot(self._fusion_result),
                    "thresholds": {"L0": rules.MIN_VISUAL_CONFIDENCE,
                                   "L1": rules.MIN_L1_CONFIDENCE, "L2": rules.MIN_L2_CONFIDENCE,
@@ -121,7 +141,8 @@ class EvidenceAgent:
         if obs is not None:
             self._last_obs = obs
             self._visuals.append(obs)
-            if not rules.observation_normal(obs, item):
+            self._record_belief("observe", fusion.visual_observation_likelihood(obs, item))
+            if not rules.observation_normal(obs, item) and not rules.visual_present_ambiguous(obs, item):
                 self._reasons.append("visual_insufficient")
         return obs
 
@@ -133,11 +154,17 @@ class EvidenceAgent:
         return min(values) if values else None
 
     def _visual_conflict(self, item):
-        return any(rules.observation_quality(obs) and not rules.observation_normal(obs, item)
-                   for obs in self._visuals) or any(
-                       zoom.is_valid and not zoom.error_message
-                       and rules.detections_confident(zoom.detections)
-                       and not rules.zoom_normal(zoom, item) for zoom in self._zooms)
+        return any(
+            rules.observation_quality(obs)
+            and not rules.observation_normal(obs, item)
+            and not rules.visual_present_ambiguous(obs, item)
+            for obs in self._visuals
+        ) or any(
+            zoom.is_valid and not zoom.error_message
+            and rules.detections_confident(zoom.detections)
+            and not rules.zoom_normal(zoom, item)
+            for zoom in self._zooms
+        )
 
     def _bbox(self):
         obs = self._last_obs
@@ -158,6 +185,7 @@ class EvidenceAgent:
         zoom = self._call("zoom_in", bbox=bbox)
         if zoom is not None:
             self._zooms.append(zoom)
+            self._record_belief("zoom_in", fusion.visual_observation_likelihood(zoom, item))
             if not rules.zoom_normal(zoom, item):
                 self._reasons.append("zoom_insufficient")
         return zoom
@@ -231,6 +259,40 @@ class EvidenceAgent:
             self._reasons.append("no_alternate_views")
         return False
 
+    def _query_cross_source(self, item: Dict[str, Any], source: str):
+        device = rules.gas_device(item, source)
+        spec = rules.iot_spec(item, source)
+        if device:
+            result = self._call("query_iot", device_id=device, metric="ppm")
+            self._record_belief("query_iot:" + device, fusion.iot_observation_likelihood(result, item, source))
+            if result is not None and rules.gas_normal(result, device):
+                return True, device
+            self._reasons.append("gas_stale_invalid_or_abnormal")
+            return False, None
+        if spec is not None:
+            dev_id, metric, low, high = spec
+            result = self._call("query_iot", device_id=dev_id, metric=metric)
+            self._record_belief("query_iot:" + source, fusion.iot_observation_likelihood(result, item, source))
+            if result is not None and rules.iot_normal(result, dev_id, metric, low, high):
+                return True, source
+            self._reasons.append("iot_stale_invalid_or_abnormal:" + source)
+            return False, None
+        if source == "ask_human_voice":
+            is_l3_item = (rules.minimum_rank(item) == 3)
+            question = ("您好，请问身体有不适吗？" if is_l3_item
+                        else "请问现场有异常情况吗？")
+            result = self._call("ask_human", question=question, timeout_s=5.0)
+            self._record_belief("ask_human", fusion.human_observation_likelihood(result))
+            if not is_l3_item and result is not None and rules.human_normal(result):
+                return True, "ask_human_voice"
+            if result is None or not rules.human_usable(result):
+                self._reasons.append("human_unavailable_or_uncertain")
+            else:
+                self._reasons.append("human_semantics_rule_missing")
+            return False, None
+        self._reasons.append("cross_rule_missing:" + source)
+        return False, None
+
     def try_cross(self, item: Dict[str, Any]) -> bool:
         """Cross-validate visual evidence with configured IoT telemetry and voice inquiry."""
         sources = list(dict.fromkeys(item.get("cross_sources", [])))
@@ -240,39 +302,11 @@ class EvidenceAgent:
         supported = []
         unresolved = False
         for source in sources:
-            device = rules.gas_device(item, source)
-            spec = rules.iot_spec(item, source)
-            if device:
-                result = self._call("query_iot", device_id=device, metric="ppm")
-                if result is not None and rules.gas_normal(result, device):
-                    supported.append(device)
-                else:
-                    unresolved = True
-                    self._reasons.append("gas_stale_invalid_or_abnormal")
-            elif spec is not None:
-                dev_id, metric, low, high = spec
-                result = self._call("query_iot", device_id=dev_id, metric=metric)
-                if result is not None and rules.iot_normal(result, dev_id, metric, low, high):
-                    supported.append(source)
-                else:
-                    unresolved = True
-                    self._reasons.append("iot_stale_invalid_or_abnormal:" + source)
-            elif source == "ask_human_voice":
-                is_l3_item = (rules.minimum_rank(item) == 3)
-                question = ("您好，请问身体有不适吗？" if is_l3_item
-                            else "请问现场有异常情况吗？")
-                result = self._call("ask_human", question=question, timeout_s=5.0)
-                if not is_l3_item and result is not None and rules.human_normal(result):
-                    supported.append("ask_human_voice")
-                else:
-                    unresolved = True
-                    if result is None or not rules.human_usable(result):
-                        self._reasons.append("human_unavailable_or_uncertain")
-                    else:
-                        self._reasons.append("human_semantics_rule_missing")
+            ok, tag = self._query_cross_source(item, source)
+            if ok:
+                supported.append(tag)
             else:
                 unresolved = True
-                self._reasons.append("cross_rule_missing:" + source)
 
         confidence = self._normal_visual_confidence(item)
         if self._visual_conflict(item):
@@ -316,10 +350,142 @@ class EvidenceAgent:
             return True
         return False
 
+    def _run_pomdp_item(self, item: Dict[str, Any]) -> None:
+        self._belief = fusion.initial_belief(item)
+        rank = rules.minimum_rank(item)
+        if rank is None:
+            self._reasons.append("minimum_level_missing_or_unknown")
+            self._finish(item, EvidenceLevel.L3_UNCONFIRMED, 0.0, "最低证据等级缺失或未知，无法确认")
+            return
+        move = self._call("move_to", target_pose=Pose2D(**item["pose"]), mode=NavigationMode.FAST)
+        if move is None or move.reached is not True or move.error_message:
+            self._reasons.append("initial_navigation_failed")
+            self._finish(item, EvidenceLevel.L3_UNCONFIRMED, 0.0, "巡检位不可达，未取得现场观察，升级人工")
+            return
+
+        self._reserve_observation()
+        obs = self._observe(item)
+        if obs is not None and self.satisfied(obs, item) and self._belief["normal"] >= rules.MIN_VISUAL_CONFIDENCE:
+            self._finish(item, EvidenceLevel.L0_GLANCE, self._belief["normal"],
+                         "POMDP 在线信念直接越过 L0 门槛，早停结案")
+            return
+
+        remaining_views = [(view.get("label", "view_" + str(i)), view)
+                           for i, view in enumerate(item.get("alt_views", []))]
+        remaining_sources = list(dict.fromkeys(item.get("cross_sources", [])))
+        supported_sources = []
+        failed_sources = False
+        zoom_used = False
+        cost_cfg = (self.algorithm.get("nbv") or {}).get("cost")
+
+        while True:
+            has_clear_aliasing = any(rules.visual_present_ambiguous(v, item) for v in self._visuals)
+            visual_disambiguates = (
+                (item.get("pomdp") or {}).get("visual_disambiguates", True)
+                and not has_clear_aliasing
+            )
+            can_move_more = (
+                self._budget_used < rules.MAX_EXPLORATION_BUDGET
+                and self._approach_attempts < self.max_approach_attempts
+            )
+            can_zoom = (
+                not zoom_used
+                and self._budget_used < rules.MAX_EXPLORATION_BUDGET
+                and self._bbox() is not None
+                and (
+                    (self._last_obs is not None and self._last_obs.occlusion < rules.MAX_OCCLUSION)
+                    or not remaining_views
+                )
+            )
+            candidates = nbv.score_pomdp_actions(
+                self._current_pose,
+                self._belief,
+                remaining_views if can_move_more else [],
+                can_zoom,
+                remaining_sources,
+                visual_disambiguates=visual_disambiguates,
+                cost_cfg=cost_cfg,
+            )
+            if not candidates or candidates[0]["score"] <= 0.0:
+                self._reasons.append("pomdp_zero_voi_stop")
+                break
+
+            best = candidates[0]
+            self._pomdp_decisions.append({
+                "belief_before": dict(self._belief),
+                "selected_action": best["action_type"] + ":" + best["action_id"],
+                "candidates": [
+                    {"action": c["action_type"] + ":" + c["action_id"],
+                     "ig": c["information_gain"], "cost": c["cost"], "score": c["score"]}
+                    for c in candidates
+                ],
+            })
+
+            if best["action_type"] == "move_view":
+                remaining_views = [pair for pair in remaining_views if pair[0] != best["action_id"]]
+                self._reserve_observation()
+                self._approach_attempts += 1
+                step_move = self._call("move_to", target_pose=Pose2D(**best["view"]["pose"]), mode=NavigationMode.CAREFUL)
+                if step_move is None or step_move.reached is not True or step_move.error_message:
+                    self._reasons.append("approach_unreachable")
+                    continue
+                if "zoom" in best["action_id"]:
+                    zoom_used = True
+                    self._zoom(item)
+                else:
+                    self._observe(item)
+            elif best["action_type"] == "zoom_in":
+                zoom_used = True
+                self._reserve_observation()
+                self._zoom(item)
+            else:
+                remaining_sources.remove(best["action_id"])
+                ok, tag = self._query_cross_source(item, best["action_id"])
+                if ok:
+                    supported_sources.append(tag)
+                else:
+                    failed_sources = True
+
+            if self._visual_conflict(item):
+                self._reasons.append("visual_conflict")
+                break
+            if failed_sources or self._belief["hazard"] >= 0.70:
+                self._reasons.append("pomdp_hazard_or_source_failed")
+                break
+
+            has_clear_aliasing = any(rules.visual_present_ambiguous(v, item) for v in self._visuals)
+            visual_normal_conf = self._normal_visual_confidence(item)
+            visual_gate_ok = (visual_normal_conf is not None) or (
+                has_clear_aliasing and bool(supported_sources) and not remaining_sources
+            )
+            if rank == 3:
+                continue
+            if rank <= 1 and not item.get("cross_sources") and visual_normal_conf is not None:
+                if visual_normal_conf >= rules.MIN_L1_CONFIDENCE and self._belief["normal"] >= rules.MIN_L1_CONFIDENCE:
+                    self._finish(item, EvidenceLevel.L1_APPROACH, self._belief["normal"],
+                                 "POMDP 在线信念更新越过 L1 门槛，早停结案")
+                    return
+            if (rank <= 2 and item.get("cross_sources") and not remaining_sources
+                    and supported_sources and visual_gate_ok
+                    and self._belief["normal"] >= rules.MIN_L2_CONFIDENCE):
+                self._finish(item, EvidenceLevel.L2_CROSS, self._belief["normal"],
+                             "POMDP 多模态在线信念更新越过 L2 门槛（" + ", ".join(supported_sources) + "）")
+                return
+
+        if rank == 3:
+            self._reasons.append("minimum_requires_l3")
+        self._finish(item, EvidenceLevel.L3_UNCONFIRMED, 0.0,
+                     "POMDP 信念未达安全门槛或存在冲突，显式未确认并升级人工；"
+                     + "; ".join(dict.fromkeys(self._reasons)))
+
     def run(self) -> List[EvidenceRecord]:
         self.evidence_history = []
         for item in self.checklist:
             self._reset_item()
+            if self.inspection_strategy == "belief_pomdp":
+                self._run_pomdp_item(item)
+                continue
+            self._belief = fusion.initial_belief(item)
             if rules.minimum_rank(item) is None:
                 self._reasons.append("minimum_level_missing_or_unknown")
                 self._finish(item, EvidenceLevel.L3_UNCONFIRMED, 0.0, "最低证据等级缺失或未知，无法确认")

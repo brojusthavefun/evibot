@@ -1,0 +1,79 @@
+# EviBot S100 Plus 真机正式巡检清单 — 决赛隔板三区场地模板 (T1–T5)
+# 覆盖赛场已确认布局：客厅 (living_room) / 餐桌区 (dining_area) / 卧室有床 (bedroom_bed)
+# 与 data/checklist_dorm.yaml 保持 100% 相同的语义契约（id/target_id/min_level/cross_sources/pomdp）；
+# 到决赛现场完成 SLAM 建图后，仅替换各条目的 pose 与 alt_views 实测坐标即可直接开跑。
+
+- id: "T1"
+  name: "过道地面散落物"
+  room: "living_room"
+  target_id: "floor_obstacles"
+  coord_status: "placeholder_pending_slam_map"
+  pose: { x: 0.80, y: 0.00, theta: 0.00 }
+  alt_views: []
+  cross_sources: []
+  min_level: "L0_掠过"
+  pomdp:
+    prior_normal: 0.50
+    visual_disambiguates: true
+    rationale: "高可观测低代价目标：无遮挡直接 L0 早停结案，避免盲目抵近浪费巡检耗时"
+
+- id: "T2"
+  name: "餐桌旁倾倒一次性水杯"
+  room: "dining_area"
+  target_id: "fallen_cup"
+  coord_status: "placeholder_pending_slam_map"
+  pose: { x: 2.10, y: -0.60, theta: -0.50 }
+  alt_views:
+    - { pose: { x: 2.40, y: -0.15, theta: -0.95 }, label: "cup_side_left" }
+    - { pose: { x: 2.35, y: -1.05, theta: 0.45 }, label: "cup_side_right" }
+  cross_sources: []
+  min_level: "L1_抵近"
+  pomdp:
+    prior_normal: 0.50
+    visual_disambiguates: true
+    rationale: "餐椅腿遮挡/远距杯口水渍模糊：NBV 选低代价侧向视点绕障抵近 0.65–0.85m 拍清后结案"
+
+- id: "T3"
+  name: "便携电器/带灯排插功耗交叉"
+  room: "living_room"
+  target_id: "heater_appliance"
+  coord_status: "placeholder_pending_slam_map"
+  pose: { x: 1.40, y: 1.20, theta: 1.57 }
+  alt_views:
+    - { pose: { x: 1.40, y: 1.65, theta: 1.57 }, label: "plug_close_front" }
+  cross_sources: ["iot_smart_plug_power"]
+  min_level: "L2_交叉"
+  pomdp:
+    prior_normal: 0.40
+    visual_disambiguates: true
+    rationale: "弱光指示灯/强反光易混叠：视觉 + 智能插座瓦数在线贝叶斯/DS 融合，功率冲突 >=0.35 一票否决"
+
+- id: "T4"
+  name: "宿舍桌面/卧床人员卧姿核查"
+  room: "bedroom_bed"
+  target_id: "person_lying"
+  coord_status: "placeholder_pending_slam_map"
+  pose: { x: 3.40, y: 1.10, theta: 0.50 }
+  alt_views:
+    - { pose: { x: 3.70, y: 1.50, theta: 0.00 }, label: "bed_side_angle" }
+  cross_sources: ["ask_human_voice"]
+  min_level: "L2_交叉"
+  pomdp:
+    prior_normal: 0.40
+    visual_disambiguates: false
+    rationale: "观测同构演示核心：L0 在 1.5–2.0m 居中拍清 person_lying 后绕行换视角视觉增益≈0，在线 POMDP 直接跳过绕路调用 M260C ask_human（正常应答->L2，沉默/含糊->L3）"
+
+- id: "T5"
+  name: "通道净空与椅背悬空阻断"
+  room: "dining_passage"
+  target_id: "corridor_passage"
+  coord_status: "placeholder_pending_slam_map"
+  pose: { x: 2.80, y: -0.40, theta: 0.00 }
+  alt_views:
+    - { pose: { x: 2.50, y: 0.05, theta: -0.35 }, label: "passage_offset_check" }
+  cross_sources: []
+  min_level: "L1_抵近"
+  pomdp:
+    prior_normal: 0.50
+    visual_disambiguates: true
+    rationale: "N10P 单线雷达与 Astra S 深度双感知避障：畅通直接通过，桌角/椅背悬空挡死时有界收敛至 L3_未确认"

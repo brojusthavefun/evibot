@@ -72,5 +72,21 @@
 - [x] 提取驱动轮精确外径（`0.1299 m`）及相机/雷达相对轮轴中心 CAD 偏移，并核对充电器铭牌（`25.55V == 2.8A`）；
 - [x] 落地 EviBot 专用启动与 Nav2 限速配置文件（`depth_align: true`、修正 `laser` 无 `yaw=π` TF、`vx_max <= 0.4`、去 `nav2_waypoint_cycle`）；
 - [x] 完成 `0.25 / 0.40 m/s` 真实刹车停稳距离（`7.9–9.3 cm` / `0.559 s`）、直行里程计精度（`< 1%`）与 PS2 手柄硬件优先权验收；
-- [ ] 定稿 `T1–T5` 语义清单（`data/checklist_dorm.yaml`）并评估/接入 `agent.py` POMDP 在线信念更新；
-- [ ] 在车机终端执行 `sudo cat /sys/kernel/debug/rknpu/version` 记录 RKNPU 驱动版本，后续完成原地旋转里程计、Nav2 实地建图导航、M260C DOA 与 RKNN 推理验证。
+- [x] 定稿 `T1–T5` 语义清单（`data/checklist_dorm.yaml`）并评估/接入 `agent.py` POMDP 在线信念更新；
+- [x] 在车机终端执行 `sudo cat /sys/kernel/debug/rknpu/version` 记录 RKNPU 驱动版本（`0.9.8`）；
+- [ ] 后续完成原地旋转里程计、Nav2 实地建图导航、M260C DOA 与 RKNN 推理验证。
+
+---
+
+## 2026-11-23（Day 2：RKNPU 版本确认、`T1–T5` 语义解耦清单与 POMDP 在线信念更新落地）
+
+### 1. RKNPU 驱动版本确认
+- 真机执行 `sudo cat /sys/kernel/debug/rknpu/version` 实测确认 RKNPU 驱动版本 **`0.9.8`**，已写入 [profiles/wheeltec_s100_plus.yaml](../profiles/wheeltec_s100_plus.yaml)（`compute.rknpu_driver_version: "0.9.8"`）。
+
+### 2. 宿舍/赛场双清单与 `belief_pomdp` 在线信念更新引擎
+- **语义与场地解耦清单**：新增 [data/checklist_dorm.yaml](../data/checklist_dorm.yaml)（宿舍版）与 [data/checklist_venue.yaml](../data/checklist_venue.yaml)（决赛客厅 / 餐桌 / 卧室三区版），统一冻结 `T1–T5` 语义契约（`floor_obstacles` / `fallen_cup` / `heater_appliance` / `person_lying` / `corridor_passage`），待建图后仅替换 `pose`/`alt_views` 实测坐标。
+- **POMDP 在线信念更新闭环**：
+  - [src/agent/rules.py](../src/agent/rules.py)：新增 `fallen_cup` / `heater_appliance` 正常标签及 `visual_present_ambiguous`（识别观测同构场景的纯视觉存在但不误判为安全）。
+  - [src/agent/fusion.py](../src/agent/fusion.py)：新增 `initial_belief`、`visual_observation_likelihood`、`iot_observation_likelihood`、`human_observation_likelihood`（显式标注 `empirical_observation_likelihood_v1`，遮挡 `>=0.20` 帧保持 `0.50/0.50` 零信息增益，严禁累乘洗白）。
+  - [src/agent/nbv.py](../src/agent/nbv.py)：新增 `score_pomdp_actions`，基于实时后验 `belief` 构造 Bayes 一致性信道，统一按 `EIG / Cost` 动态排序换视角、局部变焦、IoT 查询与语音问询。
+  - [src/agent/agent.py](../src/agent/agent.py) & [scripts/verify_ros2_nav2.py](../scripts/verify_ros2_nav2.py)：所有策略均记录 `belief` 与 `belief_trajectory` 审计轨迹；新增 `--strategy belief_pomdp` 模式，在 `T4`（视觉同构）自动跳过无效绕行直达 `ask_human`、在 `T3` 功率冲突时立即反转报警、在零收益或预算耗尽时理性退出至 `L3_未确认`，原有 `evidence` 与 `fixed_glance` 测试契约全量保持兼容。

@@ -81,6 +81,7 @@ compute:
   cpu: "4x Cortex-A76 + 4x Cortex-A55"
   memory_gb: 8
   npu_tops: 6.0
+  rknpu_driver_version: "0.9.8"          # 2026-11-23 实机 /sys/kernel/debug/rknpu/version 确认
   os: "Ubuntu 22.04"
   ros_distro: "humble"
 
@@ -100,4 +101,4 @@ calibration_tbd:
   - "[已完成静态配准] Astra S depth_align:=true 验证彩色/深度空间配准与 0.4–2.0 m 有效域（待真机动态场景复测）"
   - "[已完成 0.25/0.40 m/s 制动与手柄优先权验收，待补 Nav2 联调] 0.40 m/s 停稳滑行 7.9–9.3 cm / 0.559 s；PS2 手柄硬件抢占锁定生效；待实测 Nav2 vx_max<=0.40 全链路"
   - "实测 M260C 唤醒词与 /awake_angle DOA 360° 转向偏差"
-  - "检查 RKNPU 版本、安装 rknn-toolkit-lite2 并实测 .rknn INT8 端侧推理耗时"
+  - "[已记录 RKNPU 驱动版本 0.9.8] 安装 rknn-toolkit-lite2 并实测 .rknn INT8 端侧推理耗时"

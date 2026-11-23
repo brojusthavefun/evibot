@@ -59,7 +59,30 @@ def normal_label(label, item, scene_graph=None):
         return (scene_graph or {}).get("status") in ("normal", "clear")
     if target == "front_door" and label == "door_closed":
         return (scene_graph or {}).get("door_state") == "closed_and_locked"
+    if target == "fallen_cup" and label in ("cup_dry", "cup_empty"):
+        return (scene_graph or {}).get("status") in (None, "normal", "clear")
+    if target == "heater_appliance" and label in ("power_off", "appliance_off"):
+        return (scene_graph or {}).get("status") in (None, "normal", "clear")
     return target == "gas_stove" and label == "knob_off"
+
+
+_AMBIGUOUS_HAZARD_LABELS = frozenset(
+    ("abnormal", "hazard", "blocked", "water_spill", "spill", "smoke", "flame", "fall_confirmed", "power_on")
+)
+
+
+def visual_present_ambiguous(obs, item, min_confidence=MIN_VISUAL_CONFIDENCE):
+    """True when target presence is clearly seen yet visual appearance alone cannot prove safety."""
+    pomdp_cfg = item.get("pomdp") if isinstance(item, dict) else None
+    allows_aliasing = (
+        isinstance(pomdp_cfg, dict) and pomdp_cfg.get("visual_disambiguates") is False
+    ) or item.get("target_id") == "person_lying"
+    if not allows_aliasing or not observation_quality(obs, min_confidence):
+        return False
+    sg_status = (obs.scene_graph or {}).get("status")
+    if sg_status in ("alarm", "hazard", "emergency", "fall_confirmed", "abnormal"):
+        return False
+    return not any(det.label.lower() in _AMBIGUOUS_HAZARD_LABELS for det in obs.detections)
 
 
 def observation_normal(obs, item, min_confidence=MIN_VISUAL_CONFIDENCE):

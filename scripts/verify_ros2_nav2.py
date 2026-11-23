@@ -122,7 +122,7 @@ def run_agent(claw: Ros2RobotClaw, args: argparse.Namespace) -> int:
 
     agent_profile = {
         **claw.profile,
-        "inspection_strategy": "evidence",
+        "inspection_strategy": args.strategy,
         "algorithm": {},
     }
     records = EvidenceAgent(claw, agent_profile, checklist).run()
@@ -153,7 +153,13 @@ def build_parser() -> argparse.ArgumentParser:
         default=WORKSPACE_ROOT / "data/checklist_12.yaml",
         help="agent 模式巡检清单 YAML",
     )
-    parser.add_argument("--item-id", default=None, help="agent 模式仅运行指定巡检项 (如 A1)")
+    parser.add_argument("--item-id", default=None, help="agent 模式仅运行指定巡检项 (如 A1/T1)")
+    parser.add_argument(
+        "--strategy",
+        choices=["evidence", "belief_pomdp", "fixed_glance"],
+        default="evidence",
+        help="agent 模式决策策略",
+    )
     parser.add_argument("--evidence-log", type=Path, default=None, help="证据落盘 JSONL 路径")
     return parser
 
