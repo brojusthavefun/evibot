@@ -74,7 +74,8 @@
 - [x] 完成 `0.25 / 0.40 m/s` 真实刹车停稳距离（`7.9–9.3 cm` / `0.559 s`）、直行里程计精度（`< 1%`）与 PS2 手柄硬件优先权验收；
 - [x] 定稿 `T1–T5` 语义清单（`data/checklist_dorm.yaml`）并评估/接入 `agent.py` POMDP 在线信念更新；
 - [x] 在车机终端执行 `sudo cat /sys/kernel/debug/rknpu/version` 记录 RKNPU 驱动版本（`0.9.8`）；
-- [ ] 后续完成原地旋转里程计、Nav2 实地建图导航、M260C DOA 与 RKNN 推理验证。
+- [x] 在车机安装 `rknn-toolkit-lite2==2.3.2` 与 `/usr/lib/librknnrt.so`（`2.3.2`）并跑通官方 `resnet18_for_rk3588.rknn` 实机 NPU 推理（G2 官方样例门槛前置闭环）；
+- [ ] 后续完成原地旋转里程计、Nav2 实地建图导航、M260C DOA 与自训 YOLO `.rknn` 推理验证。
 
 ---
 
@@ -90,3 +91,10 @@
   - [src/agent/fusion.py](../src/agent/fusion.py)：新增 `initial_belief`、`visual_observation_likelihood`、`iot_observation_likelihood`、`human_observation_likelihood`（显式标注 `empirical_observation_likelihood_v1`，遮挡 `>=0.20` 帧保持 `0.50/0.50` 零信息增益，严禁累乘洗白）。
   - [src/agent/nbv.py](../src/agent/nbv.py)：新增 `score_pomdp_actions`，基于实时后验 `belief` 构造 Bayes 一致性信道，统一按 `EIG / Cost` 动态排序换视角、局部变焦、IoT 查询与语音问询。
   - [src/agent/agent.py](../src/agent/agent.py) & [scripts/verify_ros2_nav2.py](../scripts/verify_ros2_nav2.py)：所有策略均记录 `belief` 与 `belief_trajectory` 审计轨迹；新增 `--strategy belief_pomdp` 模式，在 `T4`（视觉同构）自动跳过无效绕行直达 `ask_human`、在 `T3` 功率冲突时立即反转报警、在零收益或预算耗尽时理性退出至 `L3_未确认`，原有 `evidence` 与 `fixed_glance` 测试契约全量保持兼容。
+
+### 3. RK3588S NPU 运行时落地与官方样例真实推理（G2 前置闭环）
+- **运行时安装（保留系统 ROS 2 依赖版本）**：车机用户态安装 `rknn-toolkit-lite2==2.3.2` + `ruamel.yaml==0.19.1`（保留 `numpy==1.21.5` 与 `cv2==4.5.4`），并在 `/usr/lib/librknnrt.so` 部署官方 `v2.3.2` `aarch64` 运行库（`7,726,232` 字节）。
+- **官方 `resnet18_for_rk3588.rknn` 真实 NPU 推理与测速**：
+  - `test.py` 输出与官方 `README.md` 期望完全一致：`[812] score:0.999680 class:"space shuttle"`（Top-2 `[404] airliner 0.000249`），运行时日志确认 `librknnrt version: 2.3.2` 与内核 `RKNN Driver Information, version: 0.9.8` 匹配；
+  - 预热 5 帧后连续 30 帧真实推理：`load_ms = 10.24 ms`，`init_ms = 82.66 ms`，单帧推理 **`p50 = 4.22 ms`**、**`p95 = 4.85 ms`**（`min = 4.05 ms`、`max = 4.91 ms`）；
+  - [src/robotclaw/rknn_vision.py](../src/robotclaw/rknn_vision.py) 实机联调确认 `is_rknn_runtime_available() == True` 且 `RknnVisionBackend.initialize() == True`（`err=None`）。
