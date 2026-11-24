@@ -98,7 +98,7 @@ def run_smoke(claw: Ros2RobotClaw, args: argparse.Namespace) -> int:
         if not move_res.reached:
             return 2
 
-    obs = claw.observe(args.target, dwell_ms=200)
+    obs = claw.observe(args.target, dwell_ms=650)
     print(f"[Observe] {obs}")
     if obs.is_valid and obs.detections:
         zoom = claw.zoom_in(obs.detections[0].bbox, level=2.0)
