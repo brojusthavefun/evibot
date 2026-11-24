@@ -21,11 +21,11 @@
   name: "餐桌旁倾倒一次性水杯"
   room: "dorm_floor"
   target_id: "fallen_cup"
-  coord_status: "placeholder_pending_slam_map"
-  pose: { x: 1.10, y: -0.35, theta: -0.45 }
+  coord_status: "amcl_calibrated"
+  pose: { x: 1.053, y: 0.111, theta: 1.250 }
   alt_views:
-    - { pose: { x: 1.45, y: 0.15, theta: -0.85 }, label: "cup_side_left" }
-    - { pose: { x: 1.45, y: -0.75, theta: 0.45 }, label: "cup_side_right" }
+    - { pose: { x: 0.900, y: 0.250, theta: 0.950 }, label: "cup_side_left" }
+    - { pose: { x: 1.050, y: -0.150, theta: 1.450 }, label: "cup_side_right" }
   cross_sources: []
   min_level: "L1_抵近"
   pomdp:
