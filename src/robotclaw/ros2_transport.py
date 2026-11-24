@@ -10,6 +10,7 @@ ROS 2 Humble (rclpy + Nav2) 传输层抽象与可注入实现。
 from abc import ABC, abstractmethod
 import importlib.util
 import math
+import os
 import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
@@ -299,7 +300,7 @@ class RclpyNav2Transport(Ros2Transport):
         import rclpy
         from rclpy.action import ActionClient
         from rclpy.executors import SingleThreadedExecutor
-        from rclpy.qos import QoSProfile, qos_profile_sensor_data
+        from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
         from action_msgs.msg import GoalStatus
         from geometry_msgs.msg import PoseWithCovarianceStamped, Twist
         from nav2_msgs.action import NavigateToPose
@@ -321,7 +322,12 @@ class RclpyNav2Transport(Ros2Transport):
             rclpy.init(args=None)
             self._owns_rclpy_init = True
 
-        self._node = rclpy.create_node(self.node_name)
+        effective_name = (
+            f"{self.node_name}_{os.getpid()}"
+            if self.node_name == "evibot_ros2_claw"
+            else self.node_name
+        )
+        self._node = rclpy.create_node(effective_name)
         self._cmd_vel_pub = self._node.create_publisher(Twist, self.topics["cmd_vel"], 10)
         if SpeedLimit is not None and self.topics.get("speed_limit"):
             self._speed_limit_pub = self._node.create_publisher(
@@ -330,6 +336,12 @@ class RclpyNav2Transport(Ros2Transport):
         self._nav_client = ActionClient(self._node, NavigateToPose, self.topics["nav2_action"])
 
         latest_reliable_qos = QoSProfile(depth=1)
+        amcl_latched_qos = QoSProfile(
+            depth=1,
+            durability=DurabilityPolicy.TRANSIENT_LOCAL,
+            reliability=ReliabilityPolicy.RELIABLE,
+            history=HistoryPolicy.KEEP_LAST,
+        )
         latest_sensor_qos = QoSProfile(
             depth=1,
             reliability=qos_profile_sensor_data.reliability,
@@ -339,7 +351,7 @@ class RclpyNav2Transport(Ros2Transport):
         self._node.create_subscription(Odometry, self.topics["odom"], self._on_odom, latest_reliable_qos)
         if self.topics.get("amcl_pose"):
             self._node.create_subscription(
-                PoseWithCovarianceStamped, self.topics["amcl_pose"], self._on_amcl_pose, latest_reliable_qos
+                PoseWithCovarianceStamped, self.topics["amcl_pose"], self._on_amcl_pose, amcl_latched_qos
             )
         self._node.create_subscription(
             LaserScan, self.topics["scan"], self._on_scan, latest_sensor_qos
@@ -549,7 +561,7 @@ class RclpyNav2Transport(Ros2Transport):
         goal_msg.pose.pose.orientation.w = qw
 
         send_future = self._nav_client.send_goal_async(goal_msg)
-        if not self._wait_future(send_future, timeout_s=5.0):
+        if not self._wait_future(send_future, timeout_s=8.0):
             return False, "nav2_goal_send_timeout"
 
         goal_handle = send_future.result()

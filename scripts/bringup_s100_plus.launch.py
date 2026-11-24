@@ -14,7 +14,7 @@ from pathlib import Path
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PythonExpression
@@ -24,6 +24,8 @@ from launch_ros.descriptions import ComposableNode
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_NAV2_PARAMS = str(REPO_ROOT / "config" / "s100_plus_nav2_params.yaml")
+DEFAULT_EKF_PARAMS = str(REPO_ROOT / "config" / "s100_plus_ekf.yaml")
+IMU_BIAS_FILTER_SCRIPT = str(REPO_ROOT / "scripts" / "imu_bias_filter.py")
 
 
 def _load_astra_aligned_params(astra_dir: str) -> dict:
@@ -65,13 +67,20 @@ def generate_launch_description():
         DeclareLaunchArgument("map", default_value=default_map),
         DeclareLaunchArgument("params_file", default_value=DEFAULT_NAV2_PARAMS),
 
-        # 1. Base chassis serial + EKF (/odom -> /odom_combined, /PowerVoltage)
+        # 1. Base chassis serial + adaptive ZUPT IMU filter + EKF (/odom -> /odom_combined, /PowerVoltage)
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(turn_on_launch, "base_serial.launch.py")),
         ),
-        IncludeLaunchDescription(
-            PythonLaunchDescriptionSource(os.path.join(turn_on_launch, "wheeltec_ekf.launch.py")),
-            launch_arguments={"carto_slam": carto_slam}.items(),
+        ExecuteProcess(
+            cmd=["python3", IMU_BIAS_FILTER_SCRIPT],
+            output="screen",
+        ),
+        Node(
+            package="robot_localization",
+            executable="ekf_node",
+            name="ekf_filter_node",
+            parameters=[DEFAULT_EKF_PARAMS],
+            remappings=[("/odometry/filtered", "odom_combined")],
         ),
         Node(
             package="imu_filter_madgwick",
