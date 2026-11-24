@@ -38,7 +38,7 @@ from src.robotclaw.interface import (
 )
 from src.robotclaw.profile_loader import extract_safety_limits, load_capability_profile
 from src.robotclaw.rknn_vision import RknnVisionBackend, compute_laplacian_sharpness, crop_normalized_roi
-from src.robotclaw.ros2_claw import Ros2RobotClaw
+from src.robotclaw.ros2_claw import Ros2RobotClaw, _compute_file_sha256
 from src.robotclaw.ros2_transport import ROS2_AVAILABLE, RclpyNav2Transport
 
 
@@ -60,7 +60,15 @@ def _summarize_rgbd(claw: Ros2RobotClaw) -> None:
         return
     rgb_shape = getattr(rgbd.rgb, "shape", None)
     depth_shape = getattr(rgbd.depth, "shape", None)
-    print(f"[RGB-D] rgb_shape={rgb_shape}, encoding={rgbd.encoding}, depth_shape={depth_shape}, frame_id={rgbd.frame_id}")
+    skew_ms = (
+        round((rgbd.timestamp_s - rgbd.depth_timestamp_s) * 1000.0, 2)
+        if rgbd.depth_timestamp_s is not None
+        else None
+    )
+    print(
+        f"[RGB-D] rgb_shape={rgb_shape}, encoding={rgbd.encoding}, depth_shape={depth_shape}, "
+        f"frame_id={rgbd.frame_id}, depth_frame_id={rgbd.depth_frame_id}, skew_ms={skew_ms}"
+    )
     if rgbd.depth is not None:
         assessment = claw.depth_estimator.assess(rgbd.depth)
         print(
@@ -161,6 +169,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="agent 模式决策策略",
     )
     parser.add_argument("--evidence-log", type=Path, default=None, help="证据落盘 JSONL 路径")
+    parser.add_argument("--capture-dir", type=Path, default=None, help="实际取证 RGB/Depth 图片保存目录")
+    parser.add_argument("--map-path", type=Path, default=None, help="当前使用的真实地图 YAML 路径（写入溯源记录）")
     return parser
 
 
@@ -188,11 +198,23 @@ def main(argv: Optional[List[str]] = None) -> int:
         ok = vision.initialize()
         print(f"[Vision] model={args.model_path}, init={ok}, error={vision.last_error}")
 
+    provenance = {
+        "mode": args.mode,
+        "strategy": args.strategy if args.mode == "agent" else "smoke",
+        "profile_path": str(args.profile),
+        "profile_sha256": _compute_file_sha256(args.profile),
+        "map_path": str(args.map_path) if args.map_path is not None else None,
+        "map_sha256": _compute_file_sha256(args.map_path),
+        "checklist_path": str(args.checklist) if args.mode == "agent" else None,
+        "checklist_sha256": _compute_file_sha256(args.checklist) if args.mode == "agent" else None,
+    }
     claw = Ros2RobotClaw(
         profile=profile,
         transport=transport,
         vision_backend=vision,
         evidence_log_path=args.evidence_log,
+        capture_dir=args.capture_dir,
+        provenance=provenance,
     )
     try:
         if args.mode == "agent":

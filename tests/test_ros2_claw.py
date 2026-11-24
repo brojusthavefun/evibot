@@ -604,3 +604,121 @@ def test_rclpy_transport_defers_rgbd_decode_until_read_and_drains_spin_loop(monk
     transport._spin_loop()
     assert spin_timeouts[0] == pytest.approx(0.05)
     assert spin_timeouts[1:] == [0.0] * 16
+
+
+def test_g1_observe_saves_capture_provenance_even_without_model(tmp_path):
+    now = 2000.0
+    frame = RgbdFrame(
+        rgb=_sample_rgb(),
+        depth=[[1.2, 1.3], [1.4, 1.5]],
+        width=4,
+        height=4,
+        timestamp_s=now,
+        frame_id="camera_color_optical_frame",
+        depth_timestamp_s=now - 0.02,
+        depth_frame_id="camera_color_optical_frame",
+    )
+    transport = FakeRos2Transport(ready=True, rgbd_frame=frame)
+    capture_dir = tmp_path / "captures"
+    log_path = tmp_path / "evidence.jsonl"
+    claw = Ros2RobotClaw(
+        transport=transport,
+        vision_backend=RknnVisionBackend(model_path=None),
+        evidence_log_path=log_path,
+        capture_dir=capture_dir,
+        provenance={"map_path": "maps/dorm_map.yaml"},
+        sleep_fn=lambda _: None,
+        clock_fn=lambda: now,
+    )
+    obs = claw.observe("fallen_cup", dwell_ms=0)
+    assert obs.is_valid is False
+    assert obs.error_message == "vision_backend_unavailable"
+    assert "capture" in obs.scene_graph
+    rgb_file = capture_dir / f"{obs.scene_graph['capture']['capture_id']}_rgb.png"
+    assert rgb_file.is_file()
+    assert rgb_file.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+
+    ok = claw.emit_evidence(
+        EvidenceRecord("T2", EvidenceLevel.L3_UNCONFIRMED, ["observe"], 0.0, now, "vision_backend_unavailable")
+    )
+    assert ok is True
+    logged = json.loads(log_path.read_text(encoding="utf-8").strip())
+    assert logged["details"]["capture"]["capture_id"] == obs.scene_graph["capture"]["capture_id"]
+    assert logged["details"]["capture"]["depth_aligned"] is True
+    assert logged["details"]["provenance"]["map_path"] == "maps/dorm_map.yaml"
+
+
+def test_g1_observe_rejects_misaligned_depth_and_stale_pre_move_frame():
+    clock = [100.0]
+    old_frame = RgbdFrame(
+        rgb=_sample_rgb(),
+        depth=[[1.4, 1.4]],
+        timestamp_s=99.5,
+        frame_id="camera_color_optical_frame",
+        depth_timestamp_s=99.5,
+        depth_frame_id="camera_color_optical_frame",
+    )
+    transport = FakeRos2Transport(
+        ready=True,
+        scan_sectors={"front_min_m": 2.0, "left_min_m": 2.0, "right_min_m": 2.0},
+        scan_timestamp_s=100.0,
+        rgbd_frame=old_frame,
+    )
+    claw = Ros2RobotClaw(transport=transport, sleep_fn=lambda _: None, clock_fn=lambda: clock[0])
+    clock[0] = 100.2
+    move_res = claw.move_to(Pose2D(0.5, 0.0, 0.0), mode=NavigationMode.FAST)
+    assert move_res.reached is True
+
+    # Frame captured before move_to finished (99.5 < 100.2) must be rejected as not fresh
+    obs_old = claw.observe("floor_obstacles", dwell_ms=0)
+    assert obs_old.is_valid is False
+    assert obs_old.error_message == "camera_frame_not_fresh"
+
+    # Fresh frame with mismatched depth frame_id must be rejected when depth_align_required=True
+    clock[0] = 101.0
+    transport.rgbd_frame = RgbdFrame(
+        rgb=_sample_rgb(),
+        depth=[[1.4, 1.4]],
+        timestamp_s=100.9,
+        frame_id="camera_color_optical_frame",
+        depth_timestamp_s=100.9,
+        depth_frame_id="camera_depth_optical_frame",
+    )
+    claw.profile = {**claw.profile, "camera": {**(claw.profile.get("camera") or {}), "depth_align_required": True}}
+    obs_misaligned = claw.observe("floor_obstacles", dwell_ms=0)
+    assert obs_misaligned.is_valid is False
+    assert obs_misaligned.error_message == "rgbd_frame_misaligned"
+
+
+def test_save_grouped_rgbd_sample_writes_png_depth_and_manifest(tmp_path):
+    from scripts.capture_rgbd import save_grouped_rgbd_sample
+    from src.robotclaw.backends import DepthSafetyEstimator
+
+    now = 3000.0
+    frame = RgbdFrame(
+        rgb=np.zeros((8, 8, 3), dtype=np.uint8),
+        depth=np.full((8, 8), 1.25, dtype=np.float32),
+        width=8,
+        height=8,
+        timestamp_s=now,
+        frame_id="camera_color_optical_frame",
+        depth_timestamp_s=now - 0.015,
+        depth_frame_id="camera_color_optical_frame",
+    )
+    rec = save_grouped_rgbd_sample(
+        tmp_path,
+        frame,
+        scene="dorm_floor",
+        target="fallen_cup",
+        condition="abnormal",
+        group="g01",
+        seq=1,
+        depth_estimator=DepthSafetyEstimator(0.4, 2.0),
+        pose=Pose2D(1.0, 0.2, 0.0),
+        scan_sectors={"front_min_m": 1.3},
+    )
+    assert rec["depth_aligned"] is True
+    assert rec["depth_min_m"] == pytest.approx(1.25, abs=1e-3)
+    assert (tmp_path / "manifest.jsonl").is_file()
+    assert rec["rgb_path"] and len(open(rec["rgb_path"], "rb").read()) > 20
+    assert rec["depth_path"] and len(open(rec["depth_path"], "rb").read()) > 20

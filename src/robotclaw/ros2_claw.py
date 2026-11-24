@@ -11,11 +11,14 @@ RobotClaw ROS 2 Humble 真机适配器（轮趣 S100 Plus / RK3588）。
 """
 
 from dataclasses import asdict
+import hashlib
 import json
 import math
 from pathlib import Path
+import struct
 import time
 from typing import Any, Callable, Dict, List, Optional, Union
+import zlib
 
 from .backends import (
     AudioInteractionBackend,
@@ -45,6 +48,104 @@ from .rknn_vision import RknnVisionBackend
 from .ros2_transport import FakeRos2Transport, ROS2_AVAILABLE, RclpyNav2Transport, Ros2Transport
 
 
+def _compute_file_sha256(path_like: Optional[Union[str, Path]]) -> Optional[str]:
+    if not path_like:
+        return None
+    path = Path(path_like)
+    if not path.is_file():
+        return None
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _resolve_git_commit(repo_root: Optional[Path] = None) -> Optional[str]:
+    root = repo_root or Path(__file__).resolve().parents[2]
+    head_file = root / ".git" / "HEAD"
+    if not head_file.is_file():
+        return None
+    try:
+        head_text = head_file.read_text(encoding="utf-8").strip()
+        if head_text.startswith("ref:"):
+            ref_path = root / ".git" / head_text.split(":", 1)[1].strip()
+            if ref_path.is_file():
+                return ref_path.read_text(encoding="utf-8").strip()[:12]
+        return head_text[:12] if head_text else None
+    except OSError:
+        return None
+
+
+def _encode_rgb_png_bytes(rgb: Any) -> Optional[bytes]:
+    try:
+        import numpy as np
+    except ImportError:
+        np = None  # type: ignore[assignment]
+
+    if np is not None:
+        arr = np.asarray(rgb)
+        if arr.ndim != 3 or arr.shape[2] < 3 or arr.shape[0] <= 0 or arr.shape[1] <= 0:
+            return None
+        arr = np.ascontiguousarray(arr[:, :, :3], dtype=np.uint8)
+        height, width = int(arr.shape[0]), int(arr.shape[1])
+        try:
+            import cv2
+
+            ok, buf = cv2.imencode(".png", arr[:, :, ::-1])
+            if ok:
+                return buf.tobytes()
+        except ImportError:
+            pass
+        raw_rows = b"".join(b"\x00" + arr[row].tobytes() for row in range(height))
+    else:
+        if not isinstance(rgb, (list, tuple)) or not rgb or not rgb[0]:
+            return None
+        height = len(rgb)
+        width = len(rgb[0])
+        rows = []
+        for row in rgb:
+            buf_row = bytearray(b"\x00")
+            for px in row:
+                buf_row.extend((int(px[0]) & 0xFF, int(px[1]) & 0xFF, int(px[2]) & 0xFF))
+            rows.append(bytes(buf_row))
+        raw_rows = b"".join(rows)
+
+    def _chunk(tag: bytes, data: bytes) -> bytes:
+        crc = zlib.crc32(tag + data) & 0xFFFFFFFF
+        return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", crc)
+
+    ihdr = struct.pack("!IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    idat = zlib.compress(raw_rows, level=6)
+    return b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", idat) + _chunk(b"IEND", b"")
+
+
+def _write_depth_capture(depth: Any, dest_stem: Path) -> Optional[str]:
+    if depth is None:
+        return None
+    try:
+        import numpy as np
+    except ImportError:
+        return None
+    arr = np.asarray(depth, dtype=np.float32)
+    if arr.ndim != 2 or arr.shape[0] <= 0 or arr.shape[1] <= 0:
+        return None
+    try:
+        import cv2
+
+        mm = np.where(np.isfinite(arr) & (arr > 0.0), np.clip(arr * 1000.0, 0.0, 65535.0), 0.0).astype(
+            np.uint16
+        )
+        depth_png = Path(f"{dest_stem}_depth_mm.png")
+        if cv2.imwrite(str(depth_png), mm):
+            return str(depth_png)
+    except ImportError:
+        pass
+    depth_npy = Path(f"{dest_stem}_depth_m.npy")
+    np.save(str(depth_npy), arr)
+    return str(depth_npy)
+
+
 class Ros2RobotClaw(RobotClawInterface):
     """基于 ROS 2 Humble + Nav2 + 可插拔端侧后端的真机执行工具层。"""
 
@@ -57,6 +158,8 @@ class Ros2RobotClaw(RobotClawInterface):
         iot_backend: Optional[IotBackend] = None,
         depth_estimator: Optional[DepthSafetyEstimator] = None,
         evidence_log_path: Optional[Union[str, Path]] = None,
+        capture_dir: Optional[Union[str, Path]] = None,
+        provenance: Optional[Dict[str, Any]] = None,
         max_frame_age_s: float = 1.5,
         max_rgbd_skew_s: float = 0.5,
         max_scan_age_s: float = 1.5,
@@ -94,6 +197,22 @@ class Ros2RobotClaw(RobotClawInterface):
         )
 
         self.evidence_log_path = Path(evidence_log_path) if evidence_log_path is not None else None
+        self.capture_dir = Path(capture_dir) if capture_dir is not None else None
+        model_path = getattr(self.vision_backend, "model_path", None)
+        base_provenance: Dict[str, Any] = {
+            "robot_id": self.limits.robot_id,
+            "calibration_status": self.limits.calibration_status,
+            "git_commit": _resolve_git_commit(),
+            "model_path": str(model_path) if model_path is not None else None,
+            "model_sha256": _compute_file_sha256(model_path),
+        }
+        if isinstance(profile, (str, Path)):
+            base_provenance["profile_path"] = str(profile)
+            base_provenance["profile_sha256"] = _compute_file_sha256(profile)
+        if provenance:
+            for key, value in provenance.items():
+                base_provenance[key] = value
+        self.provenance: Dict[str, Any] = base_provenance
         self.max_frame_age_s = float(max_frame_age_s)
         self.max_rgbd_skew_s = float(max_rgbd_skew_s)
         self.max_scan_age_s = float(max_scan_age_s)
@@ -105,6 +224,9 @@ class Ros2RobotClaw(RobotClawInterface):
         self.current_pose: Pose2D = self.transport.get_latest_pose() or Pose2D(0.0, 0.0, 0.0)
         self.emitted_evidences: List[EvidenceRecord] = []
         self._last_target_name: Optional[str] = None
+        self._last_move_completed_at: Optional[float] = None
+        self._capture_seq: int = 0
+        self._last_capture_meta: Optional[Dict[str, Any]] = None
 
     def _ensure_vision_ready(self) -> bool:
         if self.vision_backend.is_ready():
@@ -252,6 +374,7 @@ class Ros2RobotClaw(RobotClawInterface):
             return True
         finally:
             self.transport.publish_cmd_vel(0.0, 0.0)
+            self._last_move_completed_at = self._clock_fn()
 
     def move_to(self, target_pose: Pose2D, mode: NavigationMode = NavigationMode.CAREFUL) -> MoveResult:
         start = self._clock_fn()
@@ -291,6 +414,7 @@ class Ros2RobotClaw(RobotClawInterface):
             )
         finally:
             self.transport.publish_cmd_vel(0.0, 0.0)
+            self._last_move_completed_at = self._clock_fn()
 
         final_pose = self._sync_pose()
         cost = max(0.0, self._clock_fn() - start)
@@ -300,6 +424,62 @@ class Ros2RobotClaw(RobotClawInterface):
             final_pose=final_pose,
             error_message=error_message,
         )
+
+    def _record_capture(
+        self,
+        target_name: str,
+        frame: Any,
+        depth_assessment: Any,
+        reason: str,
+    ) -> Dict[str, Any]:
+        self._capture_seq += 1
+        ts_str = time.strftime("%Y%m%d_%H%M%S", time.localtime(frame.timestamp_s))
+        safe_target = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in (target_name or "target"))
+        capture_id = f"{safe_target}_{ts_str}_{self._capture_seq:04d}"
+        skew_s = (
+            round(float(frame.timestamp_s - frame.depth_timestamp_s), 6)
+            if frame.depth_timestamp_s is not None
+            else None
+        )
+        depth_aligned = (
+            bool(frame.frame_id and frame.depth_frame_id == frame.frame_id)
+            if frame.depth_frame_id is not None
+            else None
+        )
+        rgb_path_str: Optional[str] = None
+        depth_path_str: Optional[str] = None
+        if self.capture_dir is not None:
+            self.capture_dir.mkdir(parents=True, exist_ok=True)
+            stem = self.capture_dir / capture_id
+            png_bytes = _encode_rgb_png_bytes(frame.rgb)
+            if png_bytes is not None:
+                rgb_file = Path(f"{stem}_rgb.png")
+                rgb_file.write_bytes(png_bytes)
+                rgb_path_str = str(rgb_file)
+            depth_path_str = _write_depth_capture(frame.depth, stem)
+
+        pose = self._sync_pose()
+        meta: Dict[str, Any] = {
+            "capture_id": capture_id,
+            "target": target_name,
+            "reason": reason,
+            "timestamp_s": float(frame.timestamp_s),
+            "depth_timestamp_s": float(frame.depth_timestamp_s) if frame.depth_timestamp_s is not None else None,
+            "rgbd_skew_s": skew_s,
+            "rgb_frame_id": frame.frame_id,
+            "depth_frame_id": frame.depth_frame_id,
+            "depth_aligned": depth_aligned,
+            "rgb_path": rgb_path_str,
+            "depth_path": depth_path_str,
+            "pose": asdict(pose),
+            "provenance": dict(self.provenance),
+        }
+        if depth_assessment is not None:
+            meta["depth_min_m"] = depth_assessment.min_distance_m
+            meta["depth_valid_ratio"] = round(float(depth_assessment.valid_ratio), 4)
+            meta["depth_occlusion"] = round(float(depth_assessment.estimated_occlusion), 4)
+        self._last_capture_meta = meta
+        return meta
 
     def observe(self, target_name: str, dwell_ms: int = 500) -> ObserveResult:
         self._last_target_name = target_name
@@ -316,6 +496,13 @@ class Ros2RobotClaw(RobotClawInterface):
             )
 
         frame = self.transport.get_latest_rgbd()
+        if self._last_move_completed_at is not None:
+            for _ in range(10):
+                if frame is not None and frame.timestamp_s >= self._last_move_completed_at:
+                    break
+                self._sleep_fn(0.05)
+                frame = self.transport.get_latest_rgbd()
+
         if frame is None:
             return ObserveResult(
                 detections=[],
@@ -323,6 +510,16 @@ class Ros2RobotClaw(RobotClawInterface):
                 occlusion=1.0,
                 is_valid=False,
                 error_message="camera_frame_unavailable",
+            )
+
+        if self._last_move_completed_at is not None and frame.timestamp_s < self._last_move_completed_at:
+            return ObserveResult(
+                detections=[],
+                scene_graph={"target": target_name, "status": "camera_not_fresh"},
+                occlusion=1.0,
+                raw_frame_id=frame.frame_id,
+                is_valid=False,
+                error_message="camera_frame_not_fresh",
             )
 
         now = self._clock_fn()
@@ -338,6 +535,7 @@ class Ros2RobotClaw(RobotClawInterface):
             )
 
         depth_occlusion = None
+        depth_assessment = None
         if frame.depth is not None:
             if frame.depth_timestamp_s is not None:
                 if frame.depth_timestamp_s <= 0.0 or (now - frame.depth_timestamp_s) > self.max_frame_age_s:
@@ -358,13 +556,33 @@ class Ros2RobotClaw(RobotClawInterface):
                         is_valid=False,
                         error_message="rgbd_timestamp_skew",
                     )
-            assessment = self.depth_estimator.assess(frame.depth)
-            depth_occlusion = assessment.estimated_occlusion
+            depth_align_required = bool((self.profile.get("camera") or {}).get("depth_align_required", False))
+            if (
+                depth_align_required
+                and frame.depth_frame_id
+                and frame.frame_id
+                and frame.depth_frame_id != frame.frame_id
+            ):
+                return ObserveResult(
+                    detections=[],
+                    scene_graph={"target": target_name, "status": "rgbd_misaligned"},
+                    occlusion=1.0,
+                    raw_frame_id=frame.frame_id,
+                    is_valid=False,
+                    error_message="rgbd_frame_misaligned",
+                )
+            depth_assessment = self.depth_estimator.assess(frame.depth)
+            depth_occlusion = depth_assessment.estimated_occlusion
+
+        capture_meta = self._record_capture(target_name, frame, depth_assessment, reason="observe")
 
         if not self._ensure_vision_ready():
+            scene_graph: Dict[str, Any] = {"target": target_name, "status": "vision_backend_unavailable"}
+            if self.capture_dir is not None:
+                scene_graph["capture"] = capture_meta
             return ObserveResult(
                 detections=[],
-                scene_graph={"target": target_name, "status": "vision_backend_unavailable"},
+                scene_graph=scene_graph,
                 occlusion=depth_occlusion if depth_occlusion is not None else 1.0,
                 raw_frame_id=frame.frame_id,
                 is_valid=False,
@@ -373,9 +591,12 @@ class Ros2RobotClaw(RobotClawInterface):
 
         output = self.vision_backend.detect(frame, target_name)
         if not output.is_valid:
+            scene_graph = dict(output.scene_graph or {"target": target_name, "status": "vision_invalid"})
+            if self.capture_dir is not None:
+                scene_graph["capture"] = capture_meta
             return ObserveResult(
                 detections=[],
-                scene_graph=output.scene_graph or {"target": target_name, "status": "vision_invalid"},
+                scene_graph=scene_graph,
                 occlusion=1.0,
                 raw_frame_id=frame.frame_id,
                 is_valid=False,
@@ -384,9 +605,12 @@ class Ros2RobotClaw(RobotClawInterface):
 
         occ_candidates = [v for v in (output.occlusion, depth_occlusion) if v is not None]
         occlusion = max(0.0, min(1.0, max(occ_candidates) if occ_candidates else 0.0))
+        scene_graph = dict(output.scene_graph)
+        if self.capture_dir is not None:
+            scene_graph["capture"] = capture_meta
         return ObserveResult(
             detections=output.detections,
-            scene_graph=output.scene_graph,
+            scene_graph=scene_graph,
             occlusion=occlusion,
             raw_frame_id=frame.frame_id,
             is_valid=True,
@@ -483,6 +707,12 @@ class Ros2RobotClaw(RobotClawInterface):
         )
 
     def emit_evidence(self, evidence: EvidenceRecord) -> bool:
+        if evidence.details is None:
+            evidence.details = {}
+        evidence.details.setdefault("provenance", dict(self.provenance))
+        if self._last_capture_meta is not None:
+            evidence.details.setdefault("capture", dict(self._last_capture_meta))
+
         if self.evidence_log_path is not None:
             try:
                 payload = json.dumps(asdict(evidence), ensure_ascii=False, allow_nan=False)

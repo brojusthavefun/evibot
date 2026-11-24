@@ -27,6 +27,17 @@ class TestHumanNormalRules(unittest.TestCase):
             "不太确定，好像没事",
             "有异常",
             "有点不舒服",
+            "不大正常",
+            "不够安全",
+            "不再安全",
+            "不敢说安全",
+            "不觉得正常",
+            "未确认安全",
+            "我没看，应该正常吧",
+            "安全，但我说不清",
+            "杯子倒了，其他正常",
+            "看着不对劲，别以为没事",
+            "哪里安全了",
         ]
         for text in negatives:
             with self.subTest(answer=text):
