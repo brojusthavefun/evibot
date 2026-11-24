@@ -111,3 +111,14 @@
 - **G0-C `slam_toolbox` + Nav2 真机超时取消与启动修复**：
   - 修复两处真机联调暴露的问题：[scripts/bringup_s100_plus.launch.py](../scripts/bringup_s100_plus.launch.py) 用 `PythonExpression` 规范化 `slam` 为 `'True'/'False'`（规避原厂 `bringup_launch.py` 对小写 `true` 报 `NameError`）；[config/s100_plus_nav2_params.yaml](../config/s100_plus_nav2_params.yaml) 补全 `slam_toolbox:` 段（强制 `odom_frame: odom_combined`、`base_frame: base_footprint`），打通 `/map` 与 `map -> odom_combined -> base_footprint` TF 并成功激活 `/bt_navigator`。
   - 真机实跑 `CAREFUL`（`/speed_limit = 0.25 m/s`）`0.95 m` 目标 + `timeout_s = 3.0 s` 超时取消：`ok=False, err='nav2_navigation_timeout'`（`elapsed=3.062 s` 无崩溃），峰值线速度 **`0.252 m/s`**（严格受限），返参前位移 `0.6748 m`、停稳总位移 `0.7314 m`，取消后真实滑行 **`5.66 cm`**、**`0.574 s`** 后 `/odom_combined` 速度完全归零（`vx=-0.000, wz=-0.000`），前方余距 `1.038 m`。
+
+---
+
+## 2026-11-24（音频队员：本地唤醒与云端问答闭环通过）
+
+- 用户确认：厂商第二串口原始录音、第 1 路提取与机器人回放、新现场提问的 Omni 回答、本地唤醒 `data: 1`、唤醒后问答并返回待机的组合流程均通过。USB 单声道近乎静音的问题未记为修复。
+- 实机唤醒日志目录：`/home/wheeltec/evibot/results/audio-day1/wake-20261124_214847-tBWLBe`；其余真实会话日志与分段计时明天回收，不编造重复成功率或延迟数字。
+- 新增独立音频工具、凭据复用和故障留档；源码统一在 `scripts/audio_debug/`。密钥保存在机器人用户目录，录音/离线包不提交 Git。夜间源码整理后的全量回归 **382 passed in 17.46s**。
+- 当前处于“音频单模块闭环通过，待 `ask_human` 当前语义与多源证据接入”阶段；不据此认定 G3/G5 完成。
+- 明日优先：实时 PCM 与本地 VAD 提前结束录音、边接收边播放、长期本地待机及恢复，再推进正常/异常/未知语义与本地 ASR/TTS 评估。用户明确要求随时唤醒，3 轮/60 秒为现阶段测试限制；照片驱动主动询问保留为任务触发入口。
+- 详见[当日音频总结与明日安排](audio_progress_20261124.md)。本记录仅补音频工作，不替队长的导航、视觉或 NPU 验收补勾。

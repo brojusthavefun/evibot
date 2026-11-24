@@ -232,6 +232,8 @@ results/*.jsonl
 results/mock_batch/
 results/audio/
 results/audio-day1/
+results/audio-omni/
+/audio_debug/
 results/analysis_review/
 results/rgbd_captures/
 results/g1_captures/

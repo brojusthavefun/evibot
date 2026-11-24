@@ -20,6 +20,10 @@
 ### 配套开发与实验复核文档
 * 真机纯音频录放音与云端语音转写：[音频第一天操作说明](docs/audio_day1.md)
 * 六麦实机已验证的串口输入与声道转换：[原始音频采集和机器人回放](docs/audio_raw_capture.md)
+* Qwen Omni 单次语音问答与可选图片输入：[接入测试说明](docs/omni_probe.md)
+* 本地唤醒后自动录音、问答并返回待机：[唤醒问答联调](docs/wake_assistant.md)
+* 音频调试工具统一目录：[工具索引](scripts/audio_debug/README.md)
+* 今日音频进度、长期待机与提速安排：[2026-11-24 总结](docs/audio_progress_20261124.md)
 * 音频实机排查结果与后续安排：[2026-11-23 音频工作记录](docs/audio_day1_progress_20261123.md)
 * 纯 Python Mock L0–L3 运行、测试与调试说明：[本地开发指南](docs/local_development.md)
 * 两套策略跑批、CSV 导出与指标分析：[跑批指南](docs/batch_evaluation.md)
