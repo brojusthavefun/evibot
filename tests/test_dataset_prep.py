@@ -1,0 +1,66 @@
+"""Tests for group-wise leak-free YOLO dataset preparation."""
+
+import json
+from pathlib import Path
+
+import yaml
+
+from scripts.prepare_yolo_dataset import load_yolo_classes, prepare_dataset
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_load_yolo_classes_stages():
+    s1 = load_yolo_classes(REPO_ROOT / "config/yolo_classes.yaml", stage="stage1")
+    assert [c["name"] for c in s1] == ["cup_dry", "fallen_cup", "water_spill", "floor_obstacle"]
+    s2 = load_yolo_classes(REPO_ROOT / "config/yolo_classes.yaml", stage="stage2")
+    assert len(s2) == 8
+    assert [c["id"] for c in s2] == list(range(8))
+
+
+def test_prepare_dataset_keeps_all_frames_of_a_group_together(tmp_path):
+    captures_dir = tmp_path / "captures"
+    records = []
+    for g_idx in range(1, 7):
+        group = f"g{g_idx:02d}"
+        target = "fallen_cup" if g_idx % 2 else "floor_obstacles"
+        cond = "normal" if g_idx <= 3 else "abnormal"
+        gdir = captures_dir / f"{group}_{target}_{cond}"
+        gdir.mkdir(parents=True)
+        for seq in range(1, 4):
+            cid = f"{group}_{target}_{cond}_20261124_22000{seq}_{seq:04d}"
+            rgb = gdir / f"{cid}_rgb.png"
+            rgb.write_bytes(b"png")
+            records.append(
+                {
+                    "capture_id": cid,
+                    "group": group,
+                    "scene": "dorm_floor",
+                    "target": target,
+                    "condition": cond,
+                    "rgb_path": f"/remote/path/{cid}_rgb.png",
+                }
+            )
+    manifest = captures_dir / "manifest.jsonl"
+    manifest.write_text("\n".join(json.dumps(r) for r in records) + "\n", encoding="utf-8")
+
+    out_dir = tmp_path / "yolo_ds"
+    summary = prepare_dataset(
+        manifest_path=manifest,
+        classes_yaml=REPO_ROOT / "config/yolo_classes.yaml",
+        out_dir=out_dir,
+        stage="stage1",
+        seed=42,
+        copy_images=True,
+    )
+    assert summary["zero_group_leakage"] is True
+    assert summary["total_groups"] == 6
+    assert summary["total_records"] == 18
+    assert summary["copied_images"] == 18
+    for split in ("train", "val", "test"):
+        assert summary["splits"][split]["count"] >= 3
+        assert len(list((out_dir / "images" / split).glob("*.png"))) == summary["splits"][split]["count"]
+
+    data_yaml = yaml.safe_load((out_dir / "data.yaml").read_text(encoding="utf-8"))
+    assert data_yaml["nc"] == 4
+    assert data_yaml["names"][0] == "cup_dry"
