@@ -19,6 +19,7 @@
 
 ### 配套开发与实验复核文档
 * 真机纯音频录放音与云端语音转写：[音频第一天操作说明](docs/audio_day1.md)
+* 六麦实机已验证的串口输入与声道转换：[原始音频采集和机器人回放](docs/audio_raw_capture.md)
 * 音频实机排查结果与后续安排：[2026-11-23 音频工作记录](docs/audio_day1_progress_20261123.md)
 * 纯 Python Mock L0–L3 运行、测试与调试说明：[本地开发指南](docs/local_development.md)
 * 两套策略跑批、CSV 导出与指标分析：[跑批指南](docs/batch_evaluation.md)

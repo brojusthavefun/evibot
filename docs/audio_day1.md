@@ -4,11 +4,14 @@
 适用机器人：Ubuntu 22.04 / Python 3.10，录音 `L6Microphone`、播放 `Device`。
 实现只使用 Python 标准库，不安装或替换系统 Python 依赖。
 
+**2026-11-24 实机更新：本机已验证的输入路径是厂商第二串口原始采集，提取第 1 路后可在电脑与机器人清楚回放。USB 单声道输入仍近乎静音。请优先按[六麦串口采集与转换说明](audio_raw_capture.md)操作；下文 `record` / `listen` 仍是 ALSA 路径。**
+
 ## 当前交付与验收边界
 
 - `src/robotclaw/audio_io.py`：ALSA 录放音，16 kHz / 单声道 / 16 bit PCM WAV 采集；检查时长、RMS、峰值、削波比例及 SHA256。
 - `src/robotclaw/cloud_asr.py`：Qwen-ASR HTTP 客户端，使用本地 WAV 的 Base64 Data URI，保留原始转写；不重试、不编造置信度。
 - `scripts/audio_day1.py`：独立操作入口，每次录音/转写创建唯一会话目录与 `session.json`。
+- `src/robotclaw/raw_audio.py` 与 `import-raw`：离线归档厂商原始 PCM，提取已选择的单声道，并生成双声道回放副本。
 - `tests/test_audio_day1.py`：不连接声卡、ROS 或云端的边界测试。
 
 自动测试通过不代表真机录放音或真实云端转写通过。真实验收须在下表登记；没有日志和人工听音记录时保持待验证。
@@ -17,7 +20,7 @@
 | --- | --- | --- |
 | 机器人代码与工具枚举 | 已核对 | 2026-11-23 用户终端输出：`169655d`，Python 3.10.12，arecord/aplay 存在，L6Microphone/Device 可枚举 |
 | 本地自动化验证 | 已执行 | Windows 独立开发副本执行新增音频边界测试和原有回归；最终计数见本次交付记录 |
-| 实际录音、扬声器回放 | 待验证 | 录音路径、WAV 检查结果、人工是否听到清楚回放 |
+| 实际录音、扬声器回放 | 串口路径已验证一次；USB 路径未通过 | 2026-11-24 原始录音提取第 1 路后，现场确认电脑及机器人回放清楚；见[记录](audio_raw_capture.md) |
 | 真实云端转写 | 待验证 | 尚未开通 API；后续记录原始录音、转写、request_id 与耗时 |
 | 大模型语义理解与 Agent 接入 | 第二天任务 | 本次只转写，不生成正常/异常结论，不直接转换为 L2 或正常证据 |
 
