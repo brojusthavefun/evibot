@@ -25,6 +25,7 @@ TARGET_NORMAL_LABELS: Dict[str, str] = {
     "gas_stove": "knob_off",
     "corridor_passage": "corridor_passage_clear",
     "floor_obstacles": "floor_obstacles_clear",
+    "fallen_cup": "cup_dry",
     "person_face": "person_face_clear",
     "person_bed": "person_bed_clear",
     "person_sofa": "person_sofa_clear",

@@ -111,3 +111,28 @@
 - **G0-C `slam_toolbox` + Nav2 真机超时取消与启动修复**：
   - 修复两处真机联调暴露的问题：[scripts/bringup_s100_plus.launch.py](../scripts/bringup_s100_plus.launch.py) 用 `PythonExpression` 规范化 `slam` 为 `'True'/'False'`（规避原厂 `bringup_launch.py` 对小写 `true` 报 `NameError`）；[config/s100_plus_nav2_params.yaml](../config/s100_plus_nav2_params.yaml) 补全 `slam_toolbox:` 段（强制 `odom_frame: odom_combined`、`base_frame: base_footprint`），打通 `/map` 与 `map -> odom_combined -> base_footprint` TF 并成功激活 `/bt_navigator`。
   - 真机实跑 `CAREFUL`（`/speed_limit = 0.25 m/s`）`0.95 m` 目标 + `timeout_s = 3.0 s` 超时取消：`ok=False, err='nav2_navigation_timeout'`（`elapsed=3.062 s` 无崩溃），峰值线速度 **`0.252 m/s`**（严格受限），返参前位移 `0.6748 m`、停稳总位移 `0.7314 m`，取消后真实滑行 **`5.66 cm`**、**`0.574 s`** 后 `/odom_combined` 速度完全归零（`vx=-0.000, wz=-0.000`），前方余距 `1.038 m`。
+
+---
+
+## 2026-11-24（Day 3：G1 溯源抓拍、宿舍 SLAM 建图、IMU 零偏 ZUPT 与 11/25 算法方案定案）
+
+### 1. G1 软件前置能力、语音否定边界与成组 RGB-D 采集工具（`7cba06e`）
+- **帧新鲜度、对齐校验与拍照溯源**：
+  - [src/robotclaw/backends.py](../src/robotclaw/backends.py) 与 [src/robotclaw/ros2_transport.py](../src/robotclaw/ros2_transport.py) 为 `RgbdFrame` 新增 `depth_frame_id` 传递；
+  - [src/robotclaw/ros2_claw.py](../src/robotclaw/ros2_claw.py) 新增运动完成时间戳 `_last_move_completed_at` 拦截旧帧（`camera_frame_not_fresh`）、`depth_align_required` 坐标系对齐校验（`rgbd_frame_misaligned`），以及每次取证自动持久化 `_rgb.png` / `_depth_mm.png`（含 `capture_id`、`rgbd_skew_s`、`depth_aligned`、地图/清单/配置 SHA256 与 Git Commit 溯源，无模型时亦落盘原始证据）。
+- **语音否定/含糊边界补强**：[src/agent/rules.py](../src/agent/rules.py) 与 [tests/test_rules_human.py](../tests/test_rules_human.py) 新增 `"不大正常"`、`"不够安全"`、`"不敢说安全"`、`"未确认安全"`、`"说不清"`、`"正常吧"`、`"不对劲"` 等 11 条否定/含糊守卫单测。
+- **成组原始 RGB-D 采集工具**：新增 [scripts/capture_rgbd.py](../scripts/capture_rgbd.py)，支持按 `scene/target/condition/group` 成组采集并写入 `manifest.jsonl`。
+
+### 2. 宿舍真实环境 SLAM 建图与首批原始 RGB-D 采图（真机实测）
+- **建图成果**：在 `slam:=True` 下完成宿舍区真实环境建图并保存 [maps/dorm_map.yaml](../maps/dorm_map.yaml) 与 [maps/dorm_map.pgm](../maps/dorm_map.pgm)（`122 × 95 @ 0.05 m/pix`，`origin: [-3.44, -2.46, 0]`）。
+- **首批成组 RGB-D 样本**：实机采集 4 组共 **12 帧** D2C 对齐原始 RGB-D 样本存放在机载 `~/evibot/results/rgbd_captures/`（已加入 `.gitignore` 避免大文件入库），验证低矮白色拖鞋在 `0.146 m` 高 N10P 雷达下不可见、但可被 Astra S 深度相机稳定测距（`0.559 m` – `1.746 m`）。
+
+### 3. IMU 零偏漂移根因定位与 ZUPT 滤波 + MPPI 调优（`99720af` / `31981a5` / `0ead881` / `8c20893`）
+- **静止漂移根因与 ZUPT 修复**：排查定位漂移发现原厂 `/imu/data_raw` 存在约 `-0.00319 rad/s` 陀螺 Z 轴零偏，导致 EKF（`imu0` 开 `yaw: true`）静止每分钟累积约 `-11°` 偏航并干扰 AMCL；新增 [scripts/imu_bias_filter.py](../scripts/imu_bias_filter.py) 与 [config/s100_plus_ekf.yaml](../config/s100_plus_ekf.yaml)，配合 `/amcl_pose` 的 `TRANSIENT_LOCAL` QoS 修复，实机静止零偏漂移验证 `dyaw = 0.00000`。
+- **RK3588S MPPI 与 `T2` 单点受控到达**：将 MPPI 采样调优为 `600 × 32` 适配 RK3588S 20 Hz 算力、收窄 `GoalAngleCritic.threshold_to_consider: 0.22` 与 `yaw_goal_tolerance: 0.14`；在 `slam:=False`（AMCL）下标定真实 `T2`（`fallen_cup`）坐标 `(1.053, 0.111, 1.320)` 写入 [data/checklist_dorm.yaml](../data/checklist_dorm.yaml)。
+- **G1 受控单点导航取证实跑记录（`0ead881`）**：`verify_ros2_nav2.py --mode smoke --nav-goal 1.053 0.111 1.250` 成功自主导航到达（`reached=True, cost=5.837 s, final_pose=(1.057, 0.123, 0.881)`），获取运动后新帧 `fallen_cup_20261124_210050_0001`（`rgbd_skew_s = -0.007827 s, depth_aligned=True`）并正确记录 `L3_未确认 / vision_backend_unavailable`；随后收紧 `yaw_goal_tolerance` 至 `0.14` 并将到点静止稳帧等待 `dwell_ms` 提至 `650 ms`（`8c20893`），复测时发现底盘受急停复位及电池电压降至 `22.861 V`（7S LiFePO4 欠压区间）影响锁止且机载随后离线，转入离线推进与充电收尾。
+
+### 4. `11/25` 算法配置方案定案、G1 自主巡检预检与视觉类别契约冻结（离线完成）
+- **算法方案与多源边界**：新增 [config/s100_plus_algorithm.yaml](../config/s100_plus_algorithm.yaml) 并在 [src/agent/agent.py](../src/agent/agent.py) 实现 `fusion.mode: "rule_cross"`（不虚构 DS mock 概率 mass，与 DS 冲突分开验收，保留视觉置信度门槛 `0.92`）与 `nbv.mode: "heuristic_pose_cost"`（如实声明为启发式位姿/转向/稳帧代价排序，不冒充已验证实机 EIG）。
+- **G1 自主巡检启动预检守卫**：[scripts/verify_ros2_nav2.py](../scripts/verify_ros2_nav2.py) 默认清单改为 [data/checklist_dorm.yaml](../data/checklist_dorm.yaml) 并新增 `validate_agent_preflight`，在地图、模型、类别、算法溯源、实机标定（拒绝 `placeholder_pending_slam_map` / Gazebo `checklist_12.yaml`）或任一传感器缺失时原地拒发车（返回退出码 `2`）。
+- **视觉正常标签与类别规范**：[src/robotclaw/rknn_vision.py](../src/robotclaw/rknn_vision.py) 补齐 `TARGET_NORMAL_LABELS["fallen_cup"] = "cup_dry"`；新增 [config/yolo_classes.yaml](../config/yolo_classes.yaml) 冻结 Stage-1/Stage-2 类别及按采集批次防相邻帧泄漏划分规则；新增 [tests/test_algorithm_config.py](../tests/test_algorithm_config.py) 覆盖全部新增约束。

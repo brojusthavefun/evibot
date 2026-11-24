@@ -1,0 +1,60 @@
+# EviBot 端侧 YOLO 冻结类别表与分组划分契约（11/25 数据规范基线）
+# 严格对齐 src/agent/rules.py、src/robotclaw/rknn_vision.py 与 scripts/capture_rgbd.py。
+
+schema_version: "yolo_classes_v1"
+
+# 第一阶段优先闭环类（对应 T1 地面散落物 / T2 倾倒水杯，640x480 D2C 对齐 RGB-D）
+stage1_mvp_classes:
+  - id: 0
+    name: "cup_dry"
+    target_id: "fallen_cup"
+    semantic_role: "normal"
+    rules_mapping: "normal_label == True -> 允许满足 T2 L0/L1"
+  - id: 1
+    name: "fallen_cup"
+    target_id: "fallen_cup"
+    semantic_role: "hazard"
+    rules_mapping: "非正常标签 -> 触发 L1/L3 异常或未确认"
+  - id: 2
+    name: "water_spill"
+    target_id: "fallen_cup"
+    semantic_role: "hazard"
+    rules_mapping: "_AMBIGUOUS_HAZARD_LABELS -> 视觉异常/危险"
+  - id: 3
+    name: "floor_obstacle"
+    target_id: "floor_obstacles"
+    semantic_role: "hazard"
+    rules_mapping: "非正常标签 -> 阻止误判通道安全"
+
+# 第二阶段全量 T1-T5 扩展类（待 T3-T5 采样完成后合入重训）
+stage2_full_classes:
+  - id: 4
+    name: "power_off"
+    target_id: "heater_appliance"
+    semantic_role: "normal"
+    rules_mapping: "normal_label == True -> 经 IoT rule_cross 后满足 T3 L2"
+  - id: 5
+    name: "power_on"
+    target_id: "heater_appliance"
+    semantic_role: "hazard"
+    rules_mapping: "_AMBIGUOUS_HAZARD_LABELS -> 视觉冲突告警"
+  - id: 6
+    name: "person_lying"
+    target_id: "person_lying"
+    semantic_role: "ambiguous_presence"
+    rules_mapping: "visual_present_ambiguous -> POMDP/规则跳过绕行直达 ask_human"
+  - id: 7
+    name: "passage_blocked"
+    target_id: "corridor_passage"
+    semantic_role: "hazard"
+    rules_mapping: "非正常标签 -> 与深度遮挡联合收敛"
+
+# 数据分组与防泄漏划分规范（依据 docs/分工清单.md 第 143 行）
+dataset_split_policy:
+  group_key_fields: ["scene", "target", "condition", "group"]
+  ratios:
+    train: 0.70
+    val: 0.15
+    test: 0.15
+  forbid_cross_split_same_group: true
+  notes: "来自 capture_rgbd.py 同一采集批次 (group) 的相邻帧必须整体归入同一个 split，严禁相邻视频帧跨 train/val/test"

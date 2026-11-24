@@ -118,20 +118,100 @@ def run_smoke(claw: Ros2RobotClaw, args: argparse.Namespace) -> int:
     return 0
 
 
+def load_algorithm_config(path: Optional[Path]) -> dict:
+    if path is None or not Path(path).is_file():
+        return {}
+    data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        return {}
+    return {key: data[key] for key in ("algorithm_version", "nbv", "fusion") if key in data}
+
+
+def validate_agent_preflight(
+    *,
+    map_path: Optional[Path],
+    checklist_path: Optional[Path],
+    checklist_items: List[dict],
+    model_path: Optional[Path],
+    class_names: Optional[List[str]],
+    vision_ready: bool,
+    algorithm: dict,
+    pose: object,
+    scan: object,
+    rgbd: object,
+) -> List[str]:
+    """G1 正式自主巡检启动前预检：任一必要配置/标定/模型/传感器不就绪即阻断发车。"""
+    errors: List[str] = []
+    if map_path is None or not Path(map_path).is_file():
+        errors.append("map_path_missing_or_not_found")
+    if checklist_path is None or not Path(checklist_path).is_file():
+        errors.append("checklist_missing_or_not_found")
+    elif Path(checklist_path).name == "checklist_12.yaml":
+        errors.append("gazebo_default_checklist_forbidden")
+    if not checklist_items:
+        errors.append("checklist_items_empty")
+    else:
+        for item in checklist_items:
+            coord_status = str(item.get("coord_status") or "").strip()
+            if coord_status in ("", "placeholder", "placeholder_pending_slam_map"):
+                errors.append(f"uncalibrated_item_pose:{item.get('id', 'unknown')}")
+    if model_path is None or not Path(model_path).is_file():
+        errors.append("model_path_missing_or_not_found")
+    elif not vision_ready:
+        errors.append("vision_backend_not_ready")
+    if not class_names:
+        errors.append("class_names_missing")
+    nbv_cfg = algorithm.get("nbv") if isinstance(algorithm, dict) else None
+    fusion_cfg = algorithm.get("fusion") if isinstance(algorithm, dict) else None
+    if not isinstance(nbv_cfg, dict) or not nbv_cfg or not str(nbv_cfg.get("provenance") or "").strip():
+        errors.append("algorithm_nbv_missing_or_no_provenance")
+    if not isinstance(fusion_cfg, dict) or not fusion_cfg or not str(fusion_cfg.get("provenance") or "").strip():
+        errors.append("algorithm_fusion_missing_or_no_provenance")
+    if pose is None:
+        errors.append("sensor_pose_missing")
+    if scan is None:
+        errors.append("sensor_scan_missing")
+    if rgbd is None or getattr(rgbd, "rgb", None) is None:
+        errors.append("sensor_rgb_missing")
+    elif getattr(rgbd, "depth", None) is None:
+        errors.append("sensor_depth_missing")
+    return errors
+
+
 def run_agent(claw: Ros2RobotClaw, args: argparse.Namespace) -> int:
     _wait_for_sensors(claw.transport, args.wait_s)
     checklist_path = Path(args.checklist)
-    checklist = yaml.safe_load(checklist_path.read_text(encoding="utf-8"))
+    checklist: List[dict] = []
+    if checklist_path.is_file():
+        loaded = yaml.safe_load(checklist_path.read_text(encoding="utf-8"))
+        if isinstance(loaded, list):
+            checklist = loaded
     if args.item_id:
         checklist = [item for item in checklist if item.get("id") == args.item_id]
-        if not checklist:
-            print(f"[Error] checklist 中未找到 item_id={args.item_id!r}", file=sys.stderr)
-            return 1
+
+    class_names = [c.strip() for c in args.class_names.split(",") if c.strip()] or None
+    algorithm = load_algorithm_config(getattr(args, "algorithm_config", None))
+    rgbd = claw.transport.get_latest_rgbd()
+    preflight_errors = validate_agent_preflight(
+        map_path=args.map_path,
+        checklist_path=checklist_path,
+        checklist_items=checklist,
+        model_path=args.model_path,
+        class_names=class_names,
+        vision_ready=claw.vision_backend.is_ready(),
+        algorithm=algorithm,
+        pose=claw.transport.get_latest_pose(),
+        scan=claw.transport.get_latest_scan_sectors(),
+        rgbd=rgbd,
+    )
+    if preflight_errors:
+        print("[Preflight] FAIL: " + "; ".join(preflight_errors), file=sys.stderr)
+        return 2
 
     agent_profile = {
         **claw.profile,
         "inspection_strategy": args.strategy,
-        "algorithm": {},
+        "algorithm": algorithm,
     }
     records = EvidenceAgent(claw, agent_profile, checklist).run()
     print(f"[Agent] 完成 {len(records)} 项巡检：")
@@ -158,8 +238,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--checklist",
         type=Path,
-        default=WORKSPACE_ROOT / "data/checklist_12.yaml",
-        help="agent 模式巡检清单 YAML",
+        default=WORKSPACE_ROOT / "data/checklist_dorm.yaml",
+        help="agent 模式真实地图巡检清单 YAML",
+    )
+    parser.add_argument(
+        "--algorithm-config",
+        type=Path,
+        default=WORKSPACE_ROOT / "config/s100_plus_algorithm.yaml",
+        help="agent 模式算法配置 YAML（nbv / fusion 方案与溯源）",
     )
     parser.add_argument("--item-id", default=None, help="agent 模式仅运行指定巡检项 (如 A1/T1)")
     parser.add_argument(
@@ -207,6 +293,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         "map_sha256": _compute_file_sha256(args.map_path),
         "checklist_path": str(args.checklist) if args.mode == "agent" else None,
         "checklist_sha256": _compute_file_sha256(args.checklist) if args.mode == "agent" else None,
+        "algorithm_config_path": str(args.algorithm_config) if args.mode == "agent" else None,
+        "algorithm_config_sha256": _compute_file_sha256(args.algorithm_config) if args.mode == "agent" else None,
     }
     claw = Ros2RobotClaw(
         profile=profile,

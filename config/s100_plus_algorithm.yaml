@@ -1,0 +1,28 @@
+# S100 Plus 真机算法配置方案（11/25 队长定案版）
+# 依据 docs/分工清单.md 第 125-130 行验收规范：
+# 1. 多源融合明确区分「未校准规则交叉 (rule_cross)」与「可追溯校准 DS (ds)」，
+#    不填入 mock 概率 mass 假装实机标定。
+# 2. 视点选择在真实可见性统计尚未完成前如实声明为「启发式位姿代价优先 (heuristic_pose_cost)」，
+#    不虚构为已验证的 EIG 实机效果。
+
+algorithm_version: "s100_plus_v1_rule_cross_heuristic"
+
+fusion:
+  mode: "rule_cross"
+  calibrated: false
+  provenance: "captain_1125_decision: rule_cross for uncalibrated simulated IoT and M260C speech (no mock DS masses)"
+  conflict_handling: "raw_iot_or_voice_gate_rejection_separate_from_ds"
+  notes: "仅当视觉满足 L2 门槛且无视觉冲突，同时 IoT 未过期/未超限或 M260C 有效肯定应答时升至 L2_交叉；沿用视觉置信度，不做虚构贝叶斯/DS 累加"
+
+nbv:
+  mode: "heuristic_pose_cost"
+  calibrated_eig: false
+  provenance: "captain_1125_decision: heuristic differential-drive travel/yaw/settle cost until empirical alt_view visibility trials finish"
+  cost:
+    alpha: 1.0      # 平移距离权重 (m^-1)
+    beta: 0.5       # 差速原地转向角度权重 (rad^-1)
+    gamma: 1.0      # 停稳取帧耗时权重
+    settle_s: 0.65  # 与 verify_ros2_nav2.py dwell_ms=650 对齐
+  view_sources:
+    T2: "amcl_calibrated on maps/dorm_map.yaml (2026-11-24)"
+    T1_T3_T4_T5: "placeholder_pending_slam_map (blocked by preflight until AMCL calibrated)"

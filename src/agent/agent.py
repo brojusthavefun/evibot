@@ -196,6 +196,34 @@ class EvidenceAgent:
             self._reasons.append("nbv_configuration_missing")
             return None
         try:
+            mode = model.get("mode", "eig_predicted")
+            if mode == "heuristic_pose_cost":
+                if not isinstance(model.get("provenance"), str) or not model["provenance"].strip():
+                    raise ValueError("NBV parameter provenance is required")
+                scores = [
+                    {
+                        "view_id": view_id,
+                        "information_gain": None,
+                        "cost": nbv.action_cost(self._current_pose, Pose2D(**view["pose"]), model["cost"]),
+                        "score": None,
+                    }
+                    for view_id, view in remaining
+                ]
+                for entry in scores:
+                    entry["score"] = 1.0 / entry["cost"]
+                best = min(scores, key=lambda entry: entry["cost"])
+                decision = {
+                    "round": self._approach_attempts + 1,
+                    "mode": "heuristic_pose_cost",
+                    "calibrated_eig": False,
+                    "scores": scores,
+                    "provenance": model["provenance"],
+                    "selected_view": best["view_id"],
+                }
+                self._nbv_decisions.append(decision)
+                return next(pair for pair in remaining if pair[0] == best["view_id"])
+            if mode != "eig_predicted":
+                raise ValueError("Unknown NBV mode: " + str(mode))
             scores = nbv.score_views(self._current_pose, remaining, model, self._approach_attempts)
         except (ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
             self._reasons.append("nbv_configuration_invalid")
@@ -321,6 +349,37 @@ class EvidenceAgent:
         if supported and not unresolved:
             if "algorithm" in self.profile and "fusion" in self.algorithm:
                 model = self.algorithm.get("fusion")
+                fusion_mode = model.get("mode", "ds") if isinstance(model, dict) else None
+                if fusion_mode == "rule_cross":
+                    provenance = model.get("provenance")
+                    if not isinstance(provenance, str) or not provenance.strip():
+                        self._fusion_result = {"status": "configuration_invalid",
+                                               "error": "Fusion calibration provenance is required"}
+                        self._reasons.append("fusion_configuration_invalid")
+                        return False
+                    self._fusion_result = {
+                        "status": "ok",
+                        "mode": "rule_cross",
+                        "calibrated": False,
+                        "confidence": confidence,
+                        "sources": list(supported),
+                        "provenance": provenance,
+                    }
+                    if confidence < rules.MIN_L2_CONFIDENCE:
+                        self._reasons.append("visual_confidence_below_l2")
+                        return False
+                    self._finish(
+                        item,
+                        EvidenceLevel.L2_CROSS,
+                        confidence,
+                        "视觉正常证据与多模态规则交叉核验一致（rule_cross 未做概率融合: " + ", ".join(supported) + "）",
+                    )
+                    return True
+                if fusion_mode != "ds":
+                    self._fusion_result = {"status": "configuration_invalid",
+                                           "error": "Unknown fusion mode: " + str(fusion_mode)}
+                    self._reasons.append("fusion_configuration_invalid")
+                    return False
                 try:
                     self._fusion_result = fusion.fuse_normal_sources(supported, model)
                 except (ValueError, KeyError, TypeError, AttributeError) as exc:
