@@ -26,6 +26,7 @@ class RgbdFrame:
     frame_id: Optional[str] = None
     encoding: str = "rgb8"
     depth_timestamp_s: Optional[float] = None
+    depth_frame_id: Optional[str] = None
 
 
 @dataclass

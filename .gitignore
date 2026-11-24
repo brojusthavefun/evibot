@@ -231,6 +231,10 @@ results/*.png
 results/*.jsonl
 results/mock_batch/
 results/analysis_review/
+results/rgbd_captures/
+results/g1_captures/
+results/**/*.wav
+results/**/*.npy
 
 # Local planning and captain task files (keep local, do not push to GitHub)
 docs/队长_任务说明.md

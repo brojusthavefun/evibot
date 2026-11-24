@@ -641,9 +641,14 @@ class RclpyNav2Transport(Ros2Transport):
         encoding = str(rgb_msg.encoding)
         depth_data = None
         depth_stamp: Optional[float] = None
+        depth_frame_id: Optional[str] = None
         if depth_entry is not None:
             depth_msg, raw_depth_stamp = depth_entry
             depth_stamp = raw_depth_stamp
+            depth_header = getattr(depth_msg, "header", None)
+            raw_depth_fid = getattr(depth_header, "frame_id", None)
+            if raw_depth_fid:
+                depth_frame_id = str(raw_depth_fid)
             if raw_depth_stamp > 0.0 and stamp > 0.0 and abs(stamp - raw_depth_stamp) <= self.max_rgbd_skew_s:
                 depth_data = self._decode_depth_image(depth_msg)
         return RgbdFrame(
@@ -655,6 +660,7 @@ class RclpyNav2Transport(Ros2Transport):
             frame_id=frame_id,
             encoding=encoding,
             depth_timestamp_s=depth_stamp,
+            depth_frame_id=depth_frame_id,
         )
 
     def publish_speed_limit(self, max_linear_mps: float) -> None:
