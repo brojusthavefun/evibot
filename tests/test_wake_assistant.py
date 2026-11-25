@@ -131,6 +131,111 @@ def test_cloud_failure_stops_without_retry_or_claiming_completion(tmp_path):
     assert audit["status"] == "error"
 
 
+def test_phase_timings_use_monotonic_clock_and_exclude_idle_wait(tmp_path):
+    ticks = [100.0]
+
+    def clock():
+        return ticks[0]
+
+    bridge = FakeBridge([trigger(), None], [])
+    wait, record, play = bridge.wait_for_wake, bridge.record, bridge.play
+
+    def delayed_wait(seconds):
+        ticks[0] += 60
+        return wait(seconds)
+
+    def delayed_record(directory, seconds):
+        ticks[0] += 8
+        return record(directory, seconds)
+
+    def delayed_play(path, timeout_s):
+        ticks[0] += 2
+        return play(path, timeout_s)
+
+    def answer(pcm):
+        ticks[0] += 3
+        return result()
+
+    bridge.wait_for_wake, bridge.record, bridge.play = delayed_wait, delayed_record, delayed_play
+    assert wake.run_sessions(bridge, answer, tmp_path, say=lambda t: None, clock=clock) == 0
+    audit = audits(tmp_path)[0]
+    assert audit["timings_ms"] == {"capture_and_import": 8000, "cloud_request": 3000,
+                                   "reply_files": 0, "playback_command": 2000,
+                                   "wake_to_finished": 13000}
+    assert "failed_phase" not in audit
+
+
+def test_failed_cloud_phase_keeps_elapsed_time_without_retry(tmp_path):
+    ticks = [10.0]
+    calls = []
+
+    def fail(pcm):
+        calls.append(1)
+        ticks[0] += 2.5
+        raise omni.ProbeError("authentication_failed")
+
+    assert wake.run_sessions(FakeBridge([trigger()], []), fail, tmp_path,
+                             say=lambda t: None, clock=lambda: ticks[0]) == 2
+    audit = audits(tmp_path)[0]
+    assert calls == [1] and audit["failed_phase"] == "cloud_request"
+    assert audit["timings_ms"]["cloud_request"] == 2500
+    assert audit["timings_ms"]["wake_to_finished"] == 2500
+    assert "playback_command" not in audit["timings_ms"]
+
+
+class VadFakeBridge(FakeBridge):
+    def __init__(self, *args, speech=True, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.speech = speech
+
+    def record(self, directory, seconds):
+        capture = super().record(directory, seconds)
+        capture.update(capture_mode="local_vad", trained_speech_vad=True,
+                       speech_classifier="silero_v6.2_onnx_cpu", stream_matches_saved_capture=True,
+                       capture_timings_ms={"start_request": 20},
+                       endpoint={"reason": "end_silence" if self.speech else "no_speech",
+                                 "speech_confirmed": self.speech})
+        return capture
+
+
+def test_vad_rejects_loud_background_without_cloud_then_rearms(tmp_path):
+    events = []
+    bridge = VadFakeBridge([trigger(), None], events, speech=False, level=2000)
+    assert wake.run_sessions(bridge, lambda pcm: pytest.fail("noise uploaded"), tmp_path,
+                             say=lambda t: None) == 0
+    audit = audits(tmp_path)[0]
+    assert audit["status"] == "skipped_no_speech" and not audit["cloud_attempted"]
+    assert events == ["wait", "record", "wait"]
+
+
+def test_trained_vad_is_primary_for_quiet_speech_and_preserves_phase_timings(tmp_path):
+    bridge = VadFakeBridge([trigger(), None], [], speech=True, level=1)
+    assert wake.run_sessions(bridge, lambda pcm: result(), tmp_path, say=lambda t: None) == 0
+    audit = audits(tmp_path)[0]
+    assert audit["cloud_completed"] and audit["playback_status"] == "command_succeeded"
+    assert "capture_and_import" in audit["timings_ms"] and "cloud_request" in audit["timings_ms"]
+    assert audit["capture_timings_ms"] == {"start_request": 20}
+
+
+@pytest.mark.parametrize("field,value", [("trained_speech_vad", False),
+                                        ("stream_matches_saved_capture", False),
+                                        ("speech_classifier", "energy_rms_baseline_v1")])
+def test_incomplete_vad_provenance_cannot_fall_back_to_energy_and_upload(tmp_path, field, value):
+    bridge = VadFakeBridge([trigger()], [])
+    record = bridge.record
+
+    def invalid(directory, seconds):
+        capture = record(directory, seconds)
+        capture[field] = value
+        return capture
+
+    bridge.record = invalid
+    assert wake.run_sessions(bridge, lambda pcm: pytest.fail("invalid capture uploaded"),
+                             tmp_path, say=lambda t: None) == 2
+    audit = audits(tmp_path)[0]
+    assert audit["error_code"] == "invalid_vad_capture_metadata" and not audit["cloud_attempted"]
+
+
 def test_playback_failure_preserves_cloud_answer_without_repeating_request(tmp_path):
     bridge = FakeBridge([trigger(), trigger()], [])
 

@@ -15,6 +15,12 @@ def main(argv=None):
     parser.add_argument("--output", required=True, type=Path, help="新 .pyz 路径，拒绝覆盖已有文件")
     args = parser.parse_args(argv)
     repo = Path(__file__).resolve().parents[2]
+    # Package metadata is executable build input: AST validation alone is insufficient.
+    try:
+        from .prepare_mic_stream import PACKAGE, validate_manifest
+    except ImportError:
+        from prepare_mic_stream import PACKAGE, validate_manifest
+    validate_manifest(PACKAGE)
     dependency = args.deps.resolve()
     distributions = list(dependency.glob("websocket_client-*.dist-info"))
     if not (dependency / "websocket/__init__.py").is_file() or len(distributions) != 1:
@@ -22,15 +28,26 @@ def main(argv=None):
     sources = {
         "omni_probe.py": repo / "scripts/audio_debug/omni_probe.py",
         "wake_assistant.py": repo / "scripts/audio_debug/wake_assistant.py",
+        "mic_bridge.py": repo / "scripts/audio_debug/mic_bridge.py",
+        "prepare_mic_stream.py": repo / "scripts/audio_debug/prepare_mic_stream.py",
+        "endpoint_probe.py": repo / "scripts/audio_debug/endpoint_probe.py",
+        "live_endpoint_check.py": repo / "scripts/audio_debug/live_endpoint_check.py",
         "src/robotclaw/__init__.py": repo / "src/robotclaw/__init__.py",
         "src/robotclaw/interface.py": repo / "src/robotclaw/interface.py",
         "src/robotclaw/audio_io.py": repo / "src/robotclaw/audio_io.py",
         "src/robotclaw/raw_audio.py": repo / "src/robotclaw/raw_audio.py",
+        "src/robotclaw/speech_endpoint.py": repo / "src/robotclaw/speech_endpoint.py",
+        "src/robotclaw/silero_vad.py": repo / "src/robotclaw/silero_vad.py",
     }
     entries = {name: path.read_bytes() for name, path in sources.items()}
     entries["src/__init__.py"] = b"# Standalone audio package marker.\n"
     entries["__main__.py"] = (
         "import sys\nimport omni_probe\n"
+        "for flag, name in [('--prepare-mic-stream', 'prepare_mic_stream'), "
+        "('--endpoint-check', 'endpoint_probe'), ('--live-endpoint-check', 'live_endpoint_check')]:\n"
+        "    if sys.argv[1:2] == [flag]:\n"
+        "        from importlib import import_module\n"
+        "        raise SystemExit(import_module(name).main(sys.argv[2:]))\n"
         "if sys.argv[1:2] == ['--wake-chat']:\n"
         "    import wake_assistant\n"
         "    raise SystemExit(wake_assistant.main(sys.argv[2:]))\n"
@@ -41,6 +58,7 @@ def main(argv=None):
                 entries[path.relative_to(dependency).as_posix()] = path.read_bytes()
     entries["USAGE.md"] = (repo / "docs/wake_assistant.md").read_bytes()
     entries["CREDENTIALS.md"] = (repo / "docs/omni_probe.md").read_bytes()
+    entries["ENDPOINT.md"] = (repo / "docs/audio_endpoint_check.md").read_bytes()
     for name, data in entries.items():
         if name.endswith(".py"):
             ast.parse(data.decode("utf-8-sig"), feature_version=(3, 10))
