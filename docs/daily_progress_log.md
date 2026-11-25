@@ -140,3 +140,26 @@
 ### 5. 充电期静止采样扩容与防泄漏数据划分工具收尾
 - **正常态样本补齐与回传**：插电充电（`/PowerVoltage` 从 `22.861 V` 回升至 `24.146 V`）期间零轮动补采 `g02_fallen_cup_normal`（5 帧，直立纸杯）与 `g04_floor_obstacles_normal`（5 帧，有桌椅无前景散落物过道），全天累计 **6 组共 22 帧** D2C 对齐 RGB-D 原始样本并已同步回传至本地 `results/rgbd_captures/`。
 - **防泄漏数据集划分脚本**：新增 [scripts/prepare_yolo_dataset.py](../scripts/prepare_yolo_dataset.py) 与 [tests/test_dataset_prep.py](../tests/test_dataset_prep.py)，严格以 `(scene, target, condition, group)` 整组切分 `train/val/test`（`zero_group_leakage: true`）并生成 `data.yaml` 与 `split_manifest.json`；收尾已优雅停机释放车机全部 ROS 进程，次日满电后继续 `T2` 居中复测、`T1/T3/T4/T5` 标定及补充采样。
+
+---
+
+## 2026-11-25（Day 4：运动链路根因排障、`T1–T5` 全点位 `AMCL` 标定与 `G1` 居中验收闭环）
+
+### 1. 手柄正常而 ROS `/cmd_vel` 失效排障与恢复
+- **根因排查**：先用纯串口帧直驱 `/dev/wheeltec_controller` 验证 STM32 C50C 正常响应并运动（`Flag_Stop=1, vx=160 mm/s`），再用独立启动的 `wheeltec_robot_node` 发布 `/cmd_vel` 实测移动 `6.74 cm`，同时捕获 `[RTPS_TRANSPORT_SHM Error] Failed init_port fastrtps_port7411: open_and_lock_file failed`。定位原因为此前多次重启遗留的陈旧 ROS 后台节点与 `/dev/shm/fastrtps_*` 共享内存锁冲突干扰了 DDS 话题投递。
+- **修复验证**：彻底清理残留进程与 `/dev/shm/fastrtps_*` 后用 `setsid -f` 重启干净 `AMCL + Nav2` 定位栈，运动控制恢复正常。
+
+### 2. `3D` 悬空防碰撞实测与 `T1–T5` 全清单 `AMCL` 实测标定
+- **悬空衣物安全刹停实证**：首轮发车执行 `T2` 时，椅子侧垂下的灰色衣物高于 `0.146 m` 单线雷达扫描面（雷达报 `front_min_m = 0.583 m`），Astra S 深度相机在 `0.443 m`（`< 0.50 m` 安全线）实时触发 `safety_aborted:depth_obstacle_too_close:0.44m` 原地刹停，实机验证了单线雷达+深度相机互补防撞红线。
+- **全清单 `T1–T5` `AMCL` 实机标定**：在 `slam:=False`（`maps/dorm_map.yaml`）下完成全部 5 个真实靶标观察位标定并写入 [data/checklist_dorm.yaml](../data/checklist_dorm.yaml)（`coord_status` 全量为 `amcl_calibrated`）及 [config/s100_plus_algorithm.yaml](../config/s100_plus_algorithm.yaml)：
+  - `T1`（过道散落物 `floor_obstacles`）：`(0.119, -0.135, 1.634)`
+  - `T2`（倾倒水杯 `fallen_cup`）：`(0.841, -0.175, 1.312)`
+  - `T3`（带灯排插 `heater_appliance`）：`(-0.669, 0.007, -1.565)`
+  - `T4`（桌面人员 `person_lying`）：`(1.144, 0.045, -1.493)`
+  - `T5`（门口通道 `corridor_passage`）：`(-1.870, -0.413, -2.415)`
+
+### 3. `G1` 自主导航 `T2` 居中稳帧验收与全目标 RGB-D 数据集扩充（`G2` 深度域实测）
+- **G1 自主到达与居中取证闭环**：关停物理手柄后从过道起点 `(0.025, -0.218, -0.117)` 自主发车 `CAREFUL (0.25 m/s)` 导航至 `T2 (0.841, -0.175, 1.312)`，耗时 **`5.182 s`** 到达 `(0.843, -0.163, 1.173)`，`650 ms` 稳帧后终值姿态 `(0.843, -0.164, 1.340)`（航向偏差仅 `1.6°`）；获取新帧 `fallen_cup_20261125_230634_0001`（`rgbd_skew_s = 0.045 s, depth_aligned=True, depth_min_m = 0.845 m, occlusion = 0.0044`），目视确认倒地黄色纸杯清晰居中无模糊。
+- **全目标 RGB-D 采集扩充**：今晚新增 **7 组共 35 帧**对齐 RGB-D（`g05_fallen_cup_abnormal`、`g06_floor_obstacles_abnormal`、`g07_heater_appliance_abnormal` 亮红灯、`g08_heater_appliance_normal` 灭灯、`g09_person_lying_normal`、`g10_corridor_passage_normal`、`g11_fallen_cup_occluded` 含杯口深色水渍 + 拖鞋半遮挡），累计 **13 组 57 帧**已全部回传本地并由 [scripts/prepare_yolo_dataset.py](../scripts/prepare_yolo_dataset.py) 切分完毕（`train=41 / val=8 / test=8, zero_group_leakage=True`）。
+- **Astra S 深度有效域实测（G2）**：基于 13 组实采 16-bit 深度图统计，`0.4–2.0 m` 近中距靶标场景（`g01_fallen_cup`、`g06`、`g07`、`g11`）有效深度占比 `0.455–0.504`（`min = 0.531–0.900 m, p50 = 1.168–1.438 m`）；面向 `> 2.2 m` 远距过道/门口场景（`g01_floor_obstacles`、`g10`）时 `0.4–2.0 m` 有效占比降至 `0.058–0.295` 且出现 `23,121–43,531` 个 `> 4.0 m` 远距拖尾像素（最高 `7.13–9.51 m`），实证将 `DepthSafetyEstimator(0.4, 2.0)` 严格限定在 `0.4–2.0 m` 有效域、超域场景仅作 RGB 识别并标记深度不可用。
+- **安全收尾**：全部车端 ROS 节点与 `/dev/shm/fastrtps_*` 已优雅停机清理。

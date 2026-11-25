@@ -142,8 +142,8 @@ def test_build_vision_output_fallen_cup_clear():
 def test_g1_preflight_blocks_missing_artifacts_and_allows_calibrated_t2(tmp_path):
     dummy_model = tmp_path / "dummy.rknn"
     dummy_model.write_bytes(b"rknn")
-    t2 = _sample_dorm_item("T2")
-    t1 = _sample_dorm_item("T1")
+    all_dorm = [_sample_dorm_item(item_id) for item_id in ("T1", "T2", "T3", "T4", "T5")]
+    placeholder_item = {**all_dorm[0], "id": "T_UNSET", "coord_status": "placeholder_pending_slam_map"}
     algo = _s100_algorithm()
     rgbd = RgbdFrame(
         rgb=[[[0, 0, 0]]],
@@ -157,7 +157,7 @@ def test_g1_preflight_blocks_missing_artifacts_and_allows_calibrated_t2(tmp_path
     ok_errors = validate_agent_preflight(
         map_path=REPO_ROOT / "maps/dorm_map.yaml",
         checklist_path=REPO_ROOT / "data/checklist_dorm.yaml",
-        checklist_items=[t2],
+        checklist_items=all_dorm,
         model_path=dummy_model,
         class_names=["cup_dry", "fallen_cup"],
         vision_ready=True,
@@ -168,11 +168,11 @@ def test_g1_preflight_blocks_missing_artifacts_and_allows_calibrated_t2(tmp_path
     )
     assert ok_errors == []
 
-    # Uncalibrated T1, gazebo checklist_12, missing map/model/sensors/algo must all block
+    # Uncalibrated placeholder item, gazebo checklist_12, missing map/model/sensors/algo must all block
     bad_errors = validate_agent_preflight(
         map_path=None,
         checklist_path=REPO_ROOT / "data/checklist_12.yaml",
-        checklist_items=[t1],
+        checklist_items=[placeholder_item],
         model_path=None,
         class_names=None,
         vision_ready=False,
@@ -183,7 +183,7 @@ def test_g1_preflight_blocks_missing_artifacts_and_allows_calibrated_t2(tmp_path
     )
     assert "map_path_missing_or_not_found" in bad_errors
     assert "gazebo_default_checklist_forbidden" in bad_errors
-    assert "uncalibrated_item_pose:T1" in bad_errors
+    assert "uncalibrated_item_pose:T_UNSET" in bad_errors
     assert "model_path_missing_or_not_found" in bad_errors
     assert "class_names_missing" in bad_errors
     assert "algorithm_nbv_missing_or_no_provenance" in bad_errors

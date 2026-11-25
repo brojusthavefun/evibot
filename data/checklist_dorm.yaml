@@ -7,8 +7,8 @@
   name: "过道地面散落物"
   room: "dorm_corridor"
   target_id: "floor_obstacles"
-  coord_status: "placeholder_pending_slam_map"
-  pose: { x: 0.60, y: 0.00, theta: 0.00 }
+  coord_status: "amcl_calibrated"
+  pose: { x: 0.119, y: -0.135, theta: 1.634 }
   alt_views: []
   cross_sources: []
   min_level: "L0_掠过"
@@ -22,10 +22,10 @@
   room: "dorm_floor"
   target_id: "fallen_cup"
   coord_status: "amcl_calibrated"
-  pose: { x: 1.053, y: 0.111, theta: 1.320 }
+  pose: { x: 0.841, y: -0.175, theta: 1.312 }
   alt_views:
-    - { pose: { x: 0.900, y: 0.250, theta: 0.950 }, label: "cup_side_left" }
-    - { pose: { x: 1.050, y: -0.150, theta: 1.450 }, label: "cup_side_right" }
+    - { pose: { x: 0.720, y: -0.050, theta: 1.050 }, label: "cup_side_left" }
+    - { pose: { x: 0.920, y: -0.250, theta: 1.480 }, label: "cup_side_right" }
   cross_sources: []
   min_level: "L1_抵近"
   pomdp:
@@ -37,10 +37,10 @@
   name: "便携电器/带灯排插功耗交叉"
   room: "dorm_wall_corner"
   target_id: "heater_appliance"
-  coord_status: "placeholder_pending_slam_map"
-  pose: { x: 1.50, y: 0.50, theta: 0.78 }
+  coord_status: "amcl_calibrated"
+  pose: { x: -0.669, y: 0.007, theta: -1.565 }
   alt_views:
-    - { pose: { x: 1.85, y: 0.75, theta: 0.78 }, label: "plug_close_front" }
+    - { pose: { x: -0.664, y: -0.150, theta: -1.563 }, label: "plug_close_front" }
   cross_sources: ["iot_smart_plug_power"]
   min_level: "L2_交叉"
   pomdp:
@@ -52,10 +52,10 @@
   name: "宿舍桌面/卧床人员卧姿核查"
   room: "dorm_desk"
   target_id: "person_lying"
-  coord_status: "placeholder_pending_slam_map"
-  pose: { x: 0.30, y: 0.00, theta: 0.00 }
+  coord_status: "amcl_calibrated"
+  pose: { x: 1.144, y: 0.045, theta: -1.493 }
   alt_views:
-    - { pose: { x: 0.80, y: 0.55, theta: -0.52 }, label: "bed_side_angle" }
+    - { pose: { x: 0.850, y: 0.150, theta: -1.250 }, label: "bed_side_angle" }
   cross_sources: ["ask_human_voice"]
   min_level: "L2_交叉"
   pomdp:
@@ -67,10 +67,10 @@
   name: "通道净空与椅背悬空阻断"
   room: "dorm_doorway"
   target_id: "corridor_passage"
-  coord_status: "placeholder_pending_slam_map"
-  pose: { x: 1.90, y: 0.00, theta: 0.00 }
+  coord_status: "amcl_calibrated"
+  pose: { x: -1.870, y: -0.413, theta: -2.415 }
   alt_views:
-    - { pose: { x: 1.60, y: 0.40, theta: -0.35 }, label: "passage_offset_check" }
+    - { pose: { x: -1.650, y: -0.250, theta: -2.415 }, label: "passage_offset_check" }
   cross_sources: []
   min_level: "L1_抵近"
   pomdp:

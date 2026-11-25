@@ -24,5 +24,8 @@ nbv:
     gamma: 1.0      # 停稳取帧耗时权重
     settle_s: 0.65  # 与 verify_ros2_nav2.py dwell_ms=650 对齐
   view_sources:
-    T2: "amcl_calibrated on maps/dorm_map.yaml (2026-11-24)"
-    T1_T3_T4_T5: "placeholder_pending_slam_map (blocked by preflight until AMCL calibrated)"
+    T1: "amcl_calibrated on maps/dorm_map.yaml (2026-11-25)"
+    T2: "amcl_calibrated on maps/dorm_map.yaml (2026-11-25)"
+    T3: "amcl_calibrated on maps/dorm_map.yaml (2026-11-25)"
+    T4: "amcl_calibrated on maps/dorm_map.yaml (2026-11-25)"
+    T5: "amcl_calibrated on maps/dorm_map.yaml (2026-11-25)"
