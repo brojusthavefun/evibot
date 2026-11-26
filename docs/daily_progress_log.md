@@ -163,3 +163,23 @@
 - **全目标 RGB-D 采集扩充**：今晚新增 **7 组共 35 帧**对齐 RGB-D（`g05_fallen_cup_abnormal`、`g06_floor_obstacles_abnormal`、`g07_heater_appliance_abnormal` 亮红灯、`g08_heater_appliance_normal` 灭灯、`g09_person_lying_normal`、`g10_corridor_passage_normal`、`g11_fallen_cup_occluded` 含杯口深色水渍 + 拖鞋半遮挡），累计 **13 组 57 帧**已全部回传本地并由 [scripts/prepare_yolo_dataset.py](../scripts/prepare_yolo_dataset.py) 切分完毕（`train=41 / val=8 / test=8, zero_group_leakage=True`）。
 - **Astra S 深度有效域实测（G2）**：基于 13 组实采 16-bit 深度图统计，`0.4–2.0 m` 近中距靶标场景（`g01_fallen_cup`、`g06`、`g07`、`g11`）有效深度占比 `0.455–0.504`（`min = 0.531–0.900 m, p50 = 1.168–1.438 m`）；面向 `> 2.2 m` 远距过道/门口场景（`g01_floor_obstacles`、`g10`）时 `0.4–2.0 m` 有效占比降至 `0.058–0.295` 且出现 `23,121–43,531` 个 `> 4.0 m` 远距拖尾像素（最高 `7.13–9.51 m`），实证将 `DepthSafetyEstimator(0.4, 2.0)` 严格限定在 `0.4–2.0 m` 有效域、超域场景仅作 RGB 识别并标记深度不可用。
 - **安全收尾**：全部车端 ROS 节点与 `/dev/shm/fastrtps_*` 已优雅停机清理。
+
+---
+
+## 2026-11-26（Day 5：数据扩采与 142 帧精标、防泄漏分层升级、RTX 4050 首版训练与 ONNX 对齐）
+
+### 1. 排期对齐与数据集工程加固（`9e472fc` / `4325fba` / `9f14af2`）
+- **排期更新**：采纳队员 `delivery_plan_20261125.md` 提案更新 [分工清单.md](分工清单.md)，按 **12 月 3 日晚交付 / 11 月 30 日晚冻结候选版** 倒排推进。
+- **消除增量分裂残留与类别分层失衡**：修复 [scripts/prepare_yolo_dataset.py](../scripts/prepare_yolo_dataset.py) `--copy-images` 重跑时未清旧文件导致 13 张跨集重叠残留的缺陷，新增旁路 `_rgb.txt` 标签同步、未标注样本核查，以及按组内真实标注类别签名分层分配（保证全类别覆盖 `train/val/test` 且 `zero_group_leakage=True`）；新增本地快速标注工具 [scripts/annotate_yolo.py](../scripts/annotate_yolo.py)。
+
+### 2. 真机 RGB-D 扩采（累计 30 组 142 帧）与全量标注
+- **车端补采收齐**：在 `depth_align=true` 下补采 **17 组共 85 帧**（`g12–g16` 纯泼水、`g17–g19` 直立黄杯/黑保温杯、`g20–g21` 倒地与半遮挡远距对照、`g22–g24` 运动鞋/背包/低矮双盒障碍、`g25–g26` 空过道正常负样本、`g27–g28` 堵门与关门 Stage-2 备采），全库达 **30 组 142 帧**并全部回传至本地 `results/rgbd_captures/`，车端 ROS 进程与临时压缩包已全部清理（`ALL_STOPPED`）。
+- **全量人工精标与切分**：完成 **142/142** 张 Stage-1 边界框与明确空背景标注（`unlabeled=0`），按类签名分层切分为 **`train=86 / val=28 / test=28`**（`train`：`cup_dry` 15 / `fallen_cup` 20 / `water_spill` 20 / `floor_obstacle` 66 / 空背景 10；`val`：`5/5/5/15` + 空背景 5；`test`：`10/3/5/20` + 空背景 5）。
+
+### 3. RTX 4050 Stage-1 YOLOv8n 训练、排障迭代与 ONNX 一致性校验（`eb9f179`）
+- **脚本与基线排查（`v1 -> v2`）**：新增 [scripts/train_yolo_stage1.py](../scripts/train_yolo_stage1.py)（训练产出纳入 `.gitignore` `results/yolo_runs/`）。首版 `stage1_v1`（74 轮早停，`val mAP50=0.742` / `test mAP50=0.603`）经逐组盘查发现两处问题：① `g12` 5 帧纯泼水误存为空标签污染了 `water_spill`；② Ultralytics 默认 `erasing=0.4` 擦除了低对比度水渍；③ 初始一致性对比给 `.predict()` 误传了 RGB 顺序导致虚报 `0.0`。
+- **`stage1_v2` 训练与验证实测（`epochs=120`, `amp=False`, `erasing=0.0`, `train_elapsed_s=371.23 s`）**：
+  - **`val`（28 张）**：`mAP50` 由 `0.742` 跃升至 **`0.961`**（`mAP50-95=0.694`，`cup_dry=0.995`、`fallen_cup=0.962`、`water_spill=0.995`、`floor_obstacle=0.892`）；
+  - **独立冻结 `test`（28 张）**：`mAP50` 由 `0.603` 提升至 **`0.779`**（`P=0.958`、`R=0.688`，`cup_dry=0.995`、`fallen_cup=0.995`、`floor_obstacle=0.745`、`water_spill=0.381` 在 `conf>=0.50` 下仍偏保守），5 张空背景 **`0` 误报**；
+  - **ONNX 导出与端侧接口验证**：导出静态 `opset=12` `stage1_v2_yolov8n.onnx`（`(1, 8, 8400)`），通过 [RknnVisionBackend](../src/robotclaw/rknn_vision.py) 在 10 张 `val` 图上与 PyTorch `.pt` 对比实现 **`10/10 (100%)`** Top-1 类别一致（本机 CPU ONNX 延迟 `p50=62.70–66.33 ms`、`p95=85.85–97.26 ms`），并生成仅来自 `train` 集的 50 张 RKNN INT8 校准图清单 `calib_images_train_only.txt`。
+- **全量回归验证**：`E:\evibot_train\.venv\Scripts\python.exe -m pytest -q` 通过 **`280 passed, 34 subtests passed in 22.54s`**。
