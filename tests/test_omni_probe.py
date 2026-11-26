@@ -1,6 +1,7 @@
 """Test protocol ordering, imported audio integrity and failures without cloud calls."""
 
 import base64
+from datetime import datetime, timezone
 import json
 import struct
 import wave
@@ -87,6 +88,40 @@ def test_reply_protocol_commits_audio_and_image_before_requesting_reply():
     assert ws.sent[0]["session"]["turn_detection"] is None
     assert ws.sent[0]["session"]["input_audio_transcription"] is None
     assert ws.closed
+
+
+def test_session_context_converts_utc_to_shanghai_and_supplies_weekday():
+    context = probe.session_context(datetime(2026, 11, 25, 16, 10, tzinfo=timezone.utc))
+    assert context["local_datetime"] == "2026-11-26T00:10:00+08:00"
+    assert context["weekday"] == "星期四" and context["external_tools"] == []
+    assert context["time_source"] == "host_system_clock"
+
+
+def test_naive_context_time_is_not_silently_assigned_a_timezone():
+    with pytest.raises(probe.ProbeError, match="context_time_requires_timezone"):
+        probe.session_context(datetime(2026, 11, 26))
+
+
+def test_each_new_cloud_session_refreshes_date_and_declares_absent_external_tools(monkeypatch):
+    times = iter([datetime(2026, 11, 25, 15, 59, tzinfo=timezone.utc),
+                  datetime(2026, 11, 25, 16, 1, tzinfo=timezone.utc)])
+    context = probe.session_context
+    monkeypatch.setattr(probe, "session_context", lambda: context(next(times)))
+    dates = []
+    for expected in ("2026-11-25", "2026-11-26"):
+        ws = FakeSocket(init_events() + [
+            event("response.audio.delta", delta=base64.b64encode(b"\x01\0").decode()),
+            event("response.audio_transcript.done", transcript="测试回答"),
+            event("response.done", response={"status": "completed"})])
+        result = probe.ask_omni(b"\x01\0", "workspace-test", "test-secret-key",
+                                connector=lambda *args, **kw: ws)
+        instructions = ws.sent[0]["session"]["instructions"]
+        assert expected in instructions and "未接入网络搜索、定位" in instructions
+        assert "不能声称看到了现场" in instructions
+        assert "test-secret-key" not in instructions
+        assert result["context"]["date"] == expected and ws.closed
+        dates.append(result["context"]["date"])
+    assert dates[0] != dates[1]
 
 
 @pytest.mark.parametrize("workspace", ["", "https://example.org", "foo.bar", "bad/host", "bad\nheader", "-bad"])

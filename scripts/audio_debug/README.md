@@ -10,6 +10,14 @@
 | `fresh_audio_check.sh` | 新现场录音与回放，打印后续问答命令 |
 | `wake_word_check.sh` | 仅检查本地 `awake_flag=1` |
 | `start_wake_assistant.sh` | 独立、隔离且有界的唤醒问答联调入口 |
+| `install_voice_service.py` | 预览/安装用户后台服务，拒绝覆盖冲突文件，不隐式启动或启用开机自启 |
+| `camera_only.launch.py` | 独立 Astra 相机组件，复用安装参数并运行时开启 D2C，不启动底盘 |
+| `camera_snapshot.py` | 保存请求后新发布的单张 RGB/JPEG、时间和摘要，不调用云端 |
+| `start_camera_check.sh` | 临时启动纯相机、拍一张照片并关闭自建相机进程组 |
+| `vision_capture.py` | 本轮新照片子进程、时间/路径/摘要核对，隔离相机与音频 Python 依赖 |
+| `start_vision_assistant.sh` | 暂停旧后台语音后使用的静态照片+语音前台联调入口 |
+| `camera_tool.py` | 唯一拍照工具定义及完整工具请求的本地校验 |
+| `start_tool_assistant.sh` | Qwen 原生按需拍照工具联调，普通问题可以直接回答 |
 | `organize_robot_files.py` | 预览/迁移机器人家目录中已知音频调试文件 |
 | `build_release.py` | 从源码与本地依赖生成离线 `.pyz`，拒绝覆盖历史包 |
 | `prepare_mic_stream.py` | 保存厂商原文件并生成独立纯麦克风编译目录 |
@@ -57,3 +65,11 @@ python3 scripts/audio_debug/build_release.py --deps /实际本地依赖目录 --
 打包器不联网、不读取配置，带入依赖许可证、记录源码和程序摘要，并检查 Python 3.10 语法。历史已验收包独立保留；重建成功仅表示打包与离线检查完成。
 
 11 月 25 日后续已完成 `start_wake_assistant.sh overlay目录 VAD资源目录` 的动态录音模式；共用单次 VAD 检查的实时帧、停止与完整性检查，每轮重置检测状态，复用加载的模型。单次 VAD 现场体验及两次问答加一次无语音不调用云端的组合均已通过。前台连续待机、后台服务和开机启动尚未实现，见[收工总结](../../docs/audio_progress_20261125.md)。
+
+11 月 26 日源码增加 `start_wake_assistant.sh --continuous overlay目录 VAD资源目录`：前台连续本地待机、限定错误恢复及关停清理，443 项本地测试通过，真机验证待回收。后台服务与开机启动仍未部署；见[连续待机说明](../../docs/continuous_voice.md)。
+
+后续 V6 现场确认四轮回答、246.82 秒空闲后唤醒、Ctrl+C 停止与串口释放通过。V7 准备了用户后台服务安装器、服务停止顺序与每轮时钟/能力上下文；后台运行、SSH 断开和开机自启仍未验收。更新包操作见[连续待机说明](../../docs/continuous_voice.md)。
+
+后续 V7 修复 WorkingDirectory 后已完成一次后台唤醒问答，用户还确认单张相机照片正常。V8 静态同轮照片问答的操作与验收见[新照片与语音联调](../../docs/voice_vision_check.md)；主动询问、输入转写与业务报告仍在后续步骤。
+
+V8 固定每轮拍照的现场识图已通过。V9 改为模型原生 Function Calling 选择 take_photo，参见[按需工具调用](../../docs/on_demand_camera_tools.md)。巡检主动询问另留[队长接入契约](../../docs/inspection_voice_interface.md)，执行器尚未接通。

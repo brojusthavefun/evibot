@@ -54,10 +54,22 @@ class RosMicBridge:
         # A volatile subscription exists only during idle. Busy-phase wakes are
         # not queued for a later cloud call or replayed after the robot speaks.
         sub = self.node.create_subscription(self.Int8, "/audio_probe/awake_flag", on_wake, 10)
-        deadline = time.monotonic() + timeout_s
+        deadline = None if timeout_s is None else time.monotonic() + timeout_s
+        health_check_at = time.monotonic() + 5
         try:
-            while self.ros.ok() and not observed and time.monotonic() < deadline:
+            while self.ros.ok() and not observed and (deadline is None or time.monotonic() < deadline):
                 self.ros.spin_once(self.node, timeout_sec=0.1)
+                if deadline is None and time.monotonic() >= health_check_at:
+                    driver_pid = getattr(self, "driver_pid", None)
+                    if driver_pid is not None:
+                        try:
+                            os.kill(driver_pid, 0)
+                        except OSError:
+                            raise WakeError("mic_driver_unavailable") from None
+                    if (self.node.count_publishers("/audio_probe/awake_flag") != 1
+                            or not self.client.service_is_ready()):
+                        raise WakeError("mic_driver_unavailable")
+                    health_check_at = time.monotonic() + 5
             return observed[0] if observed else None
         finally:
             self.node.destroy_subscription(sub)
@@ -105,13 +117,18 @@ class RosMicBridge:
                 "capture_request_started_at": requested_at, **asdict(converted)}
 
     def play(self, path, timeout_s):
+        self.playback_diagnostics = {"device": DEFAULT_SPEAKER, "audio_file": Path(path).name}
         try:
             done = subprocess.run(["aplay", "-q", "-D", DEFAULT_SPEAKER, str(path)],
                                   timeout=timeout_s, capture_output=True, check=False)
-        except (OSError, subprocess.TimeoutExpired):
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            self.playback_diagnostics["failure"] = "timeout" if isinstance(exc, subprocess.TimeoutExpired) else "os_error"
             raise WakeError("alsa_playback_failed") from None
         if done.returncode:
+            self.playback_diagnostics.update(failure="nonzero_exit", returncode=done.returncode,
+                                             stderr=(done.stderr or b"")[-2000:].decode("utf-8", errors="replace"))
             raise WakeError("alsa_playback_failed")
+        self.playback_diagnostics = {}
         # Do not re-arm the local wake receiver during the playback tail.
         time.sleep(0.3)
 

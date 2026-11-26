@@ -233,6 +233,7 @@ results/mock_batch/
 results/audio/
 results/audio-day1/
 results/audio-omni/
+results/audio-vision/
 /audio_debug/
 results/analysis_review/
 results/rgbd_captures/

@@ -29,6 +29,9 @@ def main(argv=None):
         "omni_probe.py": repo / "scripts/audio_debug/omni_probe.py",
         "wake_assistant.py": repo / "scripts/audio_debug/wake_assistant.py",
         "mic_bridge.py": repo / "scripts/audio_debug/mic_bridge.py",
+        "vision_capture.py": repo / "scripts/audio_debug/vision_capture.py",
+        "camera_snapshot.py": repo / "scripts/audio_debug/camera_snapshot.py",
+        "camera_tool.py": repo / "scripts/audio_debug/camera_tool.py",
         "prepare_mic_stream.py": repo / "scripts/audio_debug/prepare_mic_stream.py",
         "endpoint_probe.py": repo / "scripts/audio_debug/endpoint_probe.py",
         "live_endpoint_check.py": repo / "scripts/audio_debug/live_endpoint_check.py",
@@ -38,6 +41,7 @@ def main(argv=None):
         "src/robotclaw/raw_audio.py": repo / "src/robotclaw/raw_audio.py",
         "src/robotclaw/speech_endpoint.py": repo / "src/robotclaw/speech_endpoint.py",
         "src/robotclaw/silero_vad.py": repo / "src/robotclaw/silero_vad.py",
+        "src/robotclaw/voice_inquiry.py": repo / "src/robotclaw/voice_inquiry.py",
     }
     entries = {name: path.read_bytes() for name, path in sources.items()}
     entries["src/__init__.py"] = b"# Standalone audio package marker.\n"
@@ -59,6 +63,7 @@ def main(argv=None):
     entries["USAGE.md"] = (repo / "docs/wake_assistant.md").read_bytes()
     entries["CREDENTIALS.md"] = (repo / "docs/omni_probe.md").read_bytes()
     entries["ENDPOINT.md"] = (repo / "docs/audio_endpoint_check.md").read_bytes()
+    entries["CONTINUOUS.md"] = (repo / "docs/continuous_voice.md").read_bytes()
     for name, data in entries.items():
         if name.endswith(".py"):
             ast.parse(data.decode("utf-8-sig"), feature_version=(3, 10))

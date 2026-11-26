@@ -8,6 +8,7 @@ Images: https://help.aliyun.com/zh/model-studio/client-events
 import argparse
 import base64
 import binascii
+from datetime import datetime, timedelta, timezone
 import getpass
 import hashlib
 import io
@@ -26,6 +27,11 @@ import time
 import uuid
 import wave
 
+if __package__:
+    from .camera_tool import CAMERA_TOOL, TOOL_INSTRUCTIONS, validate_call
+else:
+    from camera_tool import CAMERA_TOOL, TOOL_INSTRUCTIONS, validate_call
+
 MODEL = "qwen3.8-omni-flash-realtime"
 MAX_INPUT_BYTES = 2 * 1024 * 1024
 MAX_REPLY_BYTES = 24000 * 2 * 60
@@ -34,6 +40,8 @@ INSTRUCTIONS = (
     "你是EviBot机器人的语音助手。请用简短、自然的中文回答用户录音中的问题，"
     "尽量在三句话内回答。信息不足时说明不确定，不编造。"
     "只有本轮提供图片时才结合图片回答，没有图片时不能声称看到了现场。"
+    "当前未接入网络搜索、定位、网页浏览或机器人动作执行工具。"
+    "不要虚构附近商家或声称已经搜索、打开、播放、移动、执行了操作；需要这些能力时说明尚未接入。"
 )
 
 
@@ -43,6 +51,26 @@ class ProbeError(RuntimeError):
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def session_context(now=None):
+    """Refresh date per cloud request, including after an overnight local idle."""
+    now = datetime.now(timezone.utc) if now is None else now
+    if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
+        raise ProbeError("context_time_requires_timezone")
+    local = now.astimezone(timezone(timedelta(hours=8)))
+    weekdays = ("星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日")
+    return {"schema_version": "session-context-v1", "time_source": "host_system_clock",
+            "timezone": "Asia/Shanghai", "local_datetime": local.isoformat(timespec="seconds"),
+            "date": local.date().isoformat(), "weekday": weekdays[local.weekday()],
+            "external_tools": []}
+
+
+def session_instructions(context):
+    return (INSTRUCTIONS + "应用提供的本次系统时间为 " + context["local_datetime"] +
+            "，" + context["weekday"] + "，时区 Asia/Shanghai。回答今天/现在的日期时间以此为准，"
+            "不要用训练记忆中的日期替换；用户明确讨论历史或假设情境时按其情境回答。"
+            "这是本机系统时钟，不代表已联网校时。")
 
 
 def load_wav(path):
@@ -195,11 +223,13 @@ def resolve_credentials(allow_prompt=True):
 
 
 def ask_omni(pcm, workspace, api_key, image=None, connector=None, timeout_s=90,
-             clock=time.monotonic):
+             clock=time.monotonic, camera_tool=None, on_tool_event=None):
     url = endpoint(workspace)
     validate_api_key(api_key)
     if not math.isfinite(timeout_s) or not 0 < timeout_s <= 120:
         raise ProbeError("timeout_invalid")
+    if image is not None and camera_tool is not None:
+        raise ProbeError("fixed_image_and_camera_tool_are_exclusive")
     if connector is None:
         try:
             import websocket
@@ -210,6 +240,17 @@ def ask_omni(pcm, workspace, api_key, image=None, connector=None, timeout_s=90,
     deadline = started + timeout_s
     ws = None
     events = 0
+    tool_trace = []
+    usage_rounds = []
+
+    def notify_tool(call, status, **extra):
+        item = {**call, "status": status, "elapsed_ms": round((clock()-started)*1000, 3), **extra}
+        tool_trace.append(item)
+        if on_tool_event is not None:
+            try:
+                on_tool_event(item)
+            except Exception:
+                raise ProbeError("camera_tool_audit_failed") from None
 
     def remaining():
         seconds = deadline - clock()
@@ -240,7 +281,16 @@ def ask_omni(pcm, workspace, api_key, image=None, connector=None, timeout_s=90,
             raise ProbeError("invalid_server_event")
         if event["type"] == "error":
             # Server messages may echo request details: do not persist them.
-            raise ProbeError("server_error_check_model_permission_and_workspace")
+            error = ProbeError("server_error_check_model_permission_and_workspace")
+            detail = event.get("error")
+            error.server_detail = {}
+            if isinstance(detail, dict):
+                for key in ("code", "param"):
+                    value = detail.get(key)
+                    if (isinstance(value, str) and len(value) <= 256 and api_key not in value
+                            and re.fullmatch(r"[A-Za-z0-9_.\[\]-]+", value)):
+                        error.server_detail[key] = value
+            raise error
         return event
 
     def wait_for(kind):
@@ -251,9 +301,10 @@ def ask_omni(pcm, workspace, api_key, image=None, connector=None, timeout_s=90,
         ws = connector(url, header=["Authorization: Bearer " + api_key],
                        timeout=min(15, remaining()), redirect_limit=0)
         wait_for("session.created")
-        send({"type": "session.update", "session": {
+        context = session_context()
+        session = {
             "modalities": ["text", "audio"], "turn_detection": None,
-            "input_audio_transcription": None, "instructions": INSTRUCTIONS,
+            "input_audio_transcription": None, "instructions": session_instructions(context),
             "audio": {
                 "input": {"format": {"type": "pcm", "sample_rate": 16000,
                     "sample_format": "s16le", "channels": 1,
@@ -261,7 +312,12 @@ def ask_omni(pcm, workspace, api_key, image=None, connector=None, timeout_s=90,
                 "output": {"voice": "longanlingxin",
                            "format": {"type": "pcm", "sample_rate": 24000}},
             },
-        }})
+        }
+        if camera_tool is not None:
+            context["external_tools"] = ["take_photo"]
+            session["tools"] = [CAMERA_TOOL]
+            session["instructions"] += TOOL_INSTRUCTIONS
+        send({"type": "session.update", "session": session})
         wait_for("session.updated")
         for offset in range(0, len(pcm), 3200):
             send({"type": "input_audio_buffer.append",
@@ -274,10 +330,46 @@ def ask_omni(pcm, workspace, api_key, image=None, connector=None, timeout_s=90,
         send({"type": "response.create"})
         audio = bytearray()
         texts = {"audio_transcript": "", "text": ""}
+        pending_calls = {}
+        executed_calls = set()
+        response_id = None
+
+        def remember_call(payload, incoming_response_id):
+            nonlocal response_id
+            if camera_tool is None:
+                raise ProbeError("unexpected_tool_call")
+            if (not isinstance(incoming_response_id, str) or not incoming_response_id
+                    or response_id is not None and incoming_response_id != response_id):
+                raise ProbeError("camera_tool_response_id_mismatch")
+            response_id = incoming_response_id
+            try:
+                call = validate_call(payload, api_key)
+            except ValueError as exc:
+                raise ProbeError(str(exc)) from None
+            call_id = call["call_id"]
+            if call_id in executed_calls:
+                raise ProbeError("camera_tool_budget_exhausted")
+            if call_id not in pending_calls and pending_calls:
+                raise ProbeError("camera_tool_budget_exhausted")
+            pending_calls[call_id] = call
+
         while True:
             event = receive()
             kind = event["type"]
-            if kind == "response.audio.delta":
+            if kind == "response.created" and camera_tool is not None:
+                created = event.get("response")
+                created_id = created.get("id") if isinstance(created, dict) else None
+                if not isinstance(created_id, str) or not created_id:
+                    raise ProbeError("invalid_response_id")
+                if response_id is not None and created_id != response_id:
+                    raise ProbeError("camera_tool_response_id_mismatch")
+                response_id = created_id
+            elif kind == "response.function_call_arguments.done":
+                remember_call(event, event.get("response_id"))
+            elif (kind == "response.output_item.done" and isinstance(event.get("item"), dict)
+                  and event["item"].get("type") == "function_call"):
+                remember_call(event["item"], event.get("response_id"))
+            elif kind == "response.audio.delta":
                 try:
                     audio.extend(base64.b64decode(event["delta"], validate=True))
                 except (KeyError, TypeError, ValueError, binascii.Error):
@@ -299,15 +391,73 @@ def ask_omni(pcm, workspace, api_key, image=None, connector=None, timeout_s=90,
                 response = event.get("response")
                 if not isinstance(response, dict) or response.get("status") != "completed":
                     raise ProbeError("response_not_completed")
+                if camera_tool is not None and response_id is not None and response.get("id") != response_id:
+                    raise ProbeError("camera_tool_response_id_mismatch")
+                output = response.get("output", [])
+                if not isinstance(output, list):
+                    raise ProbeError("invalid_response_output")
+                for item in output:
+                    if isinstance(item, dict) and item.get("type") == "function_call":
+                        remember_call(item, response.get("id"))
+                usage = response.get("usage", {})
+                usage = usage if isinstance(usage, dict) else {}
+                usage_rounds.append({k: usage[k] for k in ("input_tokens", "output_tokens", "total_tokens")
+                                     if type(usage.get(k)) is int and usage[k] >= 0})
+                if pending_calls:
+                    if executed_calls:
+                        raise ProbeError("camera_tool_budget_exhausted")
+                    call = next(iter(pending_calls.values()))
+                    notify_tool(call, "requested")
+                    # The camera subprocess has a 12s bound. Do not begin a new
+                    # local capture when the connection deadline cannot cover it.
+                    if remaining() < 15:
+                        raise ProbeError("insufficient_time_for_camera_tool")
+                    executed_calls.add(call["call_id"])
+                    notify_tool(call, "started")
+                    try:
+                        photo = camera_tool()
+                    except Exception:
+                        notify_tool(call, "failed", error_code="camera_tool_failed")
+                        raise ProbeError("camera_tool_failed") from None
+                    if (not isinstance(photo, bytes) or not photo.startswith(b"\xff\xd8")
+                            or not photo.endswith(b"\xff\xd9") or len(photo) > 196608):
+                        notify_tool(call, "failed", error_code="camera_tool_image_invalid")
+                        raise ProbeError("camera_tool_image_invalid")
+                    remaining()
+                    notify_tool(call, "captured", image_sha256=digest(photo), image_bytes=len(photo))
+                    send({"type": "conversation.item.create", "item": {
+                        "type": "function_call_output", "call_id": call["call_id"],
+                        "output": json.dumps({"status": "ok", "image_sha256": digest(photo),
+                                              "image_delivery": "next_committed_image"})}})
+                    # Manual image input must be committed with nonempty audio.
+                    # Attach 200ms synthetic silence; do not resend user speech.
+                    carrier = b"\0" * 6400
+                    send({"type": "input_audio_buffer.append",
+                          "audio": base64.b64encode(carrier).decode("ascii")})
+                    send({"type": "input_image_buffer.append",
+                          "image": base64.b64encode(photo).decode("ascii")})
+                    send({"type": "input_audio_buffer.commit"})
+                    wait_for("input_audio_buffer.committed")
+                    notify_tool(call, "submitted", synthetic_carrier_audio_ms=200,
+                                user_audio_resent=False)
+                    pending_calls.clear()
+                    audio.clear()
+                    texts = {"audio_transcript": "", "text": ""}
+                    response_id = None
+                    send({"type": "response.create"})
+                    continue
                 text = (texts["audio_transcript"] or texts["text"]).strip()
                 if not audio or len(audio) % 2 or not text:
                     raise ProbeError("response_missing_text_or_audio")
-                usage = response.get("usage", {})
-                usage = usage if isinstance(usage, dict) else {}
                 return {"pcm": bytes(audio), "text": text.replace(api_key, "[REDACTED]"),
+                        "context": context,
+                        "tool_events": tool_trace,
+                        "tool_decision": "take_photo" if executed_calls else "direct_answer",
+                        "response_count": len(usage_rounds), "usage_by_response": usage_rounds,
                         "elapsed_ms": round((clock() - started) * 1000, 2),
-                        "usage": {k: usage[k] for k in ("input_tokens", "output_tokens", "total_tokens")
-                                  if type(usage.get(k)) is int}}
+                        "usage": {k: sum(u.get(k, 0) for u in usage_rounds)
+                                  for k in ("input_tokens", "output_tokens", "total_tokens")
+                                  if any(k in u for u in usage_rounds)}}
     except ProbeError:
         raise
     except (TimeoutError, socket.timeout):
@@ -413,6 +563,7 @@ def main(argv=None):
         write_wav(directory / "reply-stereo.wav", reply["pcm"], 2)
         (directory / "reply.txt").write_text(reply["text"], encoding="utf-8")
         audit.update(status="answered", reply_text=reply["text"], elapsed_ms=reply["elapsed_ms"],
+                     model_context=reply.get("context", {}),
                      usage=reply["usage"], reply_pcm_sha256=digest(reply["pcm"]),
                      reply_audio={"sample_rate": 24000, "channels": 1,
                                   "duration_s": len(reply["pcm"]) / 48000})
