@@ -64,3 +64,56 @@ def test_prepare_dataset_keeps_all_frames_of_a_group_together(tmp_path):
     data_yaml = yaml.safe_load((out_dir / "data.yaml").read_text(encoding="utf-8"))
     assert data_yaml["nc"] == 4
     assert data_yaml["names"][0] == "cup_dry"
+
+
+def test_prepare_dataset_cleans_stale_splits_and_copies_sidecar_labels(tmp_path):
+    captures_dir = tmp_path / "captures"
+    records = []
+    for g_idx in range(1, 5):
+        group = f"g{g_idx:02d}"
+        target = "fallen_cup"
+        cond = "abnormal"
+        gdir = captures_dir / f"{group}_{target}_{cond}"
+        gdir.mkdir(parents=True)
+        cid = f"{group}_{target}_{cond}_20261124_22000{g_idx}_0001"
+        (gdir / f"{cid}_rgb.png").write_bytes(b"png")
+        if g_idx <= 2:
+            (gdir / f"{cid}_rgb.txt").write_text("1 0.5 0.5 0.2 0.2\n", encoding="utf-8")
+        records.append(
+            {
+                "capture_id": cid,
+                "group": group,
+                "scene": "dorm_floor",
+                "target": target,
+                "condition": cond,
+                "rgb_path": f"/remote/path/{cid}_rgb.png",
+            }
+        )
+    manifest = captures_dir / "manifest.jsonl"
+    manifest.write_text("\n".join(json.dumps(r) for r in records[:3]) + "\n", encoding="utf-8")
+    out_dir = tmp_path / "yolo_ds"
+    prepare_dataset(
+        manifest_path=manifest,
+        classes_yaml=REPO_ROOT / "config/yolo_classes.yaml",
+        out_dir=out_dir,
+        stage="stage1",
+        seed=42,
+        copy_images=True,
+    )
+
+    # 追加第 4 组后重跑：不得残留旧 split 中的历史副本，且 sidecar .txt 应同步到对应 split
+    manifest.write_text("\n".join(json.dumps(r) for r in records) + "\n", encoding="utf-8")
+    summary = prepare_dataset(
+        manifest_path=manifest,
+        classes_yaml=REPO_ROOT / "config/yolo_classes.yaml",
+        out_dir=out_dir,
+        stage="stage1",
+        seed=42,
+        copy_images=True,
+    )
+    all_imgs = [p.name for s in ("train", "val", "test") for p in (out_dir / "images" / s).glob("*.png")]
+    assert len(all_imgs) == 4
+    assert len(set(all_imgs)) == 4
+    assert summary["copied_labels"] == 2
+    assert sum(summary["splits"][s]["labeled_count"] for s in ("train", "val", "test")) == 2
+    assert sum(len(summary["splits"][s]["unlabeled_capture_ids"]) for s in ("train", "val", "test")) == 2

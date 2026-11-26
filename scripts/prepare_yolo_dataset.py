@@ -104,6 +104,14 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _clear_split_files(directory: Path, extensions: Tuple[str, ...]) -> None:
+    if not directory.exists():
+        return
+    for item in directory.iterdir():
+        if item.is_file() and item.suffix.lower() in extensions:
+            item.unlink()
+
+
 def prepare_dataset(
     *,
     manifest_path: Path,
@@ -113,6 +121,7 @@ def prepare_dataset(
     seed: int = 42,
     copy_images: bool = False,
     captures_root: Optional[Path] = None,
+    labels_root: Optional[Path] = None,
 ) -> Dict[str, Any]:
     classes = load_yolo_classes(classes_yaml, stage=stage)
     records = read_manifest(manifest_path)
@@ -123,35 +132,72 @@ def prepare_dataset(
     group_to_split = assign_groups_to_splits(list(grouped.keys()), seed=seed)
     out_dir.mkdir(parents=True, exist_ok=True)
     for split in ("train", "val", "test"):
-        (out_dir / "images" / split).mkdir(parents=True, exist_ok=True)
-        (out_dir / "labels" / split).mkdir(parents=True, exist_ok=True)
+        img_dir = out_dir / "images" / split
+        lbl_dir = out_dir / "labels" / split
+        img_dir.mkdir(parents=True, exist_ok=True)
+        lbl_dir.mkdir(parents=True, exist_ok=True)
+        if copy_images:
+            # 清理历史划分残留文件，防止增量重新划分后同一图像同时留在多个 split 中造成泄漏
+            _clear_split_files(img_dir, (".png", ".jpg", ".jpeg", ".bmp", ".webp"))
+            _clear_split_files(lbl_dir, (".txt",))
 
     splits_detail: Dict[str, Dict[str, Any]] = {
-        split: {"groups": [], "capture_ids": [], "count": 0}
+        split: {
+            "groups": [],
+            "capture_ids": [],
+            "count": 0,
+            "labeled_count": 0,
+            "unlabeled_capture_ids": [],
+        }
         for split in ("train", "val", "test")
     }
     base_dir = captures_root if captures_root is not None else manifest_path.parent
     copied = 0
+    copied_labels = 0
+    split_filenames: Dict[str, set] = {split: set() for split in ("train", "val", "test")}
     for gkey in sorted(grouped):
         split = group_to_split[gkey]
         splits_detail[split]["groups"].append(gkey)
         for rec in grouped[gkey]:
             splits_detail[split]["capture_ids"].append(rec["capture_id"])
             splits_detail[split]["count"] += 1
-            if copy_images and rec.get("rgb_path"):
+            if rec.get("rgb_path"):
                 src_name = Path(str(rec["rgb_path"])).name
+                split_filenames[split].add(src_name)
                 group_subdir = f"{rec['group']}_{rec['target']}_{rec['condition']}"
-                candidate = base_dir / group_subdir / src_name
-                if candidate.is_file():
-                    shutil.copy2(candidate, out_dir / "images" / split / src_name)
-                    copied += 1
+                img_candidate = base_dir / group_subdir / src_name
+                lbl_name = f"{Path(src_name).stem}.txt"
+                lbl_candidates = []
+                if labels_root is not None:
+                    lbl_candidates.append(labels_root / group_subdir / lbl_name)
+                    lbl_candidates.append(labels_root / lbl_name)
+                lbl_candidates.append(base_dir / group_subdir / lbl_name)
+                lbl_src = next((p for p in lbl_candidates if p.is_file()), None)
 
-    # 显式防泄漏断言：三个 split 的组集合必须两两互斥
+                if copy_images and img_candidate.is_file():
+                    shutil.copy2(img_candidate, out_dir / "images" / split / src_name)
+                    copied += 1
+                    if lbl_src is not None:
+                        shutil.copy2(lbl_src, out_dir / "labels" / split / lbl_name)
+                        copied_labels += 1
+                        splits_detail[split]["labeled_count"] += 1
+                    else:
+                        splits_detail[split]["unlabeled_capture_ids"].append(rec["capture_id"])
+                elif lbl_src is not None:
+                    splits_detail[split]["labeled_count"] += 1
+                else:
+                    splits_detail[split]["unlabeled_capture_ids"].append(rec["capture_id"])
+
+    # 显式防泄漏断言：三个 split 的组集合与文件名集合均必须两两互斥
     s_sets = [set(splits_detail[s]["groups"]) for s in ("train", "val", "test")]
+    f_sets = [split_filenames[s] for s in ("train", "val", "test")]
     zero_leakage = (
         not (s_sets[0] & s_sets[1])
         and not (s_sets[0] & s_sets[2])
         and not (s_sets[1] & s_sets[2])
+        and not (f_sets[0] & f_sets[1])
+        and not (f_sets[0] & f_sets[2])
+        and not (f_sets[1] & f_sets[2])
     )
     if not zero_leakage:
         raise RuntimeError("Cross-split group leakage detected")
@@ -176,6 +222,7 @@ def prepare_dataset(
         "total_records": len(records),
         "total_groups": len(grouped),
         "copied_images": copied,
+        "copied_labels": copied_labels,
         "zero_group_leakage": zero_leakage,
         "manifest_sha256": _sha256(manifest_path),
         "classes_sha256": _sha256(classes_yaml),
@@ -208,6 +255,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--stage", choices=["stage1", "stage2"], default="stage1")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--copy-images", action="store_true")
+    parser.add_argument("--labels-root", type=Path, default=None)
     args = parser.parse_args(argv)
 
     summary = prepare_dataset(
@@ -217,10 +265,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         stage=args.stage,
         seed=args.seed,
         copy_images=args.copy_images,
+        labels_root=args.labels_root,
     )
+    unlabeled_total = sum(len(summary["splits"][s]["unlabeled_capture_ids"]) for s in ("train", "val", "test"))
     print(
         f"[Dataset] groups={summary['total_groups']} records={summary['total_records']} "
-        f"copied={summary['copied_images']} train={summary['splits']['train']['count']} "
+        f"copied_img={summary['copied_images']} copied_lbl={summary['copied_labels']} "
+        f"unlabeled={unlabeled_total} train={summary['splits']['train']['count']} "
         f"val={summary['splits']['val']['count']} test={summary['splits']['test']['count']} "
         f"zero_leakage={summary['zero_group_leakage']}"
     )
