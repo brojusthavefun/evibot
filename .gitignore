@@ -234,6 +234,7 @@ results/analysis_review/
 results/rgbd_captures/
 results/g1_captures/
 results/yolo_dataset*/
+results/yolo_runs/
 results/**/*.wav
 results/**/*.npy
 
