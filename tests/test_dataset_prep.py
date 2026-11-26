@@ -117,3 +117,41 @@ def test_prepare_dataset_cleans_stale_splits_and_copies_sidecar_labels(tmp_path)
     assert summary["copied_labels"] == 2
     assert sum(summary["splits"][s]["labeled_count"] for s in ("train", "val", "test")) == 2
     assert sum(len(summary["splits"][s]["unlabeled_capture_ids"]) for s in ("train", "val", "test")) == 2
+
+
+def test_prepare_dataset_stratifies_by_label_signature(tmp_path):
+    captures_dir = tmp_path / "captures"
+    records = []
+    for cls_id, target in ((1, "fallen_cup"), (2, "fallen_cup")):
+        for idx in range(1, 5):
+            group = f"c{cls_id}g{idx:02d}"
+            gdir = captures_dir / f"{group}_{target}_abnormal"
+            gdir.mkdir(parents=True)
+            cid = f"{group}_{target}_abnormal_20261126_12000{idx}_0001"
+            (gdir / f"{cid}_rgb.png").write_bytes(b"png")
+            (gdir / f"{cid}_rgb.txt").write_text(f"{cls_id} 0.5 0.5 0.2 0.2\n", encoding="utf-8")
+            records.append(
+                {
+                    "capture_id": cid,
+                    "group": group,
+                    "scene": "dorm_floor",
+                    "target": target,
+                    "condition": "abnormal",
+                    "rgb_path": f"/remote/path/{cid}_rgb.png",
+                }
+            )
+    manifest = captures_dir / "manifest.jsonl"
+    manifest.write_text("\n".join(json.dumps(r) for r in records) + "\n", encoding="utf-8")
+    out_dir = tmp_path / "yolo_ds"
+    summary = prepare_dataset(
+        manifest_path=manifest,
+        classes_yaml=REPO_ROOT / "config/yolo_classes.yaml",
+        out_dir=out_dir,
+        stage="stage1",
+        seed=42,
+        copy_images=True,
+    )
+    assert summary["zero_group_leakage"] is True
+    for split in ("train", "val", "test"):
+        lbl_texts = [p.read_text(encoding="utf-8").strip()[0] for p in (out_dir / "labels" / split).glob("*.txt")]
+        assert "1" in lbl_texts and "2" in lbl_texts

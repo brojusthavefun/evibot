@@ -104,6 +104,84 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def assign_stratified_groups_to_splits(
+    group_strata: Dict[str, str],
+    ratios: Tuple[float, float, float] = (0.70, 0.15, 0.15),
+    seed: int = 42,
+) -> Dict[str, str]:
+    """按组类别标签分层并整体分配 split，兼顾全类别覆盖与组级零泄漏。"""
+    if not group_strata:
+        return {}
+    buckets: Dict[str, List[str]] = defaultdict(list)
+    for gkey, stratum in sorted(group_strata.items()):
+        buckets[str(stratum)].append(gkey)
+
+    rng = random.Random(seed)
+    r_train, r_val, r_test = ratios
+    if abs((r_train + r_val + r_test) - 1.0) > 1e-6:
+        raise ValueError("Split ratios must sum to 1.0")
+
+    mapping: Dict[str, str] = {}
+    small_groups: List[str] = []
+    for stratum in sorted(buckets):
+        g_list = list(buckets[stratum])
+        rng.shuffle(g_list)
+        n = len(g_list)
+        if n >= 3:
+            n_val = max(1, round(n * r_val))
+            n_test = max(1, round(n * r_test))
+            n_train = max(1, n - n_val - n_test)
+            while n_train + n_val + n_test > n:
+                if n_train > 1:
+                    n_train -= 1
+                elif n_val > 1:
+                    n_val -= 1
+                else:
+                    n_test -= 1
+            idx = 0
+            for split_name, cnt in zip(("train", "val", "test"), (n_train, n_val, n_test)):
+                for _ in range(cnt):
+                    mapping[g_list[idx]] = split_name
+                    idx += 1
+        else:
+            small_groups.extend(g_list)
+
+    if small_groups:
+        # < 3 组的长尾桶优先保留至少 1 组到 train，其余按比例轮转
+        rng.shuffle(small_groups)
+        for i, gkey in enumerate(small_groups):
+            if i % 5 == 3:
+                mapping[gkey] = "val"
+            elif i % 5 == 4:
+                mapping[gkey] = "test"
+            else:
+                mapping[gkey] = "train"
+    return mapping
+
+
+def _group_label_signature(records: Sequence[Dict[str, Any]], base_dir: Path, labels_root: Optional[Path]) -> str:
+    cls_ids = set()
+    for rec in records:
+        if not rec.get("rgb_path"):
+            continue
+        src_name = Path(str(rec["rgb_path"])).name
+        group_subdir = f"{rec['group']}_{rec['target']}_{rec['condition']}"
+        lbl_name = f"{Path(src_name).stem}.txt"
+        candidates = []
+        if labels_root is not None:
+            candidates.extend([labels_root / group_subdir / lbl_name, labels_root / lbl_name])
+        candidates.append(base_dir / group_subdir / lbl_name)
+        lbl_src = next((p for p in candidates if p.is_file()), None)
+        if lbl_src is not None:
+            for line in lbl_src.read_text(encoding="utf-8").splitlines():
+                parts = line.strip().split()
+                if parts:
+                    cls_ids.add(int(parts[0]))
+    if cls_ids:
+        return "cls:" + ",".join(str(c) for c in sorted(cls_ids))
+    return f"meta:{records[0].get('target', '')}|{records[0].get('condition', '')}"
+
+
 def _clear_split_files(directory: Path, extensions: Tuple[str, ...]) -> None:
     if not directory.exists():
         return
@@ -129,7 +207,12 @@ def prepare_dataset(
     for rec in records:
         grouped[group_key(rec)].append(rec)
 
-    group_to_split = assign_groups_to_splits(list(grouped.keys()), seed=seed)
+    base_dir = captures_root if captures_root is not None else manifest_path.parent
+    group_strata = {
+        gkey: _group_label_signature(recs, base_dir, labels_root)
+        for gkey, recs in grouped.items()
+    }
+    group_to_split = assign_stratified_groups_to_splits(group_strata, seed=seed)
     out_dir.mkdir(parents=True, exist_ok=True)
     for split in ("train", "val", "test"):
         img_dir = out_dir / "images" / split
