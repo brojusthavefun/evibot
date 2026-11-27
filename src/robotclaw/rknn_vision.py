@@ -36,6 +36,33 @@ TARGET_NORMAL_LABELS: Dict[str, str] = {
     "bedroom_light_ac": "bedroom_light_ac_clear",
 }
 
+# 与 src/agent/rules.py::normal_label 保持一致的同义正常标签
+TARGET_NORMAL_SYNONYMS: Dict[str, Tuple[str, ...]] = {
+    "fallen_cup": ("cup_dry", "cup_empty"),
+    "heater_appliance": ("heater_appliance_clear", "power_off", "appliance_off"),
+}
+
+# 与 config/yolo_classes.yaml 对齐的靶标专属标签域（含正常与异常类），避免跨靶标背景误触发
+TARGET_SPECIFIC_LABELS: Dict[str, Tuple[str, ...]] = {
+    "front_door": ("door_closed", "door_open", "door_ajar", "door_unlocked"),
+    "gas_stove": ("knob_off", "knob_on", "flame", "smoke"),
+    "heater_appliance": ("heater_appliance_clear", "power_off", "appliance_off", "power_on"),
+    "fallen_cup": ("cup_dry", "cup_empty", "fallen_cup", "water_spill", "spill"),
+    "floor_obstacles": ("floor_obstacle", "floor_obstacles_clear", "passage_blocked"),
+    "corridor_passage": ("corridor_passage_clear", "passage_blocked", "floor_obstacle"),
+    "person_lying": ("person_lying", "fall_confirmed"),
+}
+
+KNOWN_TARGET_LABELS = frozenset(
+    lbl for labels in TARGET_SPECIFIC_LABELS.values() for lbl in labels
+)
+GENERIC_HAZARD_LABELS = frozenset(
+    {"abnormal", "hazard", "blocked", "smoke", "flame", "fall_confirmed"}
+)
+# 仅标注障碍物/阻断物的目标（如 T1 地面散落物、T5 通道净空）：
+# 只有在视觉清晰且深度无近距遮挡时，“未检出异常框”才允许转换为 `<target>_clear`。
+ABSENCE_IS_CLEAR_TARGETS = frozenset({"floor_obstacles", "corridor_passage"})
+
 
 @dataclass(frozen=True)
 class LetterboxInfo:
@@ -437,34 +464,294 @@ def decode_yolo_detections(
     return detections
 
 
-def build_vision_output(target_name: Optional[str], detections: List[DetectionItem]) -> VisionOutput:
-    """
-    根据检测结果与 `src/agent/rules.py` 契约构建标准化 `VisionOutput`。
-    未检出目标或检出非正常标签时绝不伪造 `status="clear"`。
-    """
-    target = target_name or ""
-    if not detections:
-        return VisionOutput(
-            detections=[],
-            scene_graph={"target": target, "status": "not_detected"},
-            occlusion=0.50,
-            is_valid=True,
-            error_message=None,
-        )
-
+def _allowed_normal_labels(target: str) -> set:
     expected = TARGET_NORMAL_LABELS.get(target, "")
-    allowed_normal = {
+    allowed = {
         "normal",
         "clear",
         f"{target.lower()}_normal",
         f"{target.lower()}_clear",
     }
     if expected:
-        allowed_normal.add(expected.lower())
+        allowed.add(expected.lower())
+    for syn in TARGET_NORMAL_SYNONYMS.get(target, ()):
+        allowed.add(syn.lower())
+    return allowed
 
-    labels_lower = [d.label.lower() for d in detections]
+
+def _partition_detections_for_target(
+    target: str, detections: Sequence[DetectionItem]
+) -> Tuple[List[DetectionItem], List[DetectionItem]]:
+    """
+    将检测框拆分为“与当前靶标语义相关”与“其他靶标的背景附带检出”。
+    仅对已配置专属类别表的靶标屏蔽明确属于其他靶标的类别，保留通用异常或自定义标签。
+    """
+    if target not in TARGET_SPECIFIC_LABELS:
+        return list(detections), []
+
+    relevant_labels = set(_allowed_normal_labels(target))
+    relevant_labels.update(lbl.lower() for lbl in TARGET_SPECIFIC_LABELS[target])
+    relevant_labels.update(GENERIC_HAZARD_LABELS)
+
+    relevant: List[DetectionItem] = []
+    context: List[DetectionItem] = []
+    for det in detections:
+        lbl = det.label.lower()
+        if lbl in KNOWN_TARGET_LABELS and lbl not in relevant_labels:
+            context.append(det)
+        else:
+            relevant.append(det)
+    return relevant, context
+
+
+def _compute_luma_stats(rgb: Any) -> Tuple[float, float]:
+    """计算图像亮度均值与标准差（0~255），优先 NumPy，缺省时回退纯 Python。"""
+    if rgb is None:
+        return 0.0, 0.0
+    if hasattr(rgb, "ndim"):
+        try:
+            import numpy as np
+
+            arr = np.asarray(rgb, dtype=np.float32)
+            if arr.ndim == 3 and arr.shape[2] >= 3:
+                luma = arr[:, :, :3].mean(axis=2)
+            elif arr.ndim == 2:
+                luma = arr
+            else:
+                return 0.0, 0.0
+            if luma.size == 0:
+                return 0.0, 0.0
+            return float(np.mean(luma)), float(np.std(luma))
+        except ImportError:
+            pass
+
+    matrix = _to_2d_luma(rgb)
+    if not matrix:
+        return 0.0, 0.0
+    vals = [px for row in matrix for px in row]
+    if not vals:
+        return 0.0, 0.0
+    mean = sum(vals) / len(vals)
+    var = sum((v - mean) ** 2 for v in vals) / len(vals)
+    return mean, math.sqrt(var)
+
+
+def assess_visual_frame_quality(
+    rgb: Any,
+    depth: Any = None,
+    subthreshold_hazard_max: float = 0.0,
+) -> Dict[str, Any]:
+    """
+    基于图像清晰度、亮度对比度与 Astra 深度图共同估计真实遮挡度与可视清晰性，
+    禁止由正常/异常标签硬编码决定遮挡率或盲目把黑屏/模糊帧当安全。
+    """
+    from .backends import DepthSafetyEstimator
+
+    sharpness = compute_laplacian_sharpness(rgb)
+    luma_mean, luma_std = _compute_luma_stats(rgb)
+
+    if luma_mean < 15.0 or luma_std < 8.0:
+        rgb_occlusion = 0.85
+        obscure_reason: Optional[str] = "dark_or_uniform_frame"
+    elif sharpness < 0.05:
+        rgb_occlusion = 0.85
+        obscure_reason = "frame_extremely_blurry"
+    elif sharpness < 0.35:
+        rgb_occlusion = min(0.90, round(0.04 + (0.35 - sharpness) / 0.30 * 0.28, 4))
+        obscure_reason = "frame_blurry" if rgb_occlusion >= 0.20 else None
+    else:
+        rgb_occlusion = max(0.01, round(0.04 * (1.0 - min(1.0, sharpness)) / 0.65, 4))
+        obscure_reason = None
+
+    depth_assessment = DepthSafetyEstimator().assess(depth) if depth is not None else None
+    if depth_assessment is not None:
+        combined_occlusion = max(rgb_occlusion, float(depth_assessment.estimated_occlusion))
+    else:
+        combined_occlusion = rgb_occlusion
+    combined_occlusion = max(0.0, min(1.0, round(combined_occlusion, 4)))
+
+    rgb_clear = (luma_mean >= 15.0) and (luma_std >= 8.0) and (sharpness >= 0.20)
+    depth_clear = (
+        depth_assessment is None
+        or (
+            depth_assessment.estimated_occlusion < 0.20
+            and depth_assessment.valid_ratio >= 0.15
+            and depth_assessment.safe_for_approach
+        )
+    )
+    frame_clear = rgb_clear and depth_clear and (combined_occlusion < 0.20)
+
+    if not frame_clear:
+        clear_confidence = 0.0
+    elif depth_assessment is not None:
+        clear_confidence = min(0.95, 0.88 + 0.06 * min(1.0, sharpness) * (1.0 - combined_occlusion))
+    else:
+        # 无深度图时降低无框通道净空的上限置信度（可满足视觉清晰 L0，但不越过 L1 0.90 门槛）
+        clear_confidence = min(0.87, 0.84 + 0.03 * min(1.0, sharpness))
+
+    sub_score = max(0.0, min(1.0, float(subthreshold_hazard_max)))
+    if sub_score >= 0.25:
+        clear_confidence = min(clear_confidence, max(0.30, 1.0 - sub_score))
+
+    clear_depth_m = None
+    if depth_assessment is not None and depth_assessment.min_distance_m is not None:
+        clear_depth_m = round(float(depth_assessment.min_distance_m), 4)
+
+    return {
+        "sharpness": round(float(sharpness), 4),
+        "luma_mean": round(float(luma_mean), 2),
+        "luma_std": round(float(luma_std), 2),
+        "rgb_occlusion": round(float(rgb_occlusion), 4),
+        "depth_occlusion": (
+            round(float(depth_assessment.estimated_occlusion), 4)
+            if depth_assessment is not None
+            else None
+        ),
+        "occlusion": combined_occlusion,
+        "frame_clear": frame_clear,
+        "clear_confidence": round(float(clear_confidence), 4),
+        "clear_depth_m": clear_depth_m,
+        "obscure_reason": obscure_reason or (depth_assessment.reason if depth_assessment else None),
+        "subthreshold_hazard_max": round(sub_score, 4),
+    }
+
+
+def _max_subthreshold_hazard_score(
+    raw_output: Any,
+    target_name: Optional[str],
+    class_names: Optional[Sequence[str]],
+    conf_threshold: float,
+    yolo_format: str = "auto",
+) -> float:
+    """检查低于 conf_threshold 的弱障碍/异常候选分数，防止阈值边界漏检被直接放行。"""
+    if not target_name or not class_names:
+        return 0.0
+    target = str(target_name)
+    allowed_normal = _allowed_normal_labels(target)
+    relevant_hazards = {
+        lbl.lower()
+        for lbl in TARGET_SPECIFIC_LABELS.get(target, ())
+        if lbl.lower() not in allowed_normal
+    }
+    if not relevant_hazards:
+        return 0.0
+
+    import numpy as np
+
+    preds = np.asarray(raw_output, dtype=np.float32)
+    if preds.ndim == 3 and preds.shape[0] == 1:
+        preds = preds[0]
+    if preds.ndim != 2 or preds.size == 0:
+        return 0.0
+
+    fmt = yolo_format.lower()
+    if fmt == "auto":
+        fmt = "v8" if (preds.shape[0] < preds.shape[1] and preds.shape[0] <= 128 and preds.shape[1] >= 100) else "v5"
+    if fmt == "v8":
+        preds = preds.T
+        if preds.shape[1] < 5:
+            return 0.0
+        cls_scores = preds[:, 4:]
+    elif fmt == "v5":
+        if preds.shape[1] < 6:
+            return 0.0
+        cls_scores = preds[:, 5:] * preds[:, 4:5]
+    else:
+        return 0.0
+
+    max_score = 0.0
+    for idx, cname in enumerate(class_names):
+        if idx < cls_scores.shape[1] and str(cname).lower() in relevant_hazards:
+            score = float(np.max(cls_scores[:, idx]))
+            if score < float(conf_threshold):
+                max_score = max(max_score, score)
+    return max_score
+
+
+def build_vision_output(
+    target_name: Optional[str],
+    detections: List[DetectionItem],
+    occlusion: Optional[float] = None,
+    frame_clear: Optional[bool] = None,
+    clear_confidence: Optional[float] = None,
+    clear_depth_m: Optional[float] = None,
+    frame_quality: Optional[Dict[str, Any]] = None,
+) -> VisionOutput:
+    """
+    根据检测结果与 `src/agent/rules.py` 契约构建标准化 `VisionOutput`。
+    - 按靶标过滤其他目标的背景类别，避免跨靶标互相污染。
+    - `floor_obstacles` / `corridor_passage` 仅在明确验证画面清晰且未遮挡时允许无框转 `clear`。
+    - 遮挡度优先采用实际深度/视觉质量估计，无图像上下文时按检测置信度对称推算而非硬编码正常/异常常数。
+    """
+    target = target_name or ""
+    target_detections, context_detections = _partition_detections_for_target(target, detections)
+    allowed_normal = _allowed_normal_labels(target)
+
+    if occlusion is not None:
+        resolved_occlusion = max(0.0, min(1.0, float(occlusion)))
+    elif target_detections:
+        strongest_conf = max(0.0, min(1.0, max(float(d.confidence) for d in target_detections)))
+        resolved_occlusion = max(0.02, min(0.25, round(0.25 * (1.0 - strongest_conf), 4)))
+    else:
+        resolved_occlusion = 0.50
+
+    context_meta = [
+        {"label": d.label, "confidence": round(float(d.confidence), 4)}
+        for d in context_detections
+    ]
+
+    if not target_detections:
+        if (
+            target in ABSENCE_IS_CLEAR_TARGETS
+            and frame_clear is True
+            and resolved_occlusion < 0.20
+        ):
+            clear_label = TARGET_NORMAL_LABELS.get(target, f"{target}_clear")
+            conf = 0.88 if clear_confidence is None else max(0.0, min(1.0, float(clear_confidence)))
+            status = "clear" if conf >= 0.70 else "uncertain_subthreshold"
+            clear_det = DetectionItem(
+                label=clear_label,
+                confidence=round(conf, 4),
+                bbox=[0.0, 0.0, 1.0, 1.0],
+                depth=clear_depth_m,
+            )
+            scene_graph: Dict[str, Any] = {
+                "target": target,
+                "status": status,
+                "absence_verified": True,
+            }
+            if context_meta:
+                scene_graph["context_detections"] = context_meta
+            if frame_quality is not None:
+                scene_graph["frame_quality"] = dict(frame_quality)
+            return VisionOutput(
+                detections=[clear_det],
+                scene_graph=scene_graph,
+                occlusion=resolved_occlusion,
+                is_valid=True,
+                error_message=None,
+            )
+
+        is_occluded = (frame_clear is False) or (occlusion is not None and resolved_occlusion >= 0.20)
+        status = "occluded" if is_occluded else "not_detected"
+        # 对于“须看见实体才确认”的靶标或画面已被遮挡/不清晰的情况，维持 >= 0.50 未确认遮挡度
+        out_occlusion = max(resolved_occlusion, 0.50)
+        scene_graph = {"target": target, "status": status}
+        if context_meta:
+            scene_graph["context_detections"] = context_meta
+        if frame_quality is not None:
+            scene_graph["frame_quality"] = dict(frame_quality)
+        return VisionOutput(
+            detections=[],
+            scene_graph=scene_graph,
+            occlusion=out_occlusion,
+            is_valid=True,
+            error_message=None,
+        )
+
+    labels_lower = [d.label.lower() for d in target_detections]
     all_normal = all(lbl in allowed_normal for lbl in labels_lower)
-    scene_graph: Dict[str, Any] = {
+    scene_graph = {
         "target": target,
         "status": "clear" if all_normal else "anomaly_detected",
     }
@@ -472,11 +759,15 @@ def build_vision_output(target_name: Optional[str], detections: List[DetectionIt
     # 仅当目标为 front_door 且全部检测框均为 door_closed 时设置 door_state="closed_and_locked"
     if target == "front_door" and all(lbl == "door_closed" for lbl in labels_lower):
         scene_graph["door_state"] = "closed_and_locked"
+    if context_meta:
+        scene_graph["context_detections"] = context_meta
+    if frame_quality is not None:
+        scene_graph["frame_quality"] = dict(frame_quality)
 
     return VisionOutput(
-        detections=detections,
+        detections=target_detections,
         scene_graph=scene_graph,
-        occlusion=0.05 if all_normal else 0.15,
+        occlusion=resolved_occlusion,
         is_valid=True,
         error_message=None,
     )
@@ -632,7 +923,23 @@ class RknnVisionBackend(VisionInferenceBackend):
             yolo_format=self.yolo_format,
             depth_map=depth,
         )
-        return build_vision_output(target_name, detections)
+        sub_max = _max_subthreshold_hazard_score(
+            outputs[0],
+            target_name=target_name,
+            class_names=self.class_names,
+            conf_threshold=self.conf_threshold,
+            yolo_format=self.yolo_format,
+        )
+        quality = assess_visual_frame_quality(rgb, depth=depth, subthreshold_hazard_max=sub_max)
+        return build_vision_output(
+            target_name,
+            detections,
+            occlusion=quality["occlusion"],
+            frame_clear=quality["frame_clear"],
+            clear_confidence=quality["clear_confidence"],
+            clear_depth_m=quality["clear_depth_m"],
+            frame_quality=quality,
+        )
 
     def detect(self, frame: RgbdFrame, target_name: str) -> VisionOutput:
         if frame is None or frame.rgb is None:
