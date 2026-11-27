@@ -194,3 +194,60 @@ def test_evaluate_parity_exact_match_and_quantization_drift_detection(tmp_path):
     assert parity_drift["drifts"][0]["image"] == "g01_fallen_cup_0001_rgb.png"
     assert parity_drift["drifts"][0]["onnx_status"] == "anomaly_detected"
     assert parity_drift["drifts"][0]["rknn_status"] == "not_detected"
+
+
+def test_make_rknn_runner_simulator_builds_from_onnx_without_load_rknn(tmp_path, monkeypatch):
+    onnx_file = tmp_path / "dummy.onnx"
+    onnx_file.write_bytes(b"onnx")
+    ds_file = tmp_path / "calib_letterbox_dataset.txt"
+    ds_file.write_text("sample.png\n", encoding="utf-8")
+    rknn_file = tmp_path / "dummy.rknn"
+    calls = []
+
+    class FakeSimRKNN:
+        def __init__(self, verbose=False):
+            calls.append(("init", verbose))
+
+        def config(self, **kwargs):
+            calls.append(("config", kwargs["quant_img_RGB2BGR"]))
+            return 0
+
+        def load_onnx(self, model):
+            calls.append(("load_onnx", model))
+            return 0
+
+        def build(self, do_quantization=True, dataset=None):
+            calls.append(("build", do_quantization, dataset))
+            return 0
+
+        def load_rknn(self, path):
+            raise AssertionError("simulator must NOT call load_rknn")
+
+        def init_runtime(self, target=None):
+            calls.append(("init_runtime", target))
+            return 0
+
+        def inference(self, inputs, data_format=None):
+            calls.append(("inference", inputs[0].shape, data_format))
+            return [np.zeros((1, 8, 100), dtype=np.float32)]
+
+        def release(self):
+            calls.append(("release",))
+
+    fake_rknn_pkg = ModuleType("rknn")
+    fake_rknn_api = ModuleType("rknn.api")
+    fake_rknn_api.RKNN = FakeSimRKNN
+    fake_rknn_pkg.api = fake_rknn_api
+    monkeypatch.setitem(sys.modules, "rknn", fake_rknn_pkg)
+    monkeypatch.setitem(sys.modules, "rknn.api", fake_rknn_api)
+
+    runner, release_fn, kind = compare_onnx_rknn.make_rknn_runner(
+        rknn_file, runtime="sim", onnx_path=onnx_file
+    )
+    assert kind == "rknn_toolkit2_simulator"
+    out = runner(np.zeros((1, 640, 640, 3), dtype=np.uint8))
+    assert out.shape == (1, 8, 100)
+    release_fn()
+    assert ("init_runtime", None) in calls
+    assert calls[-1] == ("release",)
+

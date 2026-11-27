@@ -165,11 +165,16 @@ def make_rknn_runner(
     rknn_path: Path,
     runtime: str = "sim",
     core_mask: int = 0,
+    onnx_path: Optional[Path] = None,
+    calib_dataset_txt: Optional[Path] = None,
+    quantized_dtype: str = "asymmetric_quantized-8",
+    target_platform: str = "rk3588",
 ) -> Tuple[Callable[[np.ndarray], Any], Callable[[], None], str]:
     """
     创建 RKNN 推理闭包：
-    - `sim`：x86_64 虚拟机中使用 `rknn.api.RKNN` 加载 `.rknn` 并调用 `init_runtime(target=None)` 模拟器；
-    - `npu`：RK3588 板端使用 `rknnlite.api.RKNNLite` 调用真实 NPU 推理。
+    - `sim`：x86_64 虚拟机中使用 `rknn.api.RKNN` 从同源 ONNX + 校准集构建并调用 `init_runtime(target=None)` 模拟器
+      （RKNN-Toolkit2 2.3.x 禁止对 `load_rknn` 载入的 `.rknn` 调用模拟器）；
+    - `npu`：RK3588 板端使用 `rknnlite.api.RKNNLite` 加载 `.rknn` 并调用真实 NPU 推理。
     """
     if runtime == "npu":
         from rknnlite.api import RKNNLite
@@ -188,9 +193,29 @@ def make_rknn_runner(
     if runtime == "sim":
         from rknn.api import RKNN
 
+        resolved_onnx = onnx_path or DEFAULT_ONNX
+        if not resolved_onnx.is_file():
+            raise FileNotFoundError(f"ONNX model required for RKNN simulator not found: {resolved_onnx}")
+        ds_path = calib_dataset_txt
+        if ds_path is None:
+            candidate_ds = rknn_path.parent / "calib_letterbox_dataset.txt"
+            if candidate_ds.is_file():
+                ds_path = candidate_ds
+        do_quant = ds_path is not None and ds_path.is_file()
+
         rknn = RKNN(verbose=False)
-        if rknn.load_rknn(str(rknn_path)) != 0:
-            raise RuntimeError(f"RKNN.load_rknn failed: {rknn_path}")
+        if rknn.config(
+            mean_values=[[0, 0, 0]],
+            std_values=[[255, 255, 255]],
+            quant_img_RGB2BGR=False,
+            quantized_dtype=quantized_dtype,
+            target_platform=target_platform,
+        ) != 0:
+            raise RuntimeError("RKNN.config failed for simulator")
+        if rknn.load_onnx(model=str(resolved_onnx)) != 0:
+            raise RuntimeError(f"RKNN.load_onnx failed: {resolved_onnx}")
+        if rknn.build(do_quantization=do_quant, dataset=str(ds_path) if do_quant else None) != 0:
+            raise RuntimeError("RKNN.build failed for simulator")
         if rknn.init_runtime(target=None) != 0:
             raise RuntimeError("RKNN.init_runtime(target=None) simulator failed")
 
@@ -355,6 +380,7 @@ def main() -> int:
     parser.add_argument("--classes-yaml", type=Path, default=DEFAULT_CLASSES_YAML)
     parser.add_argument("--stage", choices=["stage1", "stage2"], default="stage1")
     parser.add_argument("--runtime", choices=["sim", "npu"], default="sim")
+    parser.add_argument("--calib-dataset", type=Path, default=None, help="Letterbox dataset txt for INT8 simulator build.")
     parser.add_argument("--core-mask", type=int, default=0)
     parser.add_argument("--conf-threshold", type=float, default=0.45)
     parser.add_argument("--iou-threshold", type=float, default=0.45)
@@ -369,7 +395,11 @@ def main() -> int:
 
     onnx_runner = make_onnx_runner(args.onnx)
     rknn_runner, release_fn, kind = make_rknn_runner(
-        args.rknn, runtime=args.runtime, core_mask=args.core_mask
+        args.rknn,
+        runtime=args.runtime,
+        core_mask=args.core_mask,
+        onnx_path=args.onnx,
+        calib_dataset_txt=args.calib_dataset,
     )
     try:
         report = evaluate_parity(
