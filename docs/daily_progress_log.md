@@ -183,3 +183,30 @@
   - **独立冻结 `test`（28 张）**：`mAP50` 由 `0.603` 提升至 **`0.779`**（`P=0.958`、`R=0.688`，`cup_dry=0.995`、`fallen_cup=0.995`、`floor_obstacle=0.745`、`water_spill=0.381` 在 `conf>=0.50` 下仍偏保守），5 张空背景 **`0` 误报**；
   - **ONNX 导出与端侧接口验证**：导出静态 `opset=12` `stage1_v2_yolov8n.onnx`（`(1, 8, 8400)`），通过 [RknnVisionBackend](../src/robotclaw/rknn_vision.py) 在 10 张 `val` 图上与 PyTorch `.pt` 对比实现 **`10/10 (100%)`** Top-1 类别一致（本机 CPU ONNX 延迟 `p50=62.70–66.33 ms`、`p95=85.85–97.26 ms`），并生成仅来自 `train` 集的 50 张 RKNN INT8 校准图清单 `calib_images_train_only.txt`。
 - **全量回归验证**：`E:\evibot_train\.venv\Scripts\python.exe -m pytest -q` 通过 **`280 passed, 34 subtests passed in 22.54s`**。
+
+---
+
+## 2026-11-27（Day 6：视觉语义与遮挡修复、RK3588 混合量化导出及 S100 Plus NPU 实测）
+
+### 1. 视觉语义安全门控、跨靶标隔离与真实画面遮挡估计（`7478a66`）
+- **修复 [src/robotclaw/rknn_vision.py](../src/robotclaw/rknn_vision.py) 三处语义/遮挡缺陷**：
+  - 新增 `ABSENCE_IS_CLEAR_TARGETS`（仅 `floor_obstacles` 与 `corridor_passage` 允许在“无检出且画面清晰、深度遮挡 `< 0.20`”时输出 `<target>_clear`；需要实体确认的靶标或被遮挡/暗帧一律输出 `not_detected` / `occluded`，严禁把暗镜头/遮挡伪装为安全）；
+  - 新增 `_partition_detections_for_target` 将异靶标背景框隔离至 `scene_graph["context_detections"]`（避免 `T1` 拍到 `cup_dry` 或 `T2` 拍到 `floor_obstacle` 污染当前目标判据）；
+  - 新增 `assess_visual_frame_quality` 与 `_max_subthreshold_hazard_score`，融合亮度均值/方差、Laplacian 清晰度及 `DepthSafetyEstimator` 遮挡率替代原硬编码 `0.05/0.15`，并对存在 `>= 0.25` 亚阈值风险分数的画面封顶 `clear_confidence < 0.85`。
+- **PC 离线端到端回归（[tests/test_backends_fallback.py](../tests/test_backends_fallback.py)）**：接入真实 `stage1_v2_yolov8n.onnx` + [config/s100_plus_algorithm.yaml](../config/s100_plus_algorithm.yaml) + [data/checklist_dorm.yaml](../data/checklist_dorm.yaml) 实测 `T1 g25/g26 -> L0_掠过`、`T1 g07 -> L3_未确认`、`T1 g19 -> L0_掠过`、`T5 g10 -> L1_抵近`、`T2 g01 -> L3_未确认` 及全暗遮挡帧 `status="occluded", occlusion=0.85`。
+
+### 2. Ubuntu 22.04 虚拟机 RKNN 混合量化导出与模拟器对齐（`b68ff8f` / `6bb0a90` / `ae278ff`）
+- **排障与导出工具链**：在宿主机为 VirtualBox `evibot-humble` 开启 `AVX/AVX2`（临时关闭 `VirtualMachinePlatform` 与 VBS）解决 `rknn-toolkit2 2.3.2` `libcpputils2.so::sum_p_n` `Illegal instruction`；新增 [scripts/export_rknn_stage1.py](../scripts/export_rknn_stage1.py)、[scripts/compare_onnx_rknn.py](../scripts/compare_onnx_rknn.py) 与 [tests/test_rknn_export_and_parity.py](../tests/test_rknn_export_and_parity.py)。
+- **解决 YOLOv8 纯 INT8 量化坍缩**：纯 INT8 将 `[0..640]` 坐标与 `[0..1]` 类别概率合并量化（`scale=2.99`）导致概率全归零；切换为 **`hybrid_head`**（主干/Neck `asymmetric_quantized-8`，仅 `/model.22` 检测头尾部及 `output0-rs`/`output0` 共 39 个张量保留 `float16`），使用 50 张仅来自 `train` 集的 640×640 letterbox PNG 校准生成 `stage1_v2_rk3588_int8.rknn`（`sha256: 2802084ed4e01334019e65404c38b12a1fb7534819f49586299d2e9d90305837`）及 `rknn_manifest.json`（`rknn_toolkit2_version: 2.3.2`, `train_only_verified: true`）。
+- **VM 模拟器对齐（`rknn_toolkit2_simulator:hybrid_head`, `conf=0.45`）**：
+  - `val`（28 张）：Top-1 与语义状态一致率均为 **`26/28 (92.86%)`**，22 个匹配框 `mean_iou=0.9841`（`min=0.944`）、`mean_abs_conf_diff=0.0071`（2 例漂移均为 `g16` ONNX 漏检而 RKNN 检出 `water_spill`）；
+  - `test`（28 张）：Top-1 与语义状态一致率均为 **`28/28 (100.0%)`**，27 个匹配框 `mean_iou=0.98`（`min=0.9481`）、`mean_abs_conf_diff=0.031`。
+
+### 3. S100 Plus 真机 RK3588 NPU 部署实测与 L1 路线几何复核（`44d2124`）
+- **无 `onnxruntime` 板端冻结比对方案**：车端未装 `onnxruntime`，在 [scripts/compare_onnx_rknn.py](../scripts/compare_onnx_rknn.py) 新增 `--dump-onnx-ref` / `--onnx-ref-json` 支持从 PC 导出冻结 ONNX 参考输出至真机执行 1:1 `--runtime npu` 实测。
+- **S100 Plus 真机 NPU 实测（`rknnlite_npu`, `rknn-toolkit-lite2 2.3.2`, `librknnrt 2.3.2`, `RKNN Driver 0.9.8`, `warmup=5`, `conf=0.45`）**：
+  - **`val`（28 张）**：Top-1 与状态一致率 **`26/28 (92.86%)`**，22 框 `mean_iou=0.9857`（`min=0.9604`）、`mean_abs_conf_diff=0.0059`（2 例漂移仍为 `g16` NPU 检出 `water_spill`）；NPU 纯推理 **`p50=28.513 ms / p95=30.247 ms / mean=28.934 ms`**，含前后处理+深度端到端 **`p50=44.577 ms / p95=47.127 ms / mean=45.465 ms`**；
+  - **`test`（28 张）**：Top-1 与状态一致率 **`28/28 (100.0%)`**，26 框 `mean_iou=0.9763`（`min=0.9174`）、`mean_abs_conf_diff=0.0326`（仅 `g19` 边界框数差异，双方均为 `cup_dry / clear`）；NPU 纯推理 **`p50=28.830 ms / p95=29.975 ms / mean=28.651 ms`**，端到端 **`p50=45.590 ms / p95=46.791 ms / mean=45.262 ms`**；
+  - **`RknnVisionBackend` 生产类真机加载冒烟**：`g01` → `anomaly_detected`（`fallen_cup=0.934`）、`g02` → `anomaly_detected`（`floor_obstacle=0.952/0.926`, `depth=0.853 m`）、`g19` → `clear`（`cup_dry=0.69/0.479`, `depth=1.0 m`）。
+- **L1 备选视点地图净空核查与回归验证**：在 [maps/dorm_map.pgm](../maps/dorm_map.pgm)（`122×95 @ 0.05 m/pix`）核对 [data/checklist_dorm.yaml](../data/checklist_dorm.yaml) 全部 `T1–T5` 主位姿与 L1 `alt_views`，所有点均位于已知自由栅格（`px=254`、`0.25 m` 半径内障碍与未知像素均为 `0`，`T1 main` 距墙 `0.354 m`，`T2–T5` 主位姿及 `alt_views` 距墙 `0.652–0.791 m`）；实车 L1 移动取新帧联调按排程于 `11/28` 执行。
+- **双端全量回归**：宿主机 `E:\evibot_train\.venv\Scripts\python.exe -m pytest -q` 通过 **`289 passed, 34 subtests passed in 23.43s`**；S100 Plus 车端 `python3 -m pytest -q` 通过 **`288 passed, 1 skipped in 10.23s`**（缺失 `.onnx` 的离线 E2E 用例安全跳过）。
