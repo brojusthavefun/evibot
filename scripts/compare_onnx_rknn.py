@@ -225,10 +225,106 @@ def make_rknn_runner(
     raise ValueError(f"Unsupported runtime mode: {runtime!r}")
 
 
-def evaluate_parity(
+def _serialize_detection(det: DetectionItem) -> Dict[str, Any]:
+    return {
+        "label": det.label,
+        "confidence": float(det.confidence),
+        "bbox": [float(v) for v in det.bbox],
+        "depth": float(det.depth) if det.depth is not None else None,
+    }
+
+
+def _deserialize_detection(item: Dict[str, Any]) -> DetectionItem:
+    depth_val = item.get("depth")
+    return DetectionItem(
+        label=str(item["label"]),
+        confidence=float(item["confidence"]),
+        bbox=[float(v) for v in item["bbox"]],
+        depth=float(depth_val) if depth_val is not None else None,
+    )
+
+
+def _index_depth_files(depth_dir: Optional[Path]) -> Dict[str, Path]:
+    if depth_dir is not None and depth_dir.exists():
+        return {p.name: p for p in depth_dir.rglob("*_depth_mm.png")}
+    return {}
+
+
+def _load_aligned_depth(img_path: Path, depth_index: Dict[str, Path]) -> Optional[np.ndarray]:
+    if not depth_index:
+        return None
+    depth_name = img_path.name.replace("_rgb.png", "_depth_mm.png")
+    dp = depth_index.get(depth_name)
+    if dp is not None and dp.is_file():
+        return np.asarray(Image.open(dp), dtype=np.float32) / 1000.0
+    return None
+
+
+def build_onnx_reference(
     image_paths: Sequence[Path],
     class_names: Sequence[str],
     onnx_runner: Callable[[np.ndarray], Any],
+    depth_dir: Optional[Path] = None,
+    input_size: Tuple[int, int] = (640, 640),
+    conf_threshold: float = 0.45,
+    iou_threshold: float = 0.45,
+    warmup: int = 5,
+) -> Dict[str, Any]:
+    """在有 ONNXRuntime 的主机/虚拟机上冻结 ONNX 参考输出，供无 ONNXRuntime 的 RK3588 板端直接比对 NPU。"""
+    if not image_paths:
+        raise ValueError("No images provided for ONNX reference export")
+
+    first_rgb = np.asarray(Image.open(image_paths[0]).convert("RGB"))
+    warm_nchw, _ = preprocess_letterbox(first_rgb, input_size=input_size, normalize=True, layout="nchw")
+    for _ in range(max(0, warmup)):
+        onnx_runner(warm_nchw)
+
+    depth_index = _index_depth_files(depth_dir)
+    onnx_infer_ms: List[float] = []
+    onnx_e2e_ms: List[float] = []
+    frames: Dict[str, Any] = {}
+
+    for img_path in image_paths:
+        rgb = np.asarray(Image.open(img_path).convert("RGB"))
+        depth = _load_aligned_depth(img_path, depth_index)
+        target = infer_target_from_filename(img_path.name)
+
+        t0 = time.perf_counter()
+        nchw, lb_onnx = preprocess_letterbox(rgb, input_size=input_size, normalize=True, layout="nchw")
+        ti0 = time.perf_counter()
+        raw_onnx = onnx_runner(nchw)
+        ti1 = time.perf_counter()
+        res_onnx = _decode_pipeline(raw_onnx, lb_onnx, rgb, depth, target, class_names, conf_threshold, iou_threshold)
+        t1 = time.perf_counter()
+        onnx_infer_ms.append((ti1 - ti0) * 1000.0)
+        onnx_e2e_ms.append((t1 - t0) * 1000.0)
+
+        frames[img_path.name] = {
+            "target": target,
+            "top1_label": res_onnx["top1_label"],
+            "status": res_onnx["status"],
+            "detections": [_serialize_detection(d) for d in res_onnx["raw_detections"]],
+        }
+
+    return {
+        "schema_version": "evibot_onnx_ref_v1",
+        "images_evaluated": len(image_paths),
+        "conf_threshold": conf_threshold,
+        "iou_threshold": iou_threshold,
+        "input_size": [int(input_size[0]), int(input_size[1])],
+        "class_names": list(class_names),
+        "latency": {
+            "onnx_model_infer": summarize_latencies(onnx_infer_ms),
+            "onnx_e2e_pipeline": summarize_latencies(onnx_e2e_ms),
+        },
+        "frames": frames,
+    }
+
+
+def evaluate_parity(
+    image_paths: Sequence[Path],
+    class_names: Sequence[str],
+    onnx_runner: Optional[Callable[[np.ndarray], Any]],
     rknn_runner: Callable[[np.ndarray], Any],
     rknn_kind: str,
     depth_dir: Optional[Path] = None,
@@ -236,16 +332,20 @@ def evaluate_parity(
     conf_threshold: float = 0.45,
     iou_threshold: float = 0.45,
     warmup: int = 5,
+    onnx_ref_data: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """在同一批冻结输入上逐帧比对 ONNX 与 RKNN 推理精度、语义一致性与预热后耗时。"""
     if not image_paths:
         raise ValueError("No images provided for ONNX vs RKNN comparison")
+    if onnx_runner is None and onnx_ref_data is None:
+        raise ValueError("Either onnx_runner or onnx_ref_data must be provided")
 
     first_rgb = np.asarray(Image.open(image_paths[0]).convert("RGB"))
     warm_nchw, _ = preprocess_letterbox(first_rgb, input_size=input_size, normalize=True, layout="nchw")
     warm_nhwc, _ = preprocess_letterbox(first_rgb, input_size=input_size, normalize=False, layout="nhwc")
     for _ in range(max(0, warmup)):
-        onnx_runner(warm_nchw)
+        if onnx_runner is not None:
+            onnx_runner(warm_nchw)
         rknn_runner(warm_nhwc)
 
     onnx_infer_ms: List[float] = []
@@ -261,30 +361,34 @@ def evaluate_parity(
     drifts: List[Dict[str, Any]] = []
     per_image: List[Dict[str, Any]] = []
 
-    depth_index: Dict[str, Path] = {}
-    if depth_dir is not None and depth_dir.exists():
-        depth_index = {p.name: p for p in depth_dir.rglob("*_depth_mm.png")}
+    depth_index = _index_depth_files(depth_dir)
+    ref_frames = (onnx_ref_data or {}).get("frames", {})
 
     for img_path in image_paths:
         rgb = np.asarray(Image.open(img_path).convert("RGB"))
-        depth = None
-        if depth_index:
-            depth_name = img_path.name.replace("_rgb.png", "_depth_mm.png")
-            dp = depth_index.get(depth_name)
-            if dp is not None and dp.is_file():
-                depth = np.asarray(Image.open(dp), dtype=np.float32) / 1000.0
-
+        depth = _load_aligned_depth(img_path, depth_index)
         target = infer_target_from_filename(img_path.name)
 
-        t0 = time.perf_counter()
-        nchw, lb_onnx = preprocess_letterbox(rgb, input_size=input_size, normalize=True, layout="nchw")
-        ti0 = time.perf_counter()
-        raw_onnx = onnx_runner(nchw)
-        ti1 = time.perf_counter()
-        res_onnx = _decode_pipeline(raw_onnx, lb_onnx, rgb, depth, target, class_names, conf_threshold, iou_threshold)
-        t1 = time.perf_counter()
-        onnx_infer_ms.append((ti1 - ti0) * 1000.0)
-        onnx_e2e_ms.append((t1 - t0) * 1000.0)
+        raw_onnx = None
+        if onnx_runner is not None:
+            t0 = time.perf_counter()
+            nchw, lb_onnx = preprocess_letterbox(rgb, input_size=input_size, normalize=True, layout="nchw")
+            ti0 = time.perf_counter()
+            raw_onnx = onnx_runner(nchw)
+            ti1 = time.perf_counter()
+            res_onnx = _decode_pipeline(raw_onnx, lb_onnx, rgb, depth, target, class_names, conf_threshold, iou_threshold)
+            t1 = time.perf_counter()
+            onnx_infer_ms.append((ti1 - ti0) * 1000.0)
+            onnx_e2e_ms.append((t1 - t0) * 1000.0)
+        else:
+            if img_path.name not in ref_frames:
+                raise KeyError(f"Image {img_path.name} missing from onnx_ref_data")
+            ref_row = ref_frames[img_path.name]
+            res_onnx = {
+                "raw_detections": [_deserialize_detection(d) for d in ref_row.get("detections", [])],
+                "top1_label": ref_row["top1_label"],
+                "status": ref_row["status"],
+            }
 
         t2 = time.perf_counter()
         nhwc, lb_rknn = preprocess_letterbox(rgb, input_size=input_size, normalize=False, layout="nhwc")
@@ -296,11 +400,13 @@ def evaluate_parity(
         rknn_infer_ms.append((tr1 - tr0) * 1000.0)
         rknn_e2e_ms.append((t3 - t2) * 1000.0)
 
-        arr_o = np.asarray(raw_onnx, dtype=np.float32)
-        arr_r = np.asarray(raw_rknn, dtype=np.float32)
-        mae = float(np.mean(np.abs(arr_o - arr_r))) if arr_o.shape == arr_r.shape else None
-        if mae is not None:
-            tensor_maes.append(mae)
+        mae = None
+        if raw_onnx is not None:
+            arr_o = np.asarray(raw_onnx, dtype=np.float32)
+            arr_r = np.asarray(raw_rknn, dtype=np.float32)
+            mae = float(np.mean(np.abs(arr_o - arr_r))) if arr_o.shape == arr_r.shape else None
+            if mae is not None:
+                tensor_maes.append(mae)
 
         top1_same = res_onnx["top1_label"] == res_rknn["top1_label"]
         status_same = res_onnx["status"] == res_rknn["status"]
@@ -337,9 +443,11 @@ def evaluate_parity(
             drifts.append(row)
 
     total = len(image_paths)
+    ref_latency = (onnx_ref_data or {}).get("latency", {})
     return {
         "schema_version": "evibot_onnx_rknn_parity_v1",
         "rknn_runtime_kind": rknn_kind,
+        "onnx_reference_source": "frozen_json" if onnx_runner is None else "live_onnxruntime",
         "images_evaluated": total,
         "conf_threshold": conf_threshold,
         "iou_threshold": iou_threshold,
@@ -359,8 +467,8 @@ def evaluate_parity(
             "drift_image_count": len(drifts),
         },
         "latency": {
-            "onnx_model_infer": summarize_latencies(onnx_infer_ms),
-            "onnx_e2e_pipeline": summarize_latencies(onnx_e2e_ms),
+            "onnx_model_infer": summarize_latencies(onnx_infer_ms) if onnx_runner is not None else ref_latency.get("onnx_model_infer", summarize_latencies([])),
+            "onnx_e2e_pipeline": summarize_latencies(onnx_e2e_ms) if onnx_runner is not None else ref_latency.get("onnx_e2e_pipeline", summarize_latencies([])),
             "rknn_model_infer": summarize_latencies(rknn_infer_ms),
             "rknn_e2e_pipeline": summarize_latencies(rknn_e2e_ms),
         },
@@ -380,6 +488,8 @@ def main() -> int:
     parser.add_argument("--runtime", choices=["sim", "npu"], default="sim")
     parser.add_argument("--quant-mode", choices=["hybrid_head", "pure_int8", "fp16"], default="hybrid_head")
     parser.add_argument("--calib-dataset", type=Path, default=None, help="Letterbox dataset txt for INT8 simulator build.")
+    parser.add_argument("--onnx-ref-json", type=Path, default=None, help="Precomputed frozen ONNX ref JSON for boards without onnxruntime.")
+    parser.add_argument("--dump-onnx-ref", type=Path, default=None, help="Export frozen ONNX ref JSON and exit without running RKNN.")
     parser.add_argument("--core-mask", type=int, default=0)
     parser.add_argument("--conf-threshold", type=float, default=0.45)
     parser.add_argument("--iou-threshold", type=float, default=0.45)
@@ -391,8 +501,37 @@ def main() -> int:
     image_paths = sorted(args.images_dir.glob("*.png"))
     classes = load_yolo_classes(args.classes_yaml, stage=args.stage)
     class_names = [str(c["name"]) for c in classes]
+    resolved_depth_dir = args.depth_dir if args.depth_dir.exists() else None
 
-    onnx_runner = make_onnx_runner(args.onnx)
+    if args.dump_onnx_ref is not None:
+        onnx_runner = make_onnx_runner(args.onnx)
+        ref_payload = build_onnx_reference(
+            image_paths=image_paths,
+            class_names=class_names,
+            onnx_runner=onnx_runner,
+            depth_dir=resolved_depth_dir,
+            input_size=(args.imgsz, args.imgsz),
+            conf_threshold=args.conf_threshold,
+            iou_threshold=args.iou_threshold,
+            warmup=args.warmup,
+        )
+        args.dump_onnx_ref.parent.mkdir(parents=True, exist_ok=True)
+        args.dump_onnx_ref.write_text(json.dumps(ref_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(json.dumps({
+            "schema_version": ref_payload["schema_version"],
+            "images_evaluated": ref_payload["images_evaluated"],
+            "latency": ref_payload["latency"],
+            "onnx_ref_path": str(args.dump_onnx_ref),
+        }, ensure_ascii=False, indent=2))
+        return 0
+
+    onnx_ref_data = None
+    onnx_runner = None
+    if args.onnx_ref_json is not None:
+        onnx_ref_data = json.loads(args.onnx_ref_json.read_text(encoding="utf-8"))
+    else:
+        onnx_runner = make_onnx_runner(args.onnx)
+
     rknn_runner, release_fn, kind = make_rknn_runner(
         args.rknn,
         runtime=args.runtime,
@@ -408,11 +547,12 @@ def main() -> int:
             onnx_runner=onnx_runner,
             rknn_runner=rknn_runner,
             rknn_kind=kind,
-            depth_dir=args.depth_dir if args.depth_dir.exists() else None,
+            depth_dir=resolved_depth_dir,
             input_size=(args.imgsz, args.imgsz),
             conf_threshold=args.conf_threshold,
             iou_threshold=args.iou_threshold,
             warmup=args.warmup,
+            onnx_ref_data=onnx_ref_data,
         )
     finally:
         release_fn()

@@ -342,3 +342,46 @@ def test_select_yolov8_hybrid_tail_layers_and_hybrid_runner(tmp_path, monkeypatc
     assert step2_custom == {"output0-rs": "float16", "output0": "float16"}
 
 
+def test_frozen_onnx_reference_supports_board_parity_without_onnxruntime(tmp_path):
+    img_cup = _make_sample_rgb(tmp_path / "g01_fallen_cup_0001_rgb.png")
+    grid_y, grid_x = np.indices((480, 640))
+    sharp = (((grid_x // 8 + grid_y // 8) % 2) * 120 + 40).astype(np.uint8)
+    img_clear = tmp_path / "g25_floor_obstacles_0001_rgb.png"
+    Image.fromarray(np.repeat(sharp[:, :, None], 3, axis=2), mode="RGB").save(img_clear)
+    class_names = ["cup_dry", "fallen_cup", "water_spill", "floor_obstacle"]
+
+    def fake_onnx(nchw: np.ndarray) -> np.ndarray:
+        out = np.zeros((1, 8, 120), dtype=np.float32)
+        if float(nchw[0, 0, 100, 10]) > 0.70:
+            out[0, :4, 5] = [320.0, 320.0, 140.0, 140.0]
+            out[0, 5, 5] = 0.91
+        return out
+
+    def fake_rknn(nhwc: np.ndarray) -> np.ndarray:
+        nchw = np.transpose(nhwc.astype(np.float32) / 255.0, (0, 3, 1, 2))
+        return fake_onnx(nchw)
+
+    ref_data = compare_onnx_rknn.build_onnx_reference(
+        image_paths=[img_cup, img_clear],
+        class_names=class_names,
+        onnx_runner=fake_onnx,
+        warmup=1,
+    )
+    parity = compare_onnx_rknn.evaluate_parity(
+        image_paths=[img_cup, img_clear],
+        class_names=class_names,
+        onnx_runner=None,
+        rknn_runner=fake_rknn,
+        rknn_kind="rknnlite_npu",
+        warmup=1,
+        onnx_ref_data=ref_data,
+    )
+    assert parity["onnx_reference_source"] == "frozen_json"
+    assert parity["rknn_runtime_kind"] == "rknnlite_npu"
+    assert parity["parity_summary"]["top1_agreement_ratio"] == 1.0
+    assert parity["parity_summary"]["semantic_status_agreement_ratio"] == 1.0
+    assert parity["parity_summary"]["mean_matched_iou"] == pytest.approx(1.0)
+    assert parity["latency"]["onnx_model_infer"]["count"] == 2
+
+
+
