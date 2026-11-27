@@ -24,6 +24,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from scripts.export_rknn_stage1 import build_rknn_for_yolov8  # noqa: E402
 from scripts.prepare_yolo_dataset import load_yolo_classes  # noqa: E402
 from src.robotclaw.interface import DetectionItem  # noqa: E402
 from src.robotclaw.rknn_vision import (  # noqa: E402
@@ -167,12 +168,13 @@ def make_rknn_runner(
     core_mask: int = 0,
     onnx_path: Optional[Path] = None,
     calib_dataset_txt: Optional[Path] = None,
+    quant_mode: str = "hybrid_head",
     quantized_dtype: str = "asymmetric_quantized-8",
     target_platform: str = "rk3588",
 ) -> Tuple[Callable[[np.ndarray], Any], Callable[[], None], str]:
     """
     创建 RKNN 推理闭包：
-    - `sim`：x86_64 虚拟机中使用 `rknn.api.RKNN` 从同源 ONNX + 校准集构建并调用 `init_runtime(target=None)` 模拟器
+    - `sim`：x86_64 虚拟机中使用 `rknn.api.RKNN` 复用 `build_rknn_for_yolov8`（默认 `hybrid_head`）并调用 `init_runtime(target=None)` 模拟器
       （RKNN-Toolkit2 2.3.x 禁止对 `load_rknn` 载入的 `.rknn` 调用模拟器）；
     - `npu`：RK3588 板端使用 `rknnlite.api.RKNNLite` 加载 `.rknn` 并调用真实 NPU 推理。
     """
@@ -201,28 +203,24 @@ def make_rknn_runner(
             candidate_ds = rknn_path.parent / "calib_letterbox_dataset.txt"
             if candidate_ds.is_file():
                 ds_path = candidate_ds
-        do_quant = ds_path is not None and ds_path.is_file()
+        effective_mode = "fp16" if (quant_mode == "pure_int8" and (ds_path is None or not ds_path.is_file())) else quant_mode
 
         rknn = RKNN(verbose=False)
-        if rknn.config(
-            mean_values=[[0, 0, 0]],
-            std_values=[[255, 255, 255]],
-            quant_img_RGB2BGR=False,
+        build_rknn_for_yolov8(
+            rknn=rknn,
+            onnx_path=resolved_onnx,
+            dataset_txt=ds_path,
+            quant_mode=effective_mode,
             quantized_dtype=quantized_dtype,
             target_platform=target_platform,
-        ) != 0:
-            raise RuntimeError("RKNN.config failed for simulator")
-        if rknn.load_onnx(model=str(resolved_onnx)) != 0:
-            raise RuntimeError(f"RKNN.load_onnx failed: {resolved_onnx}")
-        if rknn.build(do_quantization=do_quant, dataset=str(ds_path) if do_quant else None) != 0:
-            raise RuntimeError("RKNN.build failed for simulator")
+        )
         if rknn.init_runtime(target=None) != 0:
             raise RuntimeError("RKNN.init_runtime(target=None) simulator failed")
 
         def _run_sim(tensor_nhwc: np.ndarray) -> Any:
             return rknn.inference(inputs=[tensor_nhwc], data_format=["nhwc"])[0]
 
-        return _run_sim, rknn.release, "rknn_toolkit2_simulator"
+        return _run_sim, rknn.release, f"rknn_toolkit2_simulator:{effective_mode}"
 
     raise ValueError(f"Unsupported runtime mode: {runtime!r}")
 
@@ -380,6 +378,7 @@ def main() -> int:
     parser.add_argument("--classes-yaml", type=Path, default=DEFAULT_CLASSES_YAML)
     parser.add_argument("--stage", choices=["stage1", "stage2"], default="stage1")
     parser.add_argument("--runtime", choices=["sim", "npu"], default="sim")
+    parser.add_argument("--quant-mode", choices=["hybrid_head", "pure_int8", "fp16"], default="hybrid_head")
     parser.add_argument("--calib-dataset", type=Path, default=None, help="Letterbox dataset txt for INT8 simulator build.")
     parser.add_argument("--core-mask", type=int, default=0)
     parser.add_argument("--conf-threshold", type=float, default=0.45)
@@ -400,6 +399,7 @@ def main() -> int:
         core_mask=args.core_mask,
         onnx_path=args.onnx,
         calib_dataset_txt=args.calib_dataset,
+        quant_mode=args.quant_mode,
     )
     try:
         report = evaluate_parity(

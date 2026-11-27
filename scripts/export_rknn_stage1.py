@@ -14,12 +14,15 @@ Ubuntu 22.04 (x86_64 RKNN-Toolkit2) 端侧 INT8 模型转换脚本：
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path, PureWindowsPath
 import sys
+import tempfile
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 from PIL import Image
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
@@ -168,6 +171,111 @@ def _detect_rknn_toolkit_version() -> Optional[str]:
         return None
 
 
+def select_yolov8_hybrid_tail_layers(quantize_parameters: Dict[str, Any]) -> Dict[str, str]:
+    """
+    为 YOLOv8 混合量化筛选需保持 `float16` 的检测头拼接/解码尾部张量（如 DFL + Sigmoid + output0）。
+    原因：YOLOv8 将 [0..640] 框坐标与 [0..1] 类别概率拼在同一 output0 中，纯 INT8 会导致概率塌陷为 0；
+    仅保留尾部轻量解码张量为 float16，其余主干/颈部卷积仍全部 INT8 跑在 RK3588 NPU 上。
+    """
+    if not isinstance(quantize_parameters, dict):
+        return {}
+    tail_tokens = (
+        "/Concat",
+        "/dfl/",
+        "/Slice",
+        "/Sub",
+        "/Add",
+        "/Div_1_output",
+        "/Mul_2",
+        "/Sigmoid",
+    )
+    selected: Dict[str, str] = {}
+    for key in quantize_parameters:
+        if key == "output0_int8" or key.endswith("_i0") or key.endswith("_i1") or "/Constant_" in key:
+            continue
+        if key in ("output0", "output0-rs") or any(tok in key for tok in tail_tokens):
+            selected[str(key)] = "float16"
+    return selected
+
+
+def build_rknn_for_yolov8(
+    rknn: Any,
+    onnx_path: Path,
+    dataset_txt: Optional[Path],
+    quant_mode: str = "hybrid_head",
+    quantized_dtype: str = "asymmetric_quantized-8",
+    target_platform: str = "rk3588",
+) -> Tuple[str, List[str]]:
+    """
+    统一封装 `rknn.config` + `load_onnx` + 构建（`hybrid_head` / `pure_int8` / `fp16`），
+    供 `export_rknn_stage1.py` 与 `compare_onnx_rknn.py` 模拟器复用，确保构建路径 100% 同源。
+    """
+    if quant_mode not in ("hybrid_head", "pure_int8", "fp16"):
+        raise ValueError(f"Unsupported quant_mode: {quant_mode!r}")
+
+    ret = rknn.config(
+        mean_values=[[0, 0, 0]],
+        std_values=[[255, 255, 255]],
+        quant_img_RGB2BGR=False,
+        quantized_dtype=quantized_dtype,
+        target_platform=target_platform,
+    )
+    if ret != 0:
+        raise RuntimeError(f"rknn.config failed with code {ret}")
+
+    ret = rknn.load_onnx(model=str(onnx_path))
+    if ret != 0:
+        raise RuntimeError(f"rknn.load_onnx failed with code {ret}")
+
+    if quant_mode in ("pure_int8", "fp16"):
+        do_quant = quant_mode == "pure_int8"
+        ret = rknn.build(
+            do_quantization=do_quant,
+            dataset=str(dataset_txt) if do_quant and dataset_txt is not None else None,
+        )
+        if ret != 0:
+            raise RuntimeError(f"rknn.build failed with code {ret}")
+        return quant_mode, []
+
+    if dataset_txt is None or not dataset_txt.is_file():
+        raise FileNotFoundError(f"Calibration dataset required for hybrid_head quantization: {dataset_txt}")
+
+    prev_cwd = os.getcwd()
+    onnx_abs = onnx_path.resolve()
+    ds_abs = dataset_txt.resolve()
+    with tempfile.TemporaryDirectory(prefix="rknn_hybrid_") as tmp_dir:
+        tmp_path = Path(tmp_dir)
+        os.chdir(tmp_path)
+        try:
+            ret = rknn.hybrid_quantization_step1(dataset=str(ds_abs), proposal=False)
+            if ret != 0:
+                raise RuntimeError(f"rknn.hybrid_quantization_step1 failed with code {ret}")
+
+            cfg_files = sorted(tmp_path.glob("*.quantization.cfg"))
+            model_files = sorted(tmp_path.glob("*.model"))
+            data_files = sorted(tmp_path.glob("*.data"))
+            if not (cfg_files and model_files and data_files):
+                raise RuntimeError(f"hybrid_quantization_step1 missing outputs in {tmp_path}")
+
+            cfg_path = cfg_files[0]
+            cfg_data = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
+            hybrid_layers = select_yolov8_hybrid_tail_layers(cfg_data.get("quantize_parameters") or {})
+            cfg_data["custom_quantize_layers"] = hybrid_layers
+            cfg_path.write_text(yaml.safe_dump(cfg_data, sort_keys=False), encoding="utf-8")
+
+            ret = rknn.hybrid_quantization_step2(
+                model_input=str(model_files[0]),
+                data_input=str(data_files[0]),
+                model_quantization_cfg=str(cfg_path),
+            )
+            if ret != 0:
+                raise RuntimeError(f"rknn.hybrid_quantization_step2 failed with code {ret}")
+        finally:
+            os.chdir(prev_cwd)
+            _ = onnx_abs
+    return "hybrid_head_int8_fp16_tail", sorted(hybrid_layers.keys())
+
+
 def export_onnx_to_rknn(
     onnx_path: Path,
     output_rknn: Path,
@@ -177,6 +285,7 @@ def export_onnx_to_rknn(
     target_platform: str = "rk3588",
     quantized_dtype: str = "asymmetric_quantized-8",
     do_quantization: bool = True,
+    quant_mode: Optional[str] = None,
     input_size: Tuple[int, int] = (640, 640),
     calib_dir: Optional[Path] = None,
     split_manifest_path: Optional[Path] = DEFAULT_SPLIT_MANIFEST,
@@ -186,6 +295,9 @@ def export_onnx_to_rknn(
     """执行校准集校验、640x640 letterbox 预处理并在可用的 RKNN-Toolkit2 环境下导出 `.rknn`。"""
     if not onnx_path.is_file():
         raise FileNotFoundError(f"ONNX model not found: {onnx_path}")
+
+    resolved_mode = quant_mode or ("hybrid_head" if do_quantization else "fp16")
+    effective_quant = resolved_mode != "fp16"
 
     classes = load_yolo_classes(classes_yaml, stage=stage)
     class_names = [str(c["name"]) for c in classes]
@@ -208,12 +320,14 @@ def export_onnx_to_rknn(
         "stage": stage,
         "target_platform": target_platform,
         "quantization": {
-            "enabled": bool(do_quantization),
-            "dtype": quantized_dtype if do_quantization else "fp16",
+            "enabled": effective_quant,
+            "mode": resolved_mode,
+            "dtype": quantized_dtype if effective_quant else "fp16",
             "calib_list_source": str(calib_txt),
             "calib_dataset_txt": str(dataset_txt),
             "calib_image_count": len(prepared_paths),
             "train_only_verified": True,
+            "hybrid_float16_layers": [],
         },
         "input_size": [int(input_size[0]), int(input_size[1])],
         "preprocess": {
@@ -248,26 +362,16 @@ def export_onnx_to_rknn(
 
     rknn = RKNN(verbose=verbose)
     try:
-        ret = rknn.config(
-            mean_values=[[0, 0, 0]],
-            std_values=[[255, 255, 255]],
-            quant_img_RGB2BGR=False,
+        applied_mode, hybrid_layers = build_rknn_for_yolov8(
+            rknn=rknn,
+            onnx_path=onnx_path,
+            dataset_txt=dataset_txt,
+            quant_mode=resolved_mode,
             quantized_dtype=quantized_dtype,
             target_platform=target_platform,
         )
-        if ret != 0:
-            raise RuntimeError(f"rknn.config failed with code {ret}")
-
-        ret = rknn.load_onnx(model=str(onnx_path))
-        if ret != 0:
-            raise RuntimeError(f"rknn.load_onnx failed with code {ret}")
-
-        ret = rknn.build(
-            do_quantization=do_quantization,
-            dataset=str(dataset_txt) if do_quantization else None,
-        )
-        if ret != 0:
-            raise RuntimeError(f"rknn.build failed with code {ret}")
+        manifest["quantization"]["mode"] = applied_mode
+        manifest["quantization"]["hybrid_float16_layers"] = hybrid_layers
 
         output_rknn.parent.mkdir(parents=True, exist_ok=True)
         ret = rknn.export_rknn(str(output_rknn))
@@ -294,12 +398,19 @@ def main() -> int:
     parser.add_argument("--stage", choices=["stage1", "stage2"], default="stage1")
     parser.add_argument("--target-platform", default="rk3588")
     parser.add_argument("--quantized-dtype", default="asymmetric_quantized-8")
-    parser.add_argument("--fp16", action="store_true", help="Disable INT8 quantization and build FP16 RKNN.")
+    parser.add_argument(
+        "--quant-mode",
+        choices=["hybrid_head", "pure_int8", "fp16"],
+        default="hybrid_head",
+        help="hybrid_head keeps INT8 backbone/neck with float16 detect-head tail to prevent YOLOv8 output0 collapse.",
+    )
+    parser.add_argument("--fp16", action="store_true", help="Alias for --quant-mode fp16.")
     parser.add_argument("--imgsz", type=int, default=640)
     parser.add_argument("--prepare-only", action="store_true", help="Only resolve and generate 640x640 letterbox calibration PNGs + manifest.")
     parser.add_argument("--quiet", action="store_true")
     args = parser.parse_args()
 
+    mode = "fp16" if args.fp16 else args.quant_mode
     manifest = export_onnx_to_rknn(
         onnx_path=args.onnx,
         output_rknn=args.output,
@@ -308,7 +419,8 @@ def main() -> int:
         stage=args.stage,
         target_platform=args.target_platform,
         quantized_dtype=args.quantized_dtype,
-        do_quantization=not args.fp16,
+        do_quantization=mode != "fp16",
+        quant_mode=mode,
         input_size=(args.imgsz, args.imgsz),
         calib_dir=args.calib_dir,
         split_manifest_path=args.split_manifest if args.split_manifest.is_file() else None,
