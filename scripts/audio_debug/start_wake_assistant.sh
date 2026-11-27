@@ -4,15 +4,34 @@ set -eo pipefail
 audio_chat_continuous=false
 audio_chat_with_camera=false
 audio_chat_camera_on_demand=false
+audio_chat_inquiry=false
+audio_chat_unified=false
+audio_chat_shared_camera=false
+audio_chat_reuse_camera=false
+audio_chat_request=""
+audio_chat_entry=--wake-chat
 while [[ "${1:-}" == --* ]]; do
     case "$1" in
         --continuous) audio_chat_continuous=true ;;
         --with-camera) audio_chat_with_camera=true ;;
         --camera-on-demand) audio_chat_with_camera=true; audio_chat_camera_on_demand=true ;;
+        --inquiry-check) audio_chat_inquiry=true; audio_chat_continuous=true ;;
+        --inquiry-request) audio_chat_request="${2:?缺少询问请求 JSON 路径}"; shift ;;
+        --with-inquiries) audio_chat_unified=true; audio_chat_continuous=true ;;
+        --share-camera) audio_chat_shared_camera=true ;;
         *) printf '未知参数：%s\n' "$1" >&2; exit 2 ;;
     esac
     shift
 done
+if [[ "$audio_chat_unified" == true && "$audio_chat_inquiry" == true ]]; then
+    printf '常驻询问与单项测试需要分别启动。\n' >&2; exit 2
+fi
+if [[ "$audio_chat_inquiry" == true && "$audio_chat_with_camera" == true ]]; then
+    printf '单项主动询问不启动相机。\n' >&2; exit 2
+fi
+if [[ -n "$audio_chat_request" && "$audio_chat_inquiry" != true ]]; then
+    printf '%s\n' '--inquiry-request 需要 --inquiry-check。' >&2; exit 2
+fi
 if [[ $# != 0 && $# != 2 ]]; then
     printf '用法：bash start_wake_assistant.sh [--continuous] [--with-camera|--camera-on-demand] [overlay目录 VAD资源目录]\n' >&2
     exit 2
@@ -33,6 +52,14 @@ audio_chat_driver_args=()
 audio_chat_driver_pid=""
 audio_chat_client_pid=""
 audio_chat_camera_pid=""
+audio_chat_lock_fd=""
+close_inherited_voice_lock() {
+    # Only call in child subshells: keep the parent's lease, but don't let ROS
+    # CLI daemons or other descendants prolong it after our launcher exits.
+    if [[ -n "$audio_chat_lock_fd" ]]; then
+        exec {audio_chat_lock_fd}>&-
+    fi
+}
 stop_chat_driver() {
     # Do not interrupt an in-progress cleanup with a second terminal/service signal.
     trap '' INT TERM HUP
@@ -53,9 +80,10 @@ stop_chat_driver() {
         if [[ "$audio_chat_continuous" == true ]] && kill -0 "$audio_chat_driver_pid" 2>/dev/null; then
             # Fresh short-lived ROS client: also works if the main client's
             # context has already shut down during an interrupt.
-            timeout --signal=TERM --kill-after=1s 4s ros2 service call \
+            ( close_inherited_voice_lock
+              timeout --signal=TERM --kill-after=1s 4s ros2 service call \
                 /audio_probe/get_audio_data wheeltec_mic_msg/srv/GetAudioData \
-                '{mode: 0, duration_sec: 0}' > "$audio_chat_dir/shutdown-stop.log" 2>&1 || true
+                '{mode: 0, duration_sec: 0}' ) > "$audio_chat_dir/shutdown-stop.log" 2>&1 || true
         fi
         kill -INT "$audio_chat_driver_pid" 2>/dev/null || true
         if [[ "$audio_chat_continuous" == true ]]; then
@@ -148,6 +176,19 @@ if [[ "$audio_chat_continuous" == true ]] && ! command -v setsid >/dev/null; the
     printf '缺少 setsid，无法隔离麦克风驱动的终端信号。\n' >&2
     exit 2
 fi
+if [[ "$audio_chat_unified" == true ]]; then
+    # Acquire before opening either serial port. fuser alone cannot prevent
+    # two simultaneous launches from both observing an idle device.
+    audio_chat_lock_root="/run/user/$(id -u)"
+    if ! command -v flock >/dev/null || [[ ! -d "$audio_chat_lock_root" || ! -O "$audio_chat_lock_root" ]]; then
+        printf '缺少 flock 或当前用户运行目录，未启动硬件。\n' >&2; exit 2
+    fi
+    umask 077
+    exec {audio_chat_lock_fd}>"$audio_chat_lock_root/evibot-voice-controller.lock"
+    if ! flock -n "$audio_chat_lock_fd"; then
+        printf '已有统一语音控制器持有设备锁，未重复启动。\n' >&2; exit 3
+    fi
+fi
 for audio_port in /dev/wheeltec_mic /dev/wheeltec_mic_virtual; do
     if [[ ! -r "$audio_port" || ! -w "$audio_port" ]]; then
         printf '串口不存在或当前用户无法读写：%s\n' "$audio_port" >&2
@@ -165,8 +206,13 @@ if [[ "$audio_chat_with_camera" == true ]]; then
         exit 2
     fi
     if fuser -s /dev/astra_s; then
-        printf '相机被已有程序占用；请先确认已有相机任务。\n' >&2
-        exit 3
+        if [[ "$audio_chat_shared_camera" == true ]]; then
+            audio_chat_reuse_camera=true
+            printf '复用已有相机；不会另起驱动，请确保域 0 提供 /camera/color/image_raw。\n'
+        else
+            printf '相机被已有程序占用；请先确认已有相机任务。\n' >&2
+            exit 3
+        fi
     fi
     python3 -c 'import rclpy, sensor_msgs.msg, cv2, numpy, yaml'
 fi
@@ -181,10 +227,23 @@ if [[ "$audio_chat_continuous" == true ]]; then
 else
     audio_chat_driver_command=(timeout --signal=INT --kill-after=5s 900s ros2 run "$audio_chat_package" wheeltec_m2n)
 fi
+if [[ "$audio_chat_inquiry" == true ]]; then
+    audio_chat_entry=--inquiry-check
+    audio_chat_session_args=(--prompt-root "$audio_debug_dir/prompts")
+    if [[ -n "$audio_chat_request" ]]; then
+        audio_chat_session_args+=(--request "$audio_chat_request")
+    fi
+fi
+if [[ "$audio_chat_unified" == true ]]; then
+    audio_chat_session_args+=(--with-inquiries --prompt-root "$audio_debug_dir/prompts")
+fi
 if [[ "$audio_chat_with_camera" == true ]]; then
-    env ROS_DOMAIN_ID=0 ROS_LOCALHOST_ONLY=1 setsid ros2 launch \
-        "$audio_debug_dir/camera_only.launch.py" > "$audio_chat_dir/camera.log" 2>&1 &
-    audio_chat_camera_pid=$!
+    if [[ "$audio_chat_reuse_camera" != true ]]; then
+        ( close_inherited_voice_lock
+          exec env ROS_DOMAIN_ID=0 ROS_LOCALHOST_ONLY=1 setsid ros2 launch \
+            "$audio_debug_dir/camera_only.launch.py" ) > "$audio_chat_dir/camera.log" 2>&1 &
+        audio_chat_camera_pid=$!
+    fi
     audio_chat_session_args+=(--camera-snapshot-tool "$audio_debug_dir/camera_snapshot.py"
                              --camera-pythonpath "$audio_chat_camera_pythonpath")
     if [[ "$audio_chat_camera_on_demand" == true ]]; then
@@ -194,13 +253,14 @@ if [[ "$audio_chat_with_camera" == true ]]; then
         printf '照片联调：每次有效语音后拍摄一张新照片，与本轮录音一起请求回答。\n'
     fi
 fi
-"${audio_chat_driver_command[@]}" --ros-args \
+( close_inherited_voice_lock
+  exec "${audio_chat_driver_command[@]}" --ros-args \
         -r __ns:=/audio_probe -r __node:=mic_probe \
         -p usart_port_name:=/dev/wheeltec_mic \
         -p virtual_usart_port_name:=/dev/wheeltec_mic_virtual \
         -p serial_baud_rate:=115200 -p virtual_serial_baud_rate:=115200 \
         -p audio_path:="$audio_chat_dir/" \
-        "${audio_chat_driver_args[@]}" > "$audio_chat_dir/driver.log" 2>&1 &
+        "${audio_chat_driver_args[@]}" ) > "$audio_chat_dir/driver.log" 2>&1 &
 audio_chat_driver_pid=$!
 if [[ "$audio_chat_continuous" == true ]]; then
     audio_chat_session_args+=(--driver-pid "$audio_chat_driver_pid")
@@ -209,8 +269,9 @@ sleep 2
 audio_chat_ready=false
 for audio_chat_attempt in 1 2; do
     audio_chat_device_log="$audio_chat_dir/device-attempt-$audio_chat_attempt.log"
-    if timeout 20s ros2 service call /audio_probe/get_device_info \
-        wheeltec_mic_msg/srv/GetDeviceType '{}' > "$audio_chat_device_log" 2>&1; then
+    if ( close_inherited_voice_lock
+         timeout 20s ros2 service call /audio_probe/get_device_info \
+        wheeltec_mic_msg/srv/GetDeviceType '{}' ) > "$audio_chat_device_log" 2>&1; then
         if grep -q 'success=True' "$audio_chat_device_log" && grep -q 'version:' "$audio_chat_device_log"; then
             audio_chat_ready=true
         fi
@@ -227,12 +288,16 @@ if [[ "$audio_chat_ready" != true ]]; then
     cat "$audio_chat_dir/driver.log"
     exit 2
 fi
-if [[ -n "$audio_chat_overlay" ]]; then
+if [[ "$audio_chat_inquiry" == true ]]; then
+    printf '\n单项主动询问：先播报问题，提示音后收录回答；不需要唤醒词。\n'
+elif [[ -n "$audio_chat_overlay" ]]; then
     printf '\n每次唤醒回答一题；听到提示音后提问，说完后本地 VAD 停录，最长 15 秒。\n'
 else
     printf '\n每次唤醒回答一题；听到提示音后提问，录音窗口约 8 秒。\n'
 fi
-if [[ "$audio_chat_continuous" == true ]]; then
+if [[ "$audio_chat_inquiry" == true ]]; then
+    printf '本次只做一项测试，结果保存后退出，Ctrl+C 可取消。\n\n'
+elif [[ "$audio_chat_continuous" == true ]]; then
     printf '持续本地待机，无轮次和空闲退出限制；Ctrl+C 停止。\n'
     printf '终端运行时 Ctrl+C 停止；用户服务运行时用 systemctl --user stop evibot-voice。\n\n'
 else
@@ -241,9 +306,10 @@ fi
 if [[ "$audio_chat_continuous" == true ]]; then
     # Bash handles TERM promptly while waiting on an async child with its wait
     # builtin. A foreground Python | tee pipeline would defer the shell trap.
-    env PYTHONPATH="$audio_chat_runtime${PYTHONPATH:+:$PYTHONPATH}" \
-        python3 -u "$audio_chat_program" --wake-chat --capture-root "$audio_chat_dir" \
-        "${audio_chat_session_args[@]}" "${audio_chat_vad_args[@]}" \
+    ( close_inherited_voice_lock
+      exec env PYTHONPATH="$audio_chat_runtime${PYTHONPATH:+:$PYTHONPATH}" \
+        python3 -u "$audio_chat_program" "$audio_chat_entry" --capture-root "$audio_chat_dir" \
+        "${audio_chat_session_args[@]}" "${audio_chat_vad_args[@]}" ) \
         > >(tee "$audio_chat_dir/chat.log") 2>&1 &
     audio_chat_client_pid=$!
     if wait "$audio_chat_client_pid"; then

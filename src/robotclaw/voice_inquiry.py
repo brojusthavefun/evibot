@@ -1,6 +1,6 @@
-"""Reserved inspection -> voice port, independent of ROS, agent rules and motion.
+"""Inspection -> voice contract, independent of ROS, agent rules and motion.
 
-The captain owns when to inquire. A future single-owner voice controller owns
+The captain owns when to inquire. The single-owner voice controller owns
 speaking/listening; this module defines the exchange without starting hardware.
 """
 
@@ -120,6 +120,19 @@ class InspectionVoiceResult:
     def to_dict(self, request):
         self.validate_for(request)
         return {"schema_version": SCHEMA_VERSION, **asdict(self), "inspection_evidence": False}
+
+    @classmethod
+    def from_dict(cls, payload, request):
+        if (not isinstance(payload, dict) or payload.get("schema_version") != SCHEMA_VERSION
+                or payload.get("inspection_evidence") is not False):
+            raise ValueError("inquiry_result_schema_invalid")
+        try:
+            result = cls(**{k: v for k, v in payload.items()
+                            if k not in {"schema_version", "inspection_evidence"}})
+        except TypeError:
+            raise ValueError("inquiry_result_fields_invalid") from None
+        result.validate_for(request)
+        return result
 
 
 class VoiceInquiryPort(Protocol):

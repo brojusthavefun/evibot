@@ -72,7 +72,7 @@ def timed_phase(audit, name, clock):
 
 
 def run_sessions(bridge, answer, capture_root, max_turns=3, seconds=8, idle_s=60, say=print,
-                 clock=None, continuous=False, image_capture=None, photo_policy="fixed"):
+                 clock=None, continuous=False, image_capture=None, photo_policy="fixed", inquiry_handler=None):
     """No cloud connection is created by this controller before a local wake."""
     capture_root = Path(capture_root)
     if photo_policy not in {"fixed", "on_demand"} or photo_policy == "on_demand" and image_capture is None:
@@ -90,6 +90,11 @@ def run_sessions(bridge, answer, capture_root, max_turns=3, seconds=8, idle_s=60
                 raise WakeError("wake_monitor_stopped")
             say("等待超时，本次联调结束。待机期间没有发起云端请求。")
             return 0
+        if isinstance(trigger, dict) and trigger.get("source") == "inspection_request":
+            if inquiry_handler is None:
+                raise WakeError("inspection_trigger_without_handler")
+            inquiry_handler(trigger)
+            continue
         if not isinstance(trigger, dict) or trigger.get("data") != 1:
             raise WakeError("invalid_local_wake_event")
         turn += 1
@@ -195,7 +200,7 @@ def run_sessions(bridge, answer, capture_root, max_turns=3, seconds=8, idle_s=60
                        and ((isinstance(exc, omni.ProbeError)
                              and audit.get("failed_phase") == "cloud_request"
                              and code in {"request_timeout", "connection_closed_before_completion",
-                                          "connection_or_protocol_failed", "rate_limited"})
+                                          "connection_or_protocol_failed", "rate_limited", "camera_tool_failed"})
                             or (isinstance(exc, WakeError) and code == "alsa_playback_failed"
                                 and audit.get("failed_phase") in {"playback_command", "capture_and_import"})))
             audit.update(status="error", error_code=code, finished_at=time.time(),
@@ -232,6 +237,8 @@ def main(argv=None):
     parser.add_argument("--camera-snapshot-tool", type=Path, help="为本轮有效语音采集新照片的独立脚本")
     parser.add_argument("--camera-pythonpath", default="", help="启动脚本提供的原始 ROS Python 环境")
     parser.add_argument("--photo-policy", choices=("fixed", "on_demand"), default="fixed")
+    parser.add_argument("--with-inquiries", action="store_true", help="同一控制器承接本机队长询问接口")
+    parser.add_argument("--prompt-root", type=Path, help="主动询问的精确问题缓存目录")
     args = parser.parse_args(argv)
     if args.continuous and args.vad_model is None:
         parser.error("--continuous 需要 --vad-model，以语音检测控制上传")
@@ -239,7 +246,10 @@ def main(argv=None):
         parser.error("--driver-pid 必须大于 1")
     if args.photo_policy == "on_demand" and args.camera_snapshot_tool is None:
         parser.error("按需工具模式需要 --camera-snapshot-tool")
+    if args.with_inquiries and (not args.continuous or args.vad_model is None or args.prompt_root is None):
+        parser.error("--with-inquiries 需要连续模式、本地 VAD 与 --prompt-root")
     bridge = None
+    inquiry_server = None
     stop_handlers = {}
     try:
         if not args.capture_root.is_dir():
@@ -279,16 +289,29 @@ def main(argv=None):
             for signum in (signal.SIGINT, signal.SIGTERM):
                 stop_handlers[signum] = signal.getsignal(signum)
                 signal.signal(signum, request_stop)
+        inquiry_handler = None
+        if args.with_inquiries:
+            if __package__:
+                from .unified_voice import attach_inquiries
+            else:
+                from unified_voice import attach_inquiries
+            bridge, inquiry_handler, inquiry_server = attach_inquiries(
+                bridge, args.capture_root, args.prompt_root, workspace, api_key,
+                stopping=lambda: stop_requested, say=lambda text: print(text, flush=True))
+            print("队长主动询问接口已就绪：同机同用户调用；空闲不连接云端。", flush=True)
         return run_sessions(bridge, lambda pcm, **options: omni.ask_omni(pcm, workspace, api_key, **options),
                             args.capture_root, args.max_turns, args.seconds, args.idle_seconds,
                             say=lambda text: print(text, flush=True), continuous=args.continuous,
-                            image_capture=image_capture, photo_policy=args.photo_policy)
+                            image_capture=image_capture, photo_policy=args.photo_policy,
+                            inquiry_handler=inquiry_handler)
     except (Exception, KeyboardInterrupt) as exc:
         code = str(exc) if isinstance(exc, (WakeError, omni.ProbeError, AudioError)) else (
             "cancelled" if isinstance(exc, KeyboardInterrupt) else "ros_or_io_error")
         print("联调停止，错误代码：" + code)
         return 130 if isinstance(exc, KeyboardInterrupt) else 2
     finally:
+        if inquiry_server is not None:
+            inquiry_server.close()
         if bridge is not None:
             try:
                 bridge.close()

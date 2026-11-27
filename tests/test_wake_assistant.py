@@ -73,6 +73,15 @@ def test_no_wake_never_records_or_calls_cloud(tmp_path):
     assert events == ["wait"] and not (tmp_path / "turns").exists()
 
 
+def test_inspection_trigger_dispatches_without_faking_a_wake_or_consuming_chat_round(tmp_path):
+    events = []
+    bridge = FakeBridge([{"source": "inspection_request", "request_id": "inquiry-one"}, None], events)
+    seen = []
+    assert wake.run_sessions(bridge, lambda *a, **kw: pytest.fail("chat cloud called"), tmp_path,
+        inquiry_handler=lambda event: seen.append(event["request_id"]), say=lambda text: None) == 0
+    assert seen == ["inquiry-one"] and bridge.records == 0 and not (tmp_path/"turns").exists()
+
+
 def test_each_wake_uses_fresh_audio_once_then_returns_to_idle(tmp_path):
     events, uploaded = [], []
     bridge = FakeBridge([trigger(), trigger(), None], events)
@@ -295,6 +304,15 @@ def test_wake_subscription_is_destroyed_on_keyboard_interrupt():
     bridge.ros = SimpleNamespace(ok=lambda: True, spin_once=interrupt)
     with pytest.raises(KeyboardInterrupt):
         bridge.wait_for_wake(5)
+    assert bridge.node.callback is None and bridge.node.destroyed == 1
+
+
+def test_idle_inspection_poll_unsubscribes_wake_before_dispatching_hardware():
+    bridge = object.__new__(wake.RosMicBridge)
+    bridge.node, bridge.Int8 = FakeNode(), object
+    bridge.ros = SimpleNamespace(ok=lambda: True, spin_once=lambda *a, **kw: pytest.fail("unneeded spin"))
+    control = {"source": "inspection_request", "request_id": "one"}
+    assert bridge.wait_for_wake(None, idle_poll=lambda: control, accept_wake=lambda: False) == control
     assert bridge.node.callback is None and bridge.node.destroyed == 1
 
 

@@ -112,3 +112,30 @@ wait "$audio_chat_client_pid"
     assert proc.returncode == 143, proc.stdout + proc.stderr
     assert (tmp_path/'order.log').read_text().splitlines() == [
         'client-stopped', 'stop-service', 'driver-stopped']
+
+
+def test_child_does_not_inherit_controller_lock_but_parent_keeps_its_lease(tmp_path):
+    bash = str(Path('C:/Program Files/Git/bin/bash.exe')) if Path('C:/Program Files/Git/bin/bash.exe').is_file() else shutil.which('bash')
+    if not bash:
+        pytest.skip('Bash unavailable')
+    launcher = Path(__file__).resolve().parents[1]/'scripts/audio_debug/start_wake_assistant.sh'
+    prefix = launcher.read_text(encoding='utf-8').split('audio_debug_dir=', 1)[0]
+    harness = prefix + r'''
+exec {audio_chat_lock_fd}>parent-lease
+inherited_fd="$audio_chat_lock_fd"
+# Control: an ordinary exec descendant can see the descriptor.
+bash -c '[[ -e /dev/fd/$1 ]]' -- "$inherited_fd"
+(
+    close_inherited_voice_lock
+    # A Bash redirection probe can itself reuse descriptor 10 to save stdout.
+    # Inspect from an exec descendant instead, like a ROS CLI daemon would.
+    exec bash -c '[[ ! -e /dev/fd/$1 ]]' -- "$inherited_fd"
+)
+# The child closed only its copy. Our descriptor is still usable.
+printf 'parent-kept-lease\n' >&"$audio_chat_lock_fd"
+'''
+    script = tmp_path/'lease.sh'
+    script.write_text(harness, encoding='utf-8', newline='\n')
+    done = subprocess.run([bash, str(script)], cwd=tmp_path, capture_output=True, text=True, timeout=10)
+    assert done.returncode == 0, done.stdout+done.stderr
+    assert (tmp_path/'parent-lease').read_text().strip() == 'parent-kept-lease'

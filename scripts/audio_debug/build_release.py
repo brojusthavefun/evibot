@@ -32,6 +32,11 @@ def main(argv=None):
         "vision_capture.py": repo / "scripts/audio_debug/vision_capture.py",
         "camera_snapshot.py": repo / "scripts/audio_debug/camera_snapshot.py",
         "camera_tool.py": repo / "scripts/audio_debug/camera_tool.py",
+        "omni_transcription.py": repo / "scripts/audio_debug/omni_transcription.py",
+        "inquiry_probe.py": repo / "scripts/audio_debug/inquiry_probe.py",
+        "transcribe_saved_answer.py": repo / "scripts/audio_debug/transcribe_saved_answer.py",
+        "unified_voice.py": repo / "scripts/audio_debug/unified_voice.py",
+        "inquiry_client.py": repo / "scripts/audio_debug/inquiry_client.py",
         "prepare_mic_stream.py": repo / "scripts/audio_debug/prepare_mic_stream.py",
         "endpoint_probe.py": repo / "scripts/audio_debug/endpoint_probe.py",
         "live_endpoint_check.py": repo / "scripts/audio_debug/live_endpoint_check.py",
@@ -42,13 +47,18 @@ def main(argv=None):
         "src/robotclaw/speech_endpoint.py": repo / "src/robotclaw/speech_endpoint.py",
         "src/robotclaw/silero_vad.py": repo / "src/robotclaw/silero_vad.py",
         "src/robotclaw/voice_inquiry.py": repo / "src/robotclaw/voice_inquiry.py",
+        "src/robotclaw/voice_inquiry_executor.py": repo / "src/robotclaw/voice_inquiry_executor.py",
+        "src/robotclaw/voice_controller.py": repo / "src/robotclaw/voice_controller.py",
+        "src/robotclaw/voice_inquiry_ipc.py": repo / "src/robotclaw/voice_inquiry_ipc.py",
     }
     entries = {name: path.read_bytes() for name, path in sources.items()}
     entries["src/__init__.py"] = b"# Standalone audio package marker.\n"
     entries["__main__.py"] = (
         "import sys\nimport omni_probe\n"
         "for flag, name in [('--prepare-mic-stream', 'prepare_mic_stream'), "
-        "('--endpoint-check', 'endpoint_probe'), ('--live-endpoint-check', 'live_endpoint_check')]:\n"
+        "('--endpoint-check', 'endpoint_probe'), ('--live-endpoint-check', 'live_endpoint_check'), "
+        "('--inquiry-check', 'inquiry_probe'), ('--transcribe-answer', 'transcribe_saved_answer'), "
+        "('--inquire', 'inquiry_client')]:\n"
         "    if sys.argv[1:2] == [flag]:\n"
         "        from importlib import import_module\n"
         "        raise SystemExit(import_module(name).main(sys.argv[2:]))\n"

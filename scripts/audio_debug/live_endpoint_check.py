@@ -40,6 +40,10 @@ class EndpointBridge(RosMicBridge):
             raise WakeError("trained_vad_required_for_wake_chat")
         requested_at = time.time()
         result = self.record_dynamic(directory)
+        return self._capture_metadata(result, requested_at)
+
+    @staticmethod
+    def _capture_metadata(result, requested_at):
         return {"source": "fresh_vendor_serial", "captured_live": True,
                 "capture_request_started_at": requested_at, "capture_mode": "local_vad",
                 "raw": result["raw"], "audio": result["audio"], "playback_audio": result["playback_audio"],
@@ -50,7 +54,15 @@ class EndpointBridge(RosMicBridge):
                 "vad_statistics": result["vad_statistics"],
                 "capture_timings_ms": result["timings_ms"]}
 
-    def record_dynamic(self, directory):
+    def record_inquiry(self, directory, *, deadline, cancel_event):
+        classifier = getattr(self, "speech_classifier", None)
+        if classifier is None or classifier.name != "silero_v6.2_onnx_cpu":
+            raise WakeError("trained_vad_required_for_inquiry")
+        requested_at = time.time()
+        result = self.record_dynamic(directory, inquiry_deadline=deadline, cancel_event=cancel_event)
+        return self._capture_metadata(result, requested_at)
+
+    def record_dynamic(self, directory, *, inquiry_deadline=None, cancel_event=None):
         from std_msgs.msg import UInt8MultiArray
         from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy
 
@@ -68,6 +80,12 @@ class EndpointBridge(RosMicBridge):
         last_packet_at = None
         callback_error = None
         previous = set(self.capture_root.glob("origin_*.pcm"))
+
+        def check_inquiry(reserve=3):
+            if cancel_event is not None and cancel_event.is_set():
+                raise WakeError("inquiry_cancelled")
+            if inquiry_deadline is not None and time.monotonic() >= inquiry_deadline-reserve:
+                raise WakeError("inquiry_deadline_exceeded")
 
         def on_audio(msg):
             nonlocal stream_bytes, packet_count, last_packet_at, callback_error, first_packet_at, decision_at
@@ -97,24 +115,34 @@ class EndpointBridge(RosMicBridge):
             # Discovery must finish before starting; volatile QoS has no old capture history.
             deadline = started + 5
             while self.ros.ok() and self.node.count_publishers("/audio_probe/audio_chunks") == 0:
+                check_inquiry()
                 if time.monotonic() >= deadline:
                     raise WakeError("live_audio_publisher_unavailable")
                 self.ros.spin_once(self.node, timeout_sec=0.05)
             if self.node.count_publishers("/audio_probe/audio_chunks") != 1:
                 raise WakeError("live_audio_publisher_not_unique")
             phases["publisher_discovery"] = round((time.monotonic() - started) * 1000, 3)
+            check_inquiry()
             # Vendor has a 20s fallback. Local policy ends at <=15s of PCM;
             # a separate wall timeout covers a stalled transport.
             self.recording = True
             started = time.monotonic()
             try:
-                self.call_audio(1, 20)
+                if inquiry_deadline is None:
+                    self.call_audio(1, 20)
+                else:
+                    self.call_audio(1, 20, timeout_s=min(3, inquiry_deadline-time.monotonic()-3))
                 phases["start_request"] = round((time.monotonic() - started) * 1000, 3)
                 tone_started = time.monotonic()
-                self.play(self.tone_path, 3)
+                check_inquiry()
+                if inquiry_deadline is None:
+                    self.play(self.tone_path, 3)
+                else:
+                    self.play_inquiry(self.tone_path, min(3, inquiry_deadline-time.monotonic()-3), cancel_event)
                 phases["ready_tone_command"] = round((time.monotonic() - tone_started) * 1000, 3)
                 print("请现在说一句话，说完保持安静；约 1.2 秒安静后停录。", flush=True)
                 while self.ros.ok() and endpoint.decision is None:
+                    check_inquiry()
                     self.ros.spin_once(self.node, timeout_sec=0.02)
                     now = time.monotonic()
                     if callback_error:
@@ -127,7 +155,11 @@ class EndpointBridge(RosMicBridge):
             finally:
                 if self.ros.ok():
                     stopping = time.monotonic()
-                    self.call_audio(0, 0)
+                    if inquiry_deadline is None:
+                        self.call_audio(0, 0)
+                    else:
+                        # Cleanup still gets a bounded stop attempt after cancellation.
+                        self.call_audio(0, 0, timeout_s=2)
                     phases["stop_request"] = round((time.monotonic() - stopping) * 1000, 3)
                     if decision_at is not None:
                         phases["decision_to_stop_response"] = round((time.monotonic() - decision_at) * 1000, 3)
@@ -138,6 +170,7 @@ class EndpointBridge(RosMicBridge):
                 self.ros.spin_once(self.node, timeout_sec=0.02)
             if callback_error:
                 raise WakeError(callback_error)
+            check_inquiry(reserve=0)
             demux.finish()
             created = [p for p in self.capture_root.glob("origin_*.pcm") if p not in previous]
             if len(created) != 1:

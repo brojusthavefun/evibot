@@ -44,7 +44,7 @@ def fake_bridge(tmp_path, monkeypatch, raw, publisher_count=1):
 
     bridge.ros = SimpleNamespace(ok=lambda: True, spin_once=spin)
 
-    def call(mode, seconds):
+    def call(mode, seconds, **kwargs):
         calls.append((mode, seconds))
         if mode == 0:
             (tmp_path/"origin_new.pcm").write_bytes(delivered)
@@ -53,6 +53,25 @@ def fake_bridge(tmp_path, monkeypatch, raw, publisher_count=1):
     directory = tmp_path/"turn"
     directory.mkdir()
     return bridge, directory, calls, destroyed
+
+
+@pytest.mark.parametrize("cancel", [False, True])
+def test_inquiry_deadline_or_cancel_stops_owned_capture_and_destroys_subscription(tmp_path, monkeypatch, cancel):
+    import threading
+    event = threading.Event()
+    bridge, folder, calls, destroyed = fake_bridge(tmp_path, monkeypatch, signal(15000, 1000))
+    bridge.play_inquiry = lambda *args: None
+    original_spin = bridge.ros.spin_once
+
+    def spin(*a, **kw):
+        original_spin(*a, **kw)
+        if cancel and live.time.monotonic() > 11:
+            event.set()
+
+    bridge.ros.spin_once = spin
+    with pytest.raises(WakeError, match="inquiry_cancelled" if cancel else "inquiry_deadline_exceeded"):
+        bridge.record_dynamic(folder, inquiry_deadline=15, cancel_event=event)
+    assert calls == [(1, 20), (0, 0)] and not bridge.recording and destroyed == ["sub"]
 
 
 def test_live_endpoint_stops_before_fixed_window_and_compares_entire_stream(tmp_path, monkeypatch):

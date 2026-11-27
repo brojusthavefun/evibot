@@ -43,11 +43,11 @@ class RosMicBridge:
         with wave.open(str(self.tone_path), "wb") as w:
             w.setnchannels(2); w.setsampwidth(2); w.setframerate(24000); w.writeframes(tone)
 
-    def wait_for_wake(self, timeout_s):
+    def wait_for_wake(self, timeout_s, *, idle_poll=None, accept_wake=None):
         observed = []
 
         def on_wake(msg):
-            if msg.data == 1 and not observed:
+            if msg.data == 1 and not observed and (accept_wake is None or accept_wake()):
                 observed.append({"source": "local_wake", "topic": "/audio_probe/awake_flag",
                                  "data": 1, "observed_at": time.time()})
 
@@ -58,6 +58,10 @@ class RosMicBridge:
         health_check_at = time.monotonic() + 5
         try:
             while self.ros.ok() and not observed and (deadline is None or time.monotonic() < deadline):
+                if idle_poll is not None:
+                    pending = idle_poll()
+                    if pending is not None:
+                        return pending
                 self.ros.spin_once(self.node, timeout_sec=0.1)
                 if deadline is None and time.monotonic() >= health_check_at:
                     driver_pid = getattr(self, "driver_pid", None)
@@ -75,12 +79,14 @@ class RosMicBridge:
             self.node.destroy_subscription(sub)
 
     def call_audio(self, mode, seconds, timeout_s=15):
+        deadline = time.monotonic() + timeout_s
         if not self.client.wait_for_service(timeout_sec=min(3, timeout_s)):
             raise WakeError("mic_audio_service_unavailable")
+        if time.monotonic() >= deadline:
+            raise WakeError("mic_audio_service_timeout")
         request = self.GetAudioData.Request()
         request.mode, request.duration_sec = mode, seconds
         future = self.client.call_async(request)
-        deadline = time.monotonic() + timeout_s
         while not future.done() and self.ros.ok() and time.monotonic() < deadline:
             self.ros.spin_once(self.node, timeout_sec=0.05)
         if not future.done():
@@ -131,6 +137,42 @@ class RosMicBridge:
         self.playback_diagnostics = {}
         # Do not re-arm the local wake receiver during the playback tail.
         time.sleep(0.3)
+
+    def play_inquiry(self, path, timeout_s, cancel_event):
+        """Bounded/cancellable playback of our own prompt or ready tone."""
+        if cancel_event.is_set():
+            raise WakeError("inquiry_cancelled")
+        deadline = time.monotonic() + timeout_s
+        self.playback_diagnostics = {"device": DEFAULT_SPEAKER, "audio_file": Path(path).name}
+        process = None
+        try:
+            # A temporary file avoids a full stderr pipe blocking aplay while polling.
+            import tempfile
+            with tempfile.TemporaryFile() as error_log:
+                process = subprocess.Popen(["aplay", "-q", "-D", DEFAULT_SPEAKER, str(path)],
+                                           stdout=subprocess.DEVNULL, stderr=error_log)
+                while process.poll() is None:
+                    if cancel_event.is_set():
+                        raise WakeError("inquiry_cancelled")
+                    if time.monotonic() >= deadline:
+                        raise WakeError("inquiry_deadline_exceeded")
+                    cancel_event.wait(min(0.05, max(0, deadline-time.monotonic())))
+                if process.returncode:
+                    error_log.seek(0, 2)
+                    error_log.seek(max(0, error_log.tell()-2000))
+                    self.playback_diagnostics.update(returncode=process.returncode,
+                        stderr=error_log.read().decode("utf-8", errors="replace"))
+                    raise WakeError("alsa_playback_failed")
+            # Keep the local speaker tail out of the answer capture.
+            if cancel_event.wait(min(0.3, max(0, deadline-time.monotonic()))):
+                raise WakeError("inquiry_cancelled")
+            self.playback_diagnostics = {}
+        except OSError:
+            raise WakeError("alsa_playback_failed") from None
+        finally:
+            if process is not None and process.poll() is None:
+                process.kill()
+                process.wait(timeout=1)
 
     def close(self):
         try:

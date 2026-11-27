@@ -55,7 +55,7 @@ def test_continuous_no_speech_rearms_without_cloud(tmp_path):
     assert all(a["status"] == "skipped_no_speech" and not a["cloud_attempted"] for a in audits(tmp_path))
 
 
-@pytest.mark.parametrize("code", ["request_timeout", "connection_or_protocol_failed", "rate_limited"])
+@pytest.mark.parametrize("code", ["request_timeout", "connection_or_protocol_failed", "rate_limited", "camera_tool_failed"])
 def test_transient_cloud_failure_waits_for_a_new_wake_and_never_replays_audio(tmp_path, code):
     bridge = stop_after_triggers(ContinuousBridge([trigger(), trigger()], []))
     uploaded = []

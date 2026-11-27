@@ -1,0 +1,12 @@
+{
+  "release": "voice-controller-v11",
+  "files": {
+    "mic_endpoint_probe.pyz": "c78bfd177e01181a3ebcc82290b29a3d6292127369fc0363d99d9686666f9691",
+    "start_wake_assistant.sh": "33c52392a145aba49a01ab3345caa15087524a8ba7899aa8ad910e9c603eebf0",
+    "camera_only.launch.py": "4e97611c61af72cfcb37aca4a4e7f4cc723ab37d7148a03bb5c398bb66c86b12",
+    "camera_snapshot.py": "4c215e26448aa23edfe4ed47a6bc595452efa34134b0c1e38f753b7b937389ae",
+    "prompts/help-question.wav": "7a3f4d7c5aca39bc70f92ae08e935fc8cfba47ca18499c41fe7cfd3d9d1e640e",
+    "prompts/manifest.json": "950314bfdb688bf17e8cc1294f35818f4e3fab63e1fc5b2c5e0aa33fe584416f"
+  },
+  "field_application_archive_sha256": "c09d200370a94955b59f621dac2cf622d7f9ec3a030ce18a1ae8511b47763bd3"
+}
