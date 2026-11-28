@@ -210,3 +210,30 @@
   - **`RknnVisionBackend` 生产类真机加载冒烟**：`g01` → `anomaly_detected`（`fallen_cup=0.934`）、`g02` → `anomaly_detected`（`floor_obstacle=0.952/0.926`, `depth=0.853 m`）、`g19` → `clear`（`cup_dry=0.69/0.479`, `depth=1.0 m`）。
 - **L1 备选视点地图净空核查与回归验证**：在 [maps/dorm_map.pgm](../maps/dorm_map.pgm)（`122×95 @ 0.05 m/pix`）核对 [data/checklist_dorm.yaml](../data/checklist_dorm.yaml) 全部 `T1–T5` 主位姿与 L1 `alt_views`，所有点均位于已知自由栅格（`px=254`、`0.25 m` 半径内障碍与未知像素均为 `0`，`T1 main` 距墙 `0.354 m`，`T2–T5` 主位姿及 `alt_views` 距墙 `0.652–0.791 m`）；实车 L1 移动取新帧联调按排程于 `11/28` 执行。
 - **双端全量回归**：宿主机 `E:\evibot_train\.venv\Scripts\python.exe -m pytest -q` 通过 **`289 passed, 34 subtests passed in 23.43s`**；S100 Plus 车端 `python3 -m pytest -q` 通过 **`288 passed, 1 skipped in 10.23s`**（缺失 `.onnx` 的离线 E2E 用例安全跳过）。
+
+---
+
+## 2026-11-28（Day 7：G3 多源契约合入、静态零轮动 `T3` IoT 与 `T4` 真实语音 IPC 联调）
+
+### 1. 多源契约接入与 `T4` 融合阈值修正（`9102709`）
+- **语音 IPC 与跨模态 Adapter 落地**：从队友分支 `origin/codex/audio-day1`（`78eb269`）正式合入 [src/robotclaw/voice_inquiry.py](../src/robotclaw/voice_inquiry.py)、[src/robotclaw/voice_inquiry_ipc.py](../src/robotclaw/voice_inquiry_ipc.py) 与 [tests/test_voice_inquiry_port.py](../tests/test_voice_inquiry_port.py)；在 [src/robotclaw/ros2_claw.py](../src/robotclaw/ros2_claw.py) 新增 `VoiceInquiryAudioBackend`（单次原子 IPC 播报+收音、POSIX 真机原图 SHA-256 绑定、`needs_help`/`uncertain`/`no_response`/`busy`/`error` 归零拦截）、`Ros2RobotClaw.set_active_item()` 与逐条 `iot_queries`/`iot_simulated`/`voice_inquiry` 溯源落盘。
+- **IoT 与 POMDP 边界修复**：在 [src/robotclaw/backends.py](../src/robotclaw/backends.py) 补齐 `InMemoryIotBackend` 未来时间戳与 `NaN` 校验（`max_future_skew_s=5.0`, `iot_reading_future_timestamp`, `is_simulated=True`）；在 [src/agent/fusion.py](../src/agent/fusion.py) 修复 `T4`（`prior_normal=0.40`）在 `belief_pomdp` 下肯定回答似然 `0.94` 仅得后验 `0.9126 < 0.92` 的数学阈值缺陷（调至 `0.95` 得 `0.927 >= 0.92`，不伪造 `AskHumanResult` 置信度）。
+- **联调脚本与离线回归**：在 [scripts/verify_ros2_nav2.py](../scripts/verify_ros2_nav2.py) 接通 `build_simulated_iot_backend` 及 `--conf-threshold`/`--voice-port`/`--iot-scenario` 等 CLI 参数；新增零轮动静态检查脚本 [scripts/verify_g3_static.py](../scripts/verify_g3_static.py) 与 [tests/test_g3_multisource_integration.py](../tests/test_g3_multisource_integration.py)。宿主机 `pytest -q` 通过 **`312 passed, 34 subtests passed in 22.25s`**。
+
+### 2. S100 Plus 真机静态零轮动相机 + NPU + `T3` 模拟 IoT 联调
+- **现役服务兼容环境确认**：真机 `evibot-voice.service` 在 `ROS_DOMAIN_ID=0, ROS_LOCALHOST_ONLY=1` 下通过 `camera_only.launch.py` 占用 `/dev/astra_s` 发布 `/camera/color/image_raw` 与 `/camera/depth/image_raw`（`640×480 @ 30Hz, depth_align=True`），`@evibot.voice.inquiry.1000` 状态 `idle`（后续拉起底盘/Nav2 须传 `launch_camera:=false` 并保持同域以免双驱动冲突）。
+- **真实相机 + RKNN 静态出帧冒烟**：`verify_ros2_nav2.py --mode smoke` 挂 `stage1_v2_rk3588_int8.rknn` 成功在真机跑通真实 RGB-D 采集与 NPU 推理（`fallen_cup_20261128_154601_0001`, `depth_aligned=True`, `rgbd_skew_s=-0.004575`）。
+- **`verify_g3_static.py --mode t3-iot` 实测（`PASS=12, FAIL=0, SKIP=1`）**：
+  - 真机相机 `fallen_cup` 观测对齐正常（`rgbd_skew_s=-0.002466`），底盘/雷达显式标注 `SKIP (static_zero_wheel_mode_no_chassis_motion)`；
+  - `T3` 真机相机未检出 `heater_appliance` 时注入 5 类模拟 IoT（`normal / abnormal / stale / missing / future`），全部正确识别故障边界并标注 `iot_simulated=True`，即使 `iot=normal` 也因视觉未确认而全部收口 **`L3_未确认`**（未出现仅凭 IoT 结案）；
+  - 单独隔离标注 `visual_source=controlled_reference_frame` 下完成 [config/s100_plus_algorithm.yaml](../config/s100_plus_algorithm.yaml)（`rule_cross`）5 场景闭环核验：`normal -> L2_交叉`，`abnormal/stale/missing/future -> L3_未确认`。
+
+### 3. S100 Plus 真机 `T4` 真实语音 IPC 交互实测（三轮闭环）
+在 `verify_g3_static.py --mode t4-voice` 下复用实机 `evibot-voice.service` 完成三轮真实图像 SHA-256 绑定（`scene_verified=True`）与播报/麦克风收音全链路验证（每轮 `PASS=2, FAIL=0, SKIP=1`）：
+1. **静默超时保护**（`20261128T075448Z-5be97483bc7e`）：播报 `6.47 s` + `5.0 s` 收音（`ch0–ch5` 底噪峰值 `0.048–0.076`, `voiced_ms=0`）→ 返回 `status="no_response"`, `help_state="unknown"` → 收口 **`L3_未确认`**。
+2. **重复句未知语义拦截**（`20261128T075751Z-2a1f59c0542c`）：提示音后人声回答（`voiced_ms=1400`, `rms=0.0461`, `peak=0.5899`, ASR `"需要帮助，需要帮助。"`）→ V11 返回 `status="uncertain"`, `help_state="unknown"` → `rules.human_normal=False` → 收口 **`L3_未确认`**。
+3. **单句“不需要帮助”安全防线实证**（`20261128T075941Z-0a9ff6eef559`）：人声回答（`voiced_ms=960`, `rms=0.0214`, `peak=0.2630`, ASR `"不需要帮助。"`）→ V11 精确匹配返回 `status="answered"`, `help_state="declined_help"`，`rules.human_normal` 因无正常确认语义仍拦截为 `False` → 收口 **`L3_未确认`**。
+
+### 4. G3 联调暴露问题、范围锁定与下一步（待双人安全窗口执行 `Step 2B`）
+- **暴露的联调对齐项**：① `help_answer()` 精确单句白名单与 `rules.human_normal()` 正常词集合存在交集差异，需与队友约定跨模块安全语义或复合问答策略；② 当前语音输入 ASR 使用云端 `qwen3-asr-flash-realtime`（`cloud_attempted=true`），需在 `11/30` 冻结 `G5` 离线版前配齐纯离线 ASR/兜底路径；③ 当前 `stage1_v2` 未包含 `heater_appliance`/`person_lying` 类别，真机静态暂以 `L3_未确认` 如实记录。
+- **G3 交付范围与次步**：继续以 [data/checklist_dorm.yaml](../data/checklist_dorm.yaml) `T1–T5` 推进（若 `11/30` 冻结前 `stage2` 未齐备则按分工清单第七节收缩为 `T1/T2/T5/T4` 等 3–5 项实模覆盖目标）；**下一步**待双人安全窗口就位（检查电池电压、拔充电线、持物理手柄急停）后，带 `launch_camera:=false` 拉起底盘/雷达/Nav2 执行 **`Step 2B`（`T1` L0、`T2` L1 真实底盘换位+动作后新帧录像与 `T3` `rule_cross` 实车联动）**。

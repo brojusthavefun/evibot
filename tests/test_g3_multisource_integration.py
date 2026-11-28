@@ -278,3 +278,88 @@ def test_verify_ros2_nav2_cli_parses_g3_voice_and_iot_options():
     assert args.voice_port == "local_ipc"
     assert args.voice_timeout_s == pytest.approx(30.0)
     assert args.iot_scenario == "future"
+
+
+def test_verify_g3_static_suites_offline(tmp_path):
+    from scripts.verify_g3_static import (
+        DEFAULT_VOICE_QUESTION,
+        build_parser as build_static_parser,
+        run_t3_iot_suite,
+        run_t4_voice_check,
+    )
+
+    static_args = build_static_parser().parse_args(["--mode", "all"])
+    assert static_args.voice_question == DEFAULT_VOICE_QUESTION
+    assert static_args.voice_timeout_s == pytest.approx(30.0)
+
+    now = 4000.0
+    algo = load_algorithm_config(REPO_ROOT / "config/s100_plus_algorithm.yaml")
+    transport = FakeRos2Transport(
+        ready=True,
+        initial_pose=Pose2D(0.0, 0.0, 0.0),
+        scan_sectors=None,
+        rgbd_frame=RgbdFrame(
+            rgb=_sharp_rgb(),
+            depth=[[1.1, 1.2], [1.1, 1.2]],
+            timestamp_s=now,
+            frame_id="camera_color_optical_frame",
+            depth_timestamp_s=now,
+            depth_frame_id="camera_color_optical_frame",
+        ),
+    )
+    vision = RknnVisionBackend(
+        inference_fn=lambda rgb, depth, target: (
+            build_vision_output(
+                target, [DetectionItem("cup_dry", 0.92, [0.2, 0.2, 0.5, 0.5], depth=1.1)], occlusion=0.04, frame_clear=True
+            )
+            if target == "fallen_cup"
+            else VisionOutput([], {"target": target, "status": "not_detected"}, occlusion=0.5, is_valid=True)
+        )
+    )
+    # 离线单测场景在 Windows 盘路径上无 POSIX 绝对 "/"，用空 scene_provider 或检查 status/error 边界，
+    # 真实 POSIX Linux 上 _build_scene 会绑定绝对 /.../rgb.png 与 sha256
+    voice_port = _FakeVoicePort(
+        lambda req: InspectionVoiceResult(
+            req.request_id, req.item_id, "answered", human_transcript="不需要帮助", help_state="declined_help"
+        )
+    )
+    audio = VoiceInquiryAudioBackend(
+        voice_port,
+        prompt_override=DEFAULT_VOICE_QUESTION,
+        min_timeout_s=30.0,
+    )
+    evidence_log = tmp_path / "g3_static_evidence.jsonl"
+    capture_dir = tmp_path / "captures"
+    claw = Ros2RobotClaw(
+        transport=transport,
+        vision_backend=vision,
+        audio_backend=audio,
+        evidence_log_path=evidence_log,
+        capture_dir=capture_dir,
+        sleep_fn=lambda _: None,
+        clock_fn=lambda: now,
+    )
+    checks = []
+    run_t3_iot_suite(
+        claw,
+        checklist_path=REPO_ROOT / "data/checklist_dorm.yaml",
+        algorithm=algo,
+        capture_dir=capture_dir,
+        evidence_log=evidence_log,
+        checks=checks,
+    )
+    assert len(checks) == 11
+    assert all(c["status"] == "PASS" for c in checks)
+
+    checks_voice = []
+    run_t4_voice_check(
+        claw,
+        checklist_path=REPO_ROOT / "data/checklist_dorm.yaml",
+        question=DEFAULT_VOICE_QUESTION,
+        timeout_s=30.0,
+        checks=checks_voice,
+    )
+    assert len(checks_voice) == 1
+    assert checks_voice[0]["detail"]["status"] == "answered"
+    assert checks_voice[0]["detail"]["rules_human_normal"] is False
+    assert checks_voice[0]["detail"]["resulting_level"] == EvidenceLevel.L3_UNCONFIRMED.value
