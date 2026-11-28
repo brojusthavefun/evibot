@@ -122,7 +122,8 @@ def assign_stratified_groups_to_splits(
         raise ValueError("Split ratios must sum to 1.0")
 
     mapping: Dict[str, str] = {}
-    small_groups: List[str] = []
+    single_groups: List[str] = []
+    pair_toggle = 0
     for stratum in sorted(buckets):
         g_list = list(buckets[stratum])
         rng.shuffle(g_list)
@@ -143,13 +144,18 @@ def assign_stratified_groups_to_splits(
                 for _ in range(cnt):
                     mapping[g_list[idx]] = split_name
                     idx += 1
+        elif n == 2:
+            # 2 组同签名桶强制保证 1 组进 train，另 1 组在 val/test 之间均衡轮转
+            mapping[g_list[0]] = "train"
+            mapping[g_list[1]] = "val" if (pair_toggle % 2 == 0) else "test"
+            pair_toggle += 1
         else:
-            small_groups.extend(g_list)
+            single_groups.extend(g_list)
 
-    if small_groups:
-        # < 3 组的长尾桶优先保留至少 1 组到 train，其余按比例轮转
-        rng.shuffle(small_groups)
-        for i, gkey in enumerate(small_groups):
+    if single_groups:
+        # 单组长尾桶优先保留 train 覆盖，其余按比例轮转
+        rng.shuffle(single_groups)
+        for i, gkey in enumerate(single_groups):
             if i % 5 == 3:
                 mapping[gkey] = "val"
             elif i % 5 == 4:
@@ -200,9 +206,15 @@ def prepare_dataset(
     copy_images: bool = False,
     captures_root: Optional[Path] = None,
     labels_root: Optional[Path] = None,
+    exclude_groups: Optional[Sequence[str]] = None,
 ) -> Dict[str, Any]:
     classes = load_yolo_classes(classes_yaml, stage=stage)
-    records = read_manifest(manifest_path)
+    excluded = {str(g).strip() for g in (exclude_groups or ()) if str(g).strip()}
+    records = [
+        rec for rec in read_manifest(manifest_path)
+        if str(rec.get("group") or "") not in excluded
+        and f"{rec.get('group', '')}_{rec.get('target', '')}_{rec.get('condition', '')}" not in excluded
+    ]
     grouped: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     for rec in records:
         grouped[group_key(rec)].append(rec)
@@ -339,8 +351,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--copy-images", action="store_true")
     parser.add_argument("--labels-root", type=Path, default=None)
+    parser.add_argument(
+        "--exclude-groups",
+        default="",
+        help="可选逗号分隔的排除采集组编号（如 g28）",
+    )
     args = parser.parse_args(argv)
 
+    exclude_groups = [g.strip() for g in args.exclude_groups.split(",") if g.strip()]
     summary = prepare_dataset(
         manifest_path=args.manifest,
         classes_yaml=args.classes,
@@ -349,6 +367,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         seed=args.seed,
         copy_images=args.copy_images,
         labels_root=args.labels_root,
+        exclude_groups=exclude_groups,
     )
     unlabeled_total = sum(len(summary["splits"][s]["unlabeled_capture_ids"]) for s in ("train", "val", "test"))
     print(

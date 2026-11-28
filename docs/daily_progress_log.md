@@ -237,3 +237,18 @@
 ### 4. G3 联调暴露问题、范围锁定与下一步（待双人安全窗口执行 `Step 2B`）
 - **暴露的联调对齐项**：① `help_answer()` 精确单句白名单与 `rules.human_normal()` 正常词集合存在交集差异，需与队友约定跨模块安全语义或复合问答策略；② 当前语音输入 ASR 使用云端 `qwen3-asr-flash-realtime`（`cloud_attempted=true`），需在 `11/30` 冻结 `G5` 离线版前配齐纯离线 ASR/兜底路径；③ 当前 `stage1_v2` 未包含 `heater_appliance`/`person_lying` 类别，真机静态暂以 `L3_未确认` 如实记录。
 - **G3 交付范围与次步**：继续以 [data/checklist_dorm.yaml](../data/checklist_dorm.yaml) `T1–T5` 推进（若 `11/30` 冻结前 `stage2` 未齐备则按分工清单第七节收缩为 `T1/T2/T5/T4` 等 3–5 项实模覆盖目标）；**下一步**待双人安全窗口就位（检查电池电压、拔充电线、持物理手柄急停）后，带 `launch_camera:=false` 拉起底盘/雷达/Nav2 执行 **`Step 2B`（`T1` L0、`T2` L1 真实底盘换位+动作后新帧录像与 `T3` `rule_cross` 实车联动）**。
+
+### 5. Stage-2 补采（`g29–g42`）、`stage2_v4` 训练收敛与 S100 Plus RK3588 NPU 真机部署
+- **增量采集与数据集规范化（[scripts/prepare_yolo_dataset.py](../scripts/prepare_yolo_dataset.py)、[scripts/train_yolo_stage1.py](../scripts/train_yolo_stage1.py)、[tests/test_dataset_prep.py](../tests/test_dataset_prep.py)）**：
+  - S100 Plus 真机新采 `g29–g42` 共 **14 组 / 70 帧**（覆盖 `power_on`、`power_off`、`person_lying` 及 `corridor_passage` 正常/异常场景），累计真机库 **44 组 / 212 帧**；
+  - 经 `stage2_v1`–`stage2_v3` 消融定位并清理两类标签冲突：① 剔除引发全背景误报的关闭木门 `g28` 与大面积背景镂空框 `g38`；② 利用 [src/robotclaw/rknn_vision.py](../src/robotclaw/rknn_vision.py) `TARGET_SPECIFIC_LABELS["corridor_passage"]` 原生兼容特性，将门口阻挡纸箱（`g27/g39/g42`）统一收归 `3: floor_obstacle` 并补全 `g07/g08/g30/g31/g32` 同型左侧纸箱紧框标注，消除正负样本特征打架；
+  - 新增 `--exclude-groups`、`n == 2` 小桶 `train` + `val`/`test` 交替配平及 `--stage {stage1,stage2}`、`--hsv-h`/`--scale` CLI；有效数据集共 **42 组 / 202 帧**（`train=101 (10 bg) / val=53 (10 bg) / test=48 (5 bg)`，`zero_leakage=True`）。
+- **`stage2_v4` ONNX 评测结果（[results/yolo_runs/stage2_v4/model_manifest.json](../results/yolo_runs/stage2_v4/model_manifest.json)）**：
+  - `val`：**`mAP50=0.9489`**（`mAP50-95=0.6525`, `empty_fp=0/10`；`cup_dry=0.995, fallen_cup=0.995, water_spill=0.995, floor_obstacle=0.7144, power_off=0.995, power_on=0.9617, person_lying=0.9859`）；
+  - `test`：**`mAP50=0.7038`**（`empty_fp=0/5`, `top1_parity=1.0`）；远距（约 `1.25 m`）下插排红色指示灯仅 2–3 px 引起的 `power_on`/`power_off` 混淆，按状态机设计交由 `L1` 主动抵近与 `L2 iot_query` 交叉核实解决。
+- **VM RKNN `hybrid_head` INT8 导出与模拟器对齐（`rknn-toolkit2 2.3.2`）**：
+  - 导出 `stage2_v4_rk3588_int8.rknn`（`rknn_sha256: c2acf34a16014d52425af18f14a1d0b177474553b2595639ea0729bf135e03d5`，50 张仅训练集 640×640 校准图，保留 38 个尾层 `float16`）；
+  - VM 模拟器（`conf=0.45`）：`val`（53 张）语义状态 **`53/53 (100%)`** / Top-1 **`51/53 (96.23%)`**（`mean_iou=0.9858, mean_abs_conf_diff=0.0162`）；`test`（48 张）语义状态与 Top-1 **`46/48 (95.83%)`**（`mean_iou=0.9609, mean_abs_conf_diff=0.02`）。
+- **S100 Plus 真机 RK3588 NPU 部署实测（`rknnlite_npu`, `librknnrt 2.3.2`, `RKNN Driver 0.9.8`, `conf=0.45`）**：
+  - **`val`（53 张）**：语义状态一致率 **`53/53 (100.0%)`**、Top-1 **`51/53 (96.23%)`**（54 框 `mean_iou=0.9854, min=0.9152, mean_abs_conf_diff=0.0148, max=0.0993`）；NPU 纯推理 **`p50=28.405 ms / p95=29.846 ms / mean=28.346 ms`**，端到端 **`p50=45.339 ms / p95=46.944 ms / mean=45.17 ms`**；
+  - **`test`（48 张）**：语义状态与 Top-1 一致率 **`45/48 (93.75%)`**（43 框 `mean_iou=0.963, min=0.7061, mean_abs_conf_diff=0.0188, max=0.1035`；仅 `g19` `cup_dry` 在 `0.45` 阈值边界存在 3 帧跳变）；NPU 纯推理 **`p50=28.459 ms / p95=30.312 ms / mean=28.648 ms`**，端到端 **`p50=45.625 ms / p95=47.453 ms / mean=45.713 ms`**；车端同步保留 `stage1_v2_rk3588_int8.rknn` 作为 Stage-1 基线。

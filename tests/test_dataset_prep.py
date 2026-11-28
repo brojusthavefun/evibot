@@ -155,3 +155,45 @@ def test_prepare_dataset_stratifies_by_label_signature(tmp_path):
     for split in ("train", "val", "test"):
         lbl_texts = [p.read_text(encoding="utf-8").strip()[0] for p in (out_dir / "labels" / split).glob("*.txt")]
         assert "1" in lbl_texts and "2" in lbl_texts
+
+
+def test_prepare_dataset_excludes_groups_and_balances_pair_buckets(tmp_path):
+    captures_dir = tmp_path / "captures"
+    records = []
+    for cls_id, count in ((4, 2), (5, 2), (6, 2)):
+        for idx in range(1, count + 1):
+            group = f"g{cls_id}{idx}"
+            gdir = captures_dir / f"{group}_target_normal"
+            gdir.mkdir(parents=True)
+            cid = f"{group}_target_normal_20261128_12000{idx}_0001"
+            (gdir / f"{cid}_rgb.png").write_bytes(b"png")
+            (gdir / f"{cid}_rgb.txt").write_text(f"{cls_id} 0.5 0.5 0.2 0.2\n", encoding="utf-8")
+            records.append(
+                {
+                    "capture_id": cid,
+                    "group": group,
+                    "scene": "dorm",
+                    "target": "target",
+                    "condition": "normal",
+                    "rgb_path": f"/remote/path/{cid}_rgb.png",
+                }
+            )
+    manifest = captures_dir / "manifest.jsonl"
+    manifest.write_text("\n".join(json.dumps(r) for r in records) + "\n", encoding="utf-8")
+
+    out_dir = tmp_path / "yolo_ds_pairs"
+    summary = prepare_dataset(
+        manifest_path=manifest,
+        classes_yaml=REPO_ROOT / "config/yolo_classes.yaml",
+        out_dir=out_dir,
+        stage="stage2",
+        seed=42,
+        copy_images=True,
+        exclude_groups=["g61", "g62"],
+    )
+    assert summary["total_groups"] == 4
+    assert summary["splits"]["train"]["count"] == 2
+    assert summary["splits"]["val"]["count"] == 1
+    assert summary["splits"]["test"]["count"] == 1
+    train_cls = {p.read_text(encoding="utf-8").strip()[0] for p in (out_dir / "labels" / "train").glob("*.txt")}
+    assert train_cls == {"4", "5"}

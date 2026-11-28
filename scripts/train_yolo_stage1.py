@@ -178,6 +178,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset-dir", type=Path, default=WORKSPACE_ROOT / "results/yolo_dataset_stage1")
     parser.add_argument("--classes-yaml", type=Path, default=WORKSPACE_ROOT / "config/yolo_classes.yaml")
+    parser.add_argument("--stage", choices=["stage1", "stage2"], default="stage1")
     parser.add_argument("--weights", type=Path, default=Path(r"E:\evibot_train\models\yolov8n.pt"))
     parser.add_argument("--project-dir", type=Path, default=WORKSPACE_ROOT / "results/yolo_runs/_ultralytics")
     parser.add_argument("--artifact-dir", type=Path, default=WORKSPACE_ROOT / "results/yolo_runs")
@@ -185,12 +186,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--epochs", type=int, default=120)
     parser.add_argument("--batch", type=int, default=16)
     parser.add_argument("--imgsz", type=int, default=640)
+    parser.add_argument("--hsv-h", type=float, default=0.02)
+    parser.add_argument("--scale", type=float, default=0.4)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--eval-only", action="store_true", help="Skip training and export/evaluate existing best.pt")
     args = parser.parse_args(argv)
 
     split_summary = _verify_dataset_integrity(args.dataset_dir)
-    classes = load_yolo_classes(args.classes_yaml, stage="stage1")
+    classes = load_yolo_classes(args.classes_yaml, stage=args.stage)
     class_names = [str(c["name"]) for c in classes]
     data_yaml_path = args.dataset_dir / "data.yaml"
     if not data_yaml_path.is_file():
@@ -228,12 +231,12 @@ def main(argv: Optional[List[str]] = None) -> int:
             deterministic=True,
             amp=False,
             erasing=0.0,
-            hsv_h=0.02,
+            hsv_h=args.hsv_h,
             hsv_s=0.45,
             hsv_v=0.35,
             degrees=10.0,
             translate=0.1,
-            scale=0.4,
+            scale=args.scale,
             fliplr=0.5,
             mosaic=0.8,
             close_mosaic=15,
@@ -332,7 +335,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     manifest = {
         "schema_version": "evibot_model_manifest_v1",
         "run_name": args.run_name,
-        "stage": "stage1",
+        "stage": args.stage,
         "base_weights": "yolov8n.pt",
         "device": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu",
         "train_elapsed_s": train_s,
