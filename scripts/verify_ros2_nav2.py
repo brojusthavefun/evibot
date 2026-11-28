@@ -30,6 +30,7 @@ if str(WORKSPACE_ROOT) not in sys.path:
     sys.path.insert(0, str(WORKSPACE_ROOT))
 
 from src.agent.agent import EvidenceAgent
+from src.robotclaw.backends import InMemoryIotBackend, IotBackend
 from src.robotclaw.interface import (
     EvidenceLevel,
     EvidenceRecord,
@@ -38,8 +39,9 @@ from src.robotclaw.interface import (
 )
 from src.robotclaw.profile_loader import extract_safety_limits, load_capability_profile
 from src.robotclaw.rknn_vision import RknnVisionBackend, compute_laplacian_sharpness, crop_normalized_roi
-from src.robotclaw.ros2_claw import Ros2RobotClaw, _compute_file_sha256
+from src.robotclaw.ros2_claw import Ros2RobotClaw, VoiceInquiryAudioBackend, _compute_file_sha256
 from src.robotclaw.ros2_transport import ROS2_AVAILABLE, RclpyNav2Transport
+from src.robotclaw.voice_inquiry_ipc import LocalVoiceInquiryPort
 
 
 def _wait_for_sensors(transport: RclpyNav2Transport, wait_s: float) -> None:
@@ -127,6 +129,40 @@ def load_algorithm_config(path: Optional[Path]) -> dict:
     return {key: data[key] for key in ("algorithm_version", "nbv", "fusion") if key in data}
 
 
+def build_simulated_iot_backend(
+    scenario: str,
+    *,
+    device_id: str = "iot_smart_plug_power",
+    metric: str = "watt",
+    value_override: Optional[float] = None,
+    clock_fn=time.time,
+) -> Optional[IotBackend]:
+    """按 G3 模拟 IoT 规范构建带 `simulated` 溯源标记与全故障注入用例的内存后端。"""
+    if scenario == "none":
+        return None
+    backend = InMemoryIotBackend(max_age_s=10.0, max_future_skew_s=5.0, clock_fn=clock_fn, is_simulated=True)
+    now = float(clock_fn())
+    if scenario == "missing":
+        return backend
+    if scenario == "normal":
+        val = 5.0 if value_override is None else float(value_override)
+        backend.update(device_id, metric, val, timestamp=now)
+        return backend
+    if scenario == "abnormal":
+        val = 850.0 if value_override is None else float(value_override)
+        backend.update(device_id, metric, val, timestamp=now)
+        return backend
+    if scenario == "stale":
+        val = 5.0 if value_override is None else float(value_override)
+        backend.update(device_id, metric, val, timestamp=now - 60.0)
+        return backend
+    if scenario == "future":
+        val = 5.0 if value_override is None else float(value_override)
+        backend.update(device_id, metric, val, timestamp=now + 300.0)
+        return backend
+    raise ValueError(f"Unsupported simulated IoT scenario: {scenario!r}")
+
+
 def validate_agent_preflight(
     *,
     map_path: Optional[Path],
@@ -208,6 +244,8 @@ def run_agent(claw: Ros2RobotClaw, args: argparse.Namespace) -> int:
         print("[Preflight] FAIL: " + "; ".join(preflight_errors), file=sys.stderr)
         return 2
 
+    if args.item_id:
+        claw.set_active_item(args.item_id)
     agent_profile = {
         **claw.profile,
         "inspection_strategy": args.strategy,
@@ -235,6 +273,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--target", default="front_door", help="smoke 模式 observe 目标名")
     parser.add_argument("--model-path", type=Path, default=None, help="端侧 .rknn 或 .onnx 模型路径")
     parser.add_argument("--class-names", default="", help="逗号分隔的模型类别列表")
+    parser.add_argument("--conf-threshold", type=float, default=0.50, help="端侧 YOLO 检测置信度阈值")
     parser.add_argument(
         "--checklist",
         type=Path,
@@ -254,6 +293,27 @@ def build_parser() -> argparse.ArgumentParser:
         default="evidence",
         help="agent 模式决策策略",
     )
+    parser.add_argument(
+        "--voice-port",
+        choices=["none", "local_ipc"],
+        default="none",
+        help="接入单主控本机语音 IPC（需已运行 evibot-voice.service）",
+    )
+    parser.add_argument(
+        "--voice-question",
+        default=None,
+        help="可选覆盖语音播报问题（如对齐预缓存固定音频：您好，请问需要帮助吗？请在提示音后回答。）",
+    )
+    parser.add_argument("--voice-timeout-s", type=float, default=30.0, help="主动语音问询总超时预算 (s)")
+    parser.add_argument(
+        "--iot-scenario",
+        choices=["none", "normal", "abnormal", "stale", "missing", "future"],
+        default="none",
+        help="注入带 simulated 标记的模拟 IoT 测试场景",
+    )
+    parser.add_argument("--iot-device-id", default="iot_smart_plug_power", help="模拟 IoT 设备 ID")
+    parser.add_argument("--iot-metric", default="watt", help="模拟 IoT 指标名")
+    parser.add_argument("--iot-value", type=float, default=None, help="覆盖模拟 IoT 数值")
     parser.add_argument("--evidence-log", type=Path, default=None, help="证据落盘 JSONL 路径")
     parser.add_argument("--capture-dir", type=Path, default=None, help="实际取证 RGB/Depth 图片保存目录")
     parser.add_argument("--map-path", type=Path, default=None, help="当前使用的真实地图 YAML 路径（写入溯源记录）")
@@ -279,10 +339,32 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 1
 
     class_names = [c.strip() for c in args.class_names.split(",") if c.strip()] or None
-    vision = RknnVisionBackend(model_path=args.model_path, class_names=class_names)
+    vision = RknnVisionBackend(
+        model_path=args.model_path,
+        conf_threshold=args.conf_threshold,
+        class_names=class_names,
+    )
     if args.model_path is not None:
         ok = vision.initialize()
-        print(f"[Vision] model={args.model_path}, init={ok}, error={vision.last_error}")
+        print(f"[Vision] model={args.model_path}, conf={args.conf_threshold}, init={ok}, error={vision.last_error}")
+
+    audio_backend = None
+    if args.voice_port == "local_ipc":
+        audio_backend = VoiceInquiryAudioBackend(
+            LocalVoiceInquiryPort(),
+            prompt_override=args.voice_question,
+            min_timeout_s=args.voice_timeout_s,
+        )
+        print(f"[Voice] port=local_ipc, ready={audio_backend.is_ready()}")
+
+    iot_backend = build_simulated_iot_backend(
+        args.iot_scenario,
+        device_id=args.iot_device_id,
+        metric=args.iot_metric,
+        value_override=args.iot_value,
+    )
+    if iot_backend is not None:
+        print(f"[IoT] simulated_scenario={args.iot_scenario}, device={args.iot_device_id}:{args.iot_metric}")
 
     provenance = {
         "mode": args.mode,
@@ -295,11 +377,15 @@ def main(argv: Optional[List[str]] = None) -> int:
         "checklist_sha256": _compute_file_sha256(args.checklist) if args.mode == "agent" else None,
         "algorithm_config_path": str(args.algorithm_config) if args.mode == "agent" else None,
         "algorithm_config_sha256": _compute_file_sha256(args.algorithm_config) if args.mode == "agent" else None,
+        "voice_port": args.voice_port,
+        "iot_source": f"simulated:{args.iot_scenario}" if args.iot_scenario != "none" else "unconfigured",
     }
     claw = Ros2RobotClaw(
         profile=profile,
         transport=transport,
         vision_backend=vision,
+        audio_backend=audio_backend,
+        iot_backend=iot_backend,
         evidence_log_path=args.evidence_log,
         capture_dir=args.capture_dir,
         provenance=provenance,

@@ -249,11 +249,19 @@ class UnavailableIotBackend(IotBackend):
 
 
 class InMemoryIotBackend(IotBackend):
-    """供联调或测试注入的带时效性校验内存 IoT 后端。"""
+    """供联调或测试注入的带时效性（过期/未来时间戳）校验内存 IoT 后端。"""
 
-    def __init__(self, max_age_s: float = 10.0, clock_fn=time.time):
+    def __init__(
+        self,
+        max_age_s: float = 10.0,
+        max_future_skew_s: float = 5.0,
+        clock_fn=time.time,
+        is_simulated: bool = True,
+    ):
         self.max_age_s = max_age_s
+        self.max_future_skew_s = max_future_skew_s
         self._clock_fn = clock_fn
+        self.is_simulated = bool(is_simulated)
         self._readings: Dict[Tuple[str, str], Tuple[Any, float]] = {}
 
     def update(self, device_id: str, metric: str, value: Any, timestamp: Optional[float] = None) -> None:
@@ -273,12 +281,24 @@ class InMemoryIotBackend(IotBackend):
                 error_message=f"iot_reading_missing:{device_id}:{metric}",
             )
         value, ts = entry
-        is_stale = (ts <= 0.0) or ((now - ts) > self.max_age_s)
+        if not math.isfinite(ts):
+            return IotResult(
+                device_id=device_id,
+                metric=metric,
+                value=value,
+                timestamp=ts,
+                stale=True,
+                error_message="iot_reading_invalid_timestamp",
+            )
+        is_future = (ts - now) > self.max_future_skew_s
+        is_expired = (ts <= 0.0) or ((now - ts) > self.max_age_s)
+        is_stale = is_future or is_expired
+        err = "iot_reading_future_timestamp" if is_future else ("iot_reading_stale" if is_expired else None)
         return IotResult(
             device_id=device_id,
             metric=metric,
             value=value,
             timestamp=ts,
             stale=is_stale,
-            error_message="iot_reading_stale" if is_stale else None,
+            error_message=err,
         )

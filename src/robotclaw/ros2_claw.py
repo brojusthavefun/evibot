@@ -17,7 +17,8 @@ import math
 from pathlib import Path
 import struct
 import time
-from typing import Any, Callable, Dict, List, Optional, Union
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+import uuid
 import zlib
 
 from .backends import (
@@ -38,7 +39,7 @@ from .interface import (
     RobotClawInterface,
     ZoomResult,
 )
-from .m260c_audio import M260CAudioBackend
+from .m260c_audio import M260CAudioBackend, parse_doa_to_relative_yaw
 from .profile_loader import (
     RobotSafetyLimits,
     extract_safety_limits,
@@ -46,6 +47,162 @@ from .profile_loader import (
 )
 from .rknn_vision import RknnVisionBackend
 from .ros2_transport import FakeRos2Transport, ROS2_AVAILABLE, RclpyNav2Transport, Ros2Transport
+from .voice_inquiry import (
+    InquiryScene,
+    InspectionVoiceRequest,
+    InspectionVoiceResult,
+    UnconfiguredVoiceInquiryPort,
+    VoiceInquiryPort,
+)
+
+
+class VoiceInquiryAudioBackend(AudioInteractionBackend):
+    """将队友侧单主控 `VoiceInquiryPort`（含 `LocalVoiceInquiryPort` IPC）适配到 `AudioInteractionBackend`。"""
+
+    def __init__(
+        self,
+        port: Optional[VoiceInquiryPort] = None,
+        *,
+        item_id_provider: Optional[Callable[[], str]] = None,
+        scene_provider: Optional[Callable[[], Optional[Dict[str, Any]]]] = None,
+        prompt_override: Optional[str] = None,
+        min_timeout_s: float = 30.0,
+        answered_uncalibrated_confidence: float = 0.85,
+        reason: str = "inspection_needs_human_confirmation",
+        doa_reader: Optional[Callable[[], Optional[float]]] = None,
+        mic_zero_offset_deg: float = 0.0,
+        doa_deadband_deg: float = 12.0,
+    ):
+        self.port: VoiceInquiryPort = port or UnconfiguredVoiceInquiryPort()
+        self._item_id_provider = item_id_provider
+        self._scene_provider = scene_provider
+        self.prompt_override = prompt_override
+        self.min_timeout_s = float(min_timeout_s)
+        self.answered_uncalibrated_confidence = float(answered_uncalibrated_confidence)
+        self.reason = reason
+        self._doa_reader = doa_reader
+        self.mic_zero_offset_deg = float(mic_zero_offset_deg)
+        self.doa_deadband_deg = float(doa_deadband_deg)
+        self._pending_question: Optional[str] = None
+        self.last_inquiry_record: Optional[Dict[str, Any]] = None
+        self.last_error: Optional[str] = None
+
+    def is_ready(self) -> bool:
+        if isinstance(self.port, UnconfiguredVoiceInquiryPort):
+            return False
+        status_fn = getattr(self.port, "status", None)
+        if callable(status_fn):
+            return status_fn() != "unavailable"
+        return True
+
+    def get_doa_angle(self) -> Optional[float]:
+        if self._doa_reader is None:
+            return None
+        raw_deg = self._doa_reader()
+        if raw_deg is None or not math.isfinite(float(raw_deg)):
+            return None
+        return parse_doa_to_relative_yaw(
+            float(raw_deg),
+            mic_zero_offset_deg=self.mic_zero_offset_deg,
+            deadband_deg=self.doa_deadband_deg,
+        )
+
+    def speak(self, text: str) -> bool:
+        # VoiceInquiryPort.inquire 在单次原子 IPC 内完成“先播报再收音”，此处仅暂存本轮问题。
+        self._pending_question = text
+        return self.is_ready()
+
+    def _build_scene(self) -> Optional[InquiryScene]:
+        if self._scene_provider is None:
+            return None
+        meta = self._scene_provider()
+        if not isinstance(meta, dict):
+            return None
+        rgb_path = meta.get("rgb_path")
+        capture_id = meta.get("capture_id")
+        timestamp_s = meta.get("timestamp_s")
+        if not rgb_path or not capture_id or timestamp_s is None:
+            return None
+        img_file = Path(rgb_path)
+        if not img_file.is_file():
+            return None
+        digest = _compute_file_sha256(img_file)
+        resolved = str(img_file.resolve())
+        if not digest or not resolved.startswith("/"):
+            return None
+        try:
+            scene = InquiryScene(
+                capture_id=str(capture_id),
+                image_path=resolved,
+                image_sha256=digest,
+                captured_at_s=float(timestamp_s),
+            )
+            scene.validate()
+            return scene
+        except ValueError:
+            return None
+
+    def listen(self, timeout_s: float) -> Tuple[Optional[str], float, bool, Optional[str]]:
+        requested_question = self._pending_question or "请问现场有异常情况吗？"
+        self._pending_question = None
+        dispatched_question = (self.prompt_override or requested_question).strip()
+        item_id = (self._item_id_provider() if self._item_id_provider is not None else None) or "inspection_item"
+        bounded_timeout = max(1.0, min(120.0, max(float(timeout_s), self.min_timeout_s)))
+        scene = self._build_scene()
+        req = InspectionVoiceRequest(
+            request_id=uuid.uuid4().hex,
+            item_id=str(item_id),
+            question=dispatched_question,
+            timeout_s=bounded_timeout,
+            scene=scene,
+            reason=self.reason,
+        )
+        res = self.port.inquire(req)
+        res.validate_for(req)
+
+        audit: Dict[str, Any] = {
+            "schema_version": "inspection-voice-inquiry-v1",
+            "request_id": req.request_id,
+            "item_id": req.item_id,
+            "requested_question": requested_question,
+            "dispatched_question": dispatched_question,
+            "timeout_s": bounded_timeout,
+            "scene": asdict(scene) if scene is not None else None,
+            "status": res.status,
+            "help_state": res.help_state,
+            "human_transcript": res.human_transcript,
+            "transcript_confidence": res.transcript_confidence,
+            "audio_path": res.audio_path,
+            "audio_sha256": res.audio_sha256,
+            "record_path": res.record_path,
+            "error_code": res.error_code,
+            "inspection_evidence": False,
+        }
+        self.last_inquiry_record = audit
+
+        if res.status == "no_response":
+            self.last_error = None
+            return None, 0.0, True, None
+        if res.status in ("busy", "cancelled", "error", "not_configured"):
+            err = res.error_code or f"voice_{res.status}"
+            self.last_error = err
+            return None, 0.0, True, err
+        if res.status == "uncertain":
+            self.last_error = None
+            return res.human_transcript, 0.0, False, None
+
+        # status == "answered": 仅保留人类原话与显式求助门控，不把“不需要帮助”直接等同于安全
+        if res.help_state == "needs_help":
+            self.last_error = None
+            return res.human_transcript, 0.0, False, None
+
+        if res.transcript_confidence is not None:
+            conf = max(0.0, min(1.0, float(res.transcript_confidence)))
+        else:
+            conf = self.answered_uncalibrated_confidence
+            audit["confidence_source"] = "uncalibrated_answered_floor"
+        self.last_error = None
+        return res.human_transcript, conf, False, None
 
 
 def _compute_file_sha256(path_like: Optional[Union[str, Path]]) -> Optional[str]:
@@ -227,6 +384,20 @@ class Ros2RobotClaw(RobotClawInterface):
         self._last_move_completed_at: Optional[float] = None
         self._capture_seq: int = 0
         self._last_capture_meta: Optional[Dict[str, Any]] = None
+        self._active_item_id: Optional[str] = None
+        self._item_iot_records: List[Dict[str, Any]] = []
+        self._last_voice_inquiry: Optional[Dict[str, Any]] = None
+
+        if isinstance(self.audio_backend, VoiceInquiryAudioBackend):
+            if self.audio_backend._item_id_provider is None:
+                self.audio_backend._item_id_provider = (
+                    lambda: self._active_item_id or self._last_target_name or "inspection_item"
+                )
+            if self.audio_backend._scene_provider is None:
+                self.audio_backend._scene_provider = lambda: self._last_capture_meta
+
+    def set_active_item(self, item_id: Optional[str]) -> None:
+        self._active_item_id = str(item_id) if item_id else None
 
     def _ensure_vision_ready(self) -> bool:
         if self.vision_backend.is_ready():
@@ -676,7 +847,19 @@ class Ros2RobotClaw(RobotClawInterface):
         )
 
     def query_iot(self, device_id: str, metric: str) -> IotResult:
-        return self.iot_backend.query(device_id, metric)
+        res = self.iot_backend.query(device_id, metric)
+        self._item_iot_records.append(
+            {
+                "device_id": res.device_id,
+                "metric": res.metric,
+                "value": res.value,
+                "timestamp": res.timestamp,
+                "stale": res.stale,
+                "error_message": res.error_message,
+                "simulated": bool(getattr(self.iot_backend, "is_simulated", False)),
+            }
+        )
+        return res
 
     def ask_human(self, question: str, timeout_s: float = 5.0) -> AskHumanResult:
         start = self._clock_fn()
@@ -697,6 +880,9 @@ class Ros2RobotClaw(RobotClawInterface):
 
         self.audio_backend.speak(question)
         answer, confidence, no_response, err = self.audio_backend.listen(timeout_s)
+        inquiry_record = getattr(self.audio_backend, "last_inquiry_record", None)
+        if isinstance(inquiry_record, dict):
+            self._last_voice_inquiry = dict(inquiry_record)
         elapsed = max(0.0, self._clock_fn() - start)
         return AskHumanResult(
             answer=answer,
@@ -712,6 +898,15 @@ class Ros2RobotClaw(RobotClawInterface):
         evidence.details.setdefault("provenance", dict(self.provenance))
         if self._last_capture_meta is not None:
             evidence.details.setdefault("capture", dict(self._last_capture_meta))
+        if self._item_iot_records:
+            evidence.details.setdefault("iot_queries", [dict(r) for r in self._item_iot_records])
+            if any(r.get("simulated") for r in self._item_iot_records):
+                evidence.details.setdefault("iot_simulated", True)
+        if self._last_voice_inquiry is not None:
+            evidence.details.setdefault("voice_inquiry", dict(self._last_voice_inquiry))
+        self._last_capture_meta = None
+        self._item_iot_records = []
+        self._last_voice_inquiry = None
 
         if self.evidence_log_path is not None:
             try:

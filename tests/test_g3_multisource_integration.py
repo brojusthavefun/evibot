@@ -1,0 +1,280 @@
+"""Offline G3 integration tests for VoiceInquiryAudioBackend, simulated IoT fault injection, and L0/L1/L2 flows."""
+
+from pathlib import Path
+import time
+
+import pytest
+import yaml
+
+from scripts.verify_ros2_nav2 import build_parser, build_simulated_iot_backend, load_algorithm_config
+from src.agent import rules
+from src.agent.agent import EvidenceAgent
+from src.robotclaw.backends import InMemoryIotBackend, RgbdFrame, VisionOutput
+from src.robotclaw.interface import DetectionItem, EvidenceLevel, Pose2D
+from src.robotclaw.rknn_vision import RknnVisionBackend, build_vision_output
+from src.robotclaw.ros2_claw import Ros2RobotClaw, VoiceInquiryAudioBackend
+from src.robotclaw.ros2_transport import FakeRos2Transport
+from src.robotclaw.voice_inquiry import (
+    InspectionVoiceRequest,
+    InspectionVoiceResult,
+    UnconfiguredVoiceInquiryPort,
+)
+
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _load_dorm_item(item_id: str) -> dict:
+    items = yaml.safe_load((REPO_ROOT / "data/checklist_dorm.yaml").read_text(encoding="utf-8"))
+    return next(item for item in items if item["id"] == item_id)
+
+
+def _sharp_rgb():
+    return [
+        [[20, 20, 20], [220, 220, 220], [20, 20, 20], [220, 220, 220]],
+        [[220, 220, 220], [20, 20, 20], [220, 220, 220], [20, 20, 20]],
+        [[20, 20, 20], [220, 220, 220], [20, 20, 20], [220, 220, 220]],
+        [[220, 220, 220], [20, 20, 20], [220, 220, 220], [20, 20, 20]],
+    ]
+
+
+class _FakeVoicePort:
+    def __init__(self, handler, *, status_val="idle"):
+        self.handler = handler
+        self.status_val = status_val
+        self.requests: list[InspectionVoiceRequest] = []
+
+    def status(self) -> str:
+        return self.status_val
+
+    def inquire(self, request: InspectionVoiceRequest) -> InspectionVoiceResult:
+        request.validate()
+        self.requests.append(request)
+        return self.handler(request)
+
+    def cancel(self, request_id: str) -> bool:
+        return False
+
+
+def test_voice_inquiry_audio_backend_semantics_and_safety_boundaries():
+    unconf = VoiceInquiryAudioBackend(UnconfiguredVoiceInquiryPort())
+    assert unconf.is_ready() is False
+
+    # 1. "不需要帮助" (declined_help without explicit normal/safe phrasing) must NOT pass human_normal
+    port_declined_only = _FakeVoicePort(
+        lambda req: InspectionVoiceResult(
+            req.request_id, req.item_id, "answered", human_transcript="不需要帮助", help_state="declined_help"
+        )
+    )
+    b_declined = VoiceInquiryAudioBackend(
+        port_declined_only,
+        item_id_provider=lambda: "T4",
+        prompt_override="您好，请问需要帮助吗？请在提示音后回答。",
+        min_timeout_s=30.0,
+    )
+    assert b_declined.speak("请问现场有异常情况吗？") is True
+    ans, conf, no_resp, err = b_declined.listen(5.0)
+    assert no_resp is False and err is None and ans == "不需要帮助" and conf >= 0.80
+    assert rules.human_normal(
+        Ros2RobotClaw(transport=FakeRos2Transport(), audio_backend=b_declined).ask_human("test")
+    ) is False
+    assert port_declined_only.requests[0].question == "您好，请问需要帮助吗？请在提示音后回答。"
+    assert port_declined_only.requests[0].timeout_s == pytest.approx(30.0)
+    assert port_declined_only.requests[0].item_id == "T4"
+
+    # 2. needs_help must keep confidence=0.0 so human_usable & human_normal are False
+    port_help = _FakeVoicePort(
+        lambda req: InspectionVoiceResult(
+            req.request_id, req.item_id, "answered", human_transcript="我需要帮助，我没事", help_state="needs_help"
+        )
+    )
+    b_help = VoiceInquiryAudioBackend(port_help)
+    ans, conf, no_resp, err = b_help.listen(10.0)
+    assert ans == "我需要帮助，我没事" and conf == 0.0 and no_resp is False and err is None
+
+    # 3. uncertain / no_response / busy / error must never confirm normal
+    for status, transcript in (
+        ("uncertain", "我不太确定"),
+        ("no_response", None),
+        ("busy", None),
+        ("error", None),
+    ):
+        port = _FakeVoicePort(
+            lambda req, st=status, tr=transcript: InspectionVoiceResult(
+                req.request_id, req.item_id, st, human_transcript=tr,
+                error_code="mic_busy" if st == "error" else None,
+            )
+        )
+        backend = VoiceInquiryAudioBackend(port)
+        ans, conf, no_resp, err = backend.listen(5.0)
+        assert conf == 0.0
+        if status == "uncertain":
+            assert no_resp is False and ans == "我不太确定"
+        elif status == "no_response":
+            assert no_resp is True and err is None
+        else:
+            assert no_resp is True and err is not None
+
+
+@pytest.mark.parametrize(
+    ("scenario", "expected_level", "expected_stale", "expected_err"),
+    [
+        ("normal", EvidenceLevel.L2_CROSS, False, None),
+        ("abnormal", EvidenceLevel.L3_UNCONFIRMED, False, None),
+        ("stale", EvidenceLevel.L3_UNCONFIRMED, True, "iot_reading_stale"),
+        ("missing", EvidenceLevel.L3_UNCONFIRMED, True, "iot_reading_missing:iot_smart_plug_power:watt"),
+        ("future", EvidenceLevel.L3_UNCONFIRMED, True, "iot_reading_future_timestamp"),
+    ],
+)
+def test_iot_all_five_scenarios_and_simulated_provenance(scenario, expected_level, expected_stale, expected_err):
+    now = 2000.0
+    iot = build_simulated_iot_backend(scenario, clock_fn=lambda: now)
+    assert isinstance(iot, InMemoryIotBackend)
+    res = iot.query("iot_smart_plug_power", "watt")
+    assert res.stale is expected_stale
+    assert res.error_message == expected_err
+
+    algo = load_algorithm_config(REPO_ROOT / "config/s100_plus_algorithm.yaml")
+    t3 = _load_dorm_item("T3")
+    transport = FakeRos2Transport(
+        ready=True,
+        initial_pose=Pose2D(t3["pose"]["x"], t3["pose"]["y"], t3["pose"]["theta"]),
+        scan_sectors={"front_min_m": 1.5, "left_min_m": 1.2, "right_min_m": 1.2},
+        rgbd_frame=RgbdFrame(rgb=_sharp_rgb(), depth=[[1.2, 1.3]], timestamp_s=now, frame_id="camera_color_optical_frame"),
+    )
+    vision = RknnVisionBackend(
+        inference_fn=lambda rgb, depth, target: build_vision_output(
+            target, [DetectionItem("power_off", 0.94, [0.2, 0.2, 0.6, 0.6], depth=1.2)], occlusion=0.04, frame_clear=True
+        )
+    )
+    claw = Ros2RobotClaw(
+        transport=transport,
+        vision_backend=vision,
+        iot_backend=iot,
+        sleep_fn=lambda _: None,
+        clock_fn=lambda: now,
+    )
+    rec = EvidenceAgent(claw, {"inspection_strategy": "evidence", "algorithm": algo}, [t3]).run()[0]
+    assert rec.level == expected_level
+    assert rec.details["iot_simulated"] is True
+    assert rec.details["iot_queries"][0]["simulated"] is True
+
+
+def test_offline_g3_l0_l1_fresh_post_move_and_l2_voice_integration(tmp_path):
+    now = 3000.0
+
+    def clock() -> float:
+        return now
+
+    algo = load_algorithm_config(REPO_ROOT / "config/s100_plus_algorithm.yaml")
+    t1 = _load_dorm_item("T1")
+    t2 = _load_dorm_item("T2")
+    t4 = _load_dorm_item("T4")
+
+    # T2 first pose gives occluded frame (0.45); post-move fresh frame after alt_view move gives clear cup_dry (0.94)
+    transport = FakeRos2Transport(
+        ready=True,
+        initial_pose=Pose2D(0.0, 0.0, 0.0),
+        scan_sectors={"front_min_m": 1.8, "left_min_m": 1.5, "right_min_m": 1.5},
+        rgbd_frame=RgbdFrame(
+            rgb=_sharp_rgb(),
+            depth=[[1.2, 1.3]],
+            timestamp_s=now,
+            frame_id="camera_color_optical_frame",
+            depth_timestamp_s=now,
+            depth_frame_id="camera_color_optical_frame",
+        ),
+    )
+
+    def scripted_nav(goal_pose: Pose2D, timeout_s: float) -> bool:
+        nonlocal now
+        now += 1.0
+        transport.pose = goal_pose
+        # Supply a post-move RGB-D frame whose timestamp is strictly >= move completion
+        transport.rgbd_frame = RgbdFrame(
+            rgb=_sharp_rgb(),
+            depth=[[0.95, 1.05]],
+            timestamp_s=now + 0.1,
+            frame_id="camera_color_optical_frame",
+            depth_timestamp_s=now + 0.1,
+            depth_frame_id="camera_color_optical_frame",
+        )
+        return True
+
+    transport._nav_fn = scripted_nav
+
+    t2_calls = {"n": 0}
+
+    def fake_vision(rgb, depth, target):
+        if target == "floor_obstacles":
+            return build_vision_output(target, [], occlusion=0.04, frame_clear=True, clear_confidence=0.90)
+        if target == "fallen_cup":
+            t2_calls["n"] += 1
+            if t2_calls["n"] == 1:
+                return build_vision_output(
+                    target, [DetectionItem("cup_dry", 0.72, [0.2, 0.2, 0.5, 0.5])], occlusion=0.45, frame_clear=False
+                )
+            return build_vision_output(
+                target, [DetectionItem("cup_dry", 0.94, [0.2, 0.2, 0.5, 0.5], depth=0.95)], occlusion=0.03, frame_clear=True
+            )
+        if target == "person_lying":
+            return build_vision_output(
+                target, [DetectionItem("person_lying", 0.95, [0.2, 0.1, 0.8, 0.8], depth=1.5)], occlusion=0.04, frame_clear=True
+            )
+        return VisionOutput([], {"target": target, "status": "not_detected"}, occlusion=0.5, is_valid=True)
+
+    voice_port = _FakeVoicePort(
+        lambda req: InspectionVoiceResult(
+            req.request_id,
+            req.item_id,
+            "answered",
+            human_transcript="不用帮忙，我没事，一切正常",
+            help_state="declined_help",
+        )
+    )
+    audio = VoiceInquiryAudioBackend(
+        voice_port,
+        prompt_override="您好，请问需要帮助吗？请在提示音后回答。",
+        min_timeout_s=30.0,
+    )
+    claw = Ros2RobotClaw(
+        transport=transport,
+        vision_backend=RknnVisionBackend(inference_fn=fake_vision),
+        audio_backend=audio,
+        capture_dir=tmp_path / "captures",
+        evidence_log_path=tmp_path / "evidence.jsonl",
+        sleep_fn=lambda _: None,
+        clock_fn=clock,
+    )
+
+    # T1 -> L0_GLANCE, T2 -> L1_APPROACH via heuristic_pose_cost + fresh post-move capture
+    recs_ev = EvidenceAgent(claw, {"inspection_strategy": "evidence", "algorithm": algo}, [t1, t2]).run()
+    assert recs_ev[0].level == EvidenceLevel.L0_GLANCE
+    assert recs_ev[1].level == EvidenceLevel.L1_APPROACH
+    assert recs_ev[1].details["nbv_decisions"][0]["mode"] == "heuristic_pose_cost"
+    assert recs_ev[1].details["capture"]["depth_aligned"] is True
+
+    # T4 -> belief_pomdp skips redundant alt_views detour and uses VoiceInquiryAudioBackend -> L2_CROSS
+    claw.set_active_item("T4")
+    rec_t4 = EvidenceAgent(claw, {"inspection_strategy": "belief_pomdp", "algorithm": algo}, [t4]).run()[0]
+    assert rec_t4.level == EvidenceLevel.L2_CROSS
+    assert [e["tool"] for e in rec_t4.details["trace"]] == ["move_to", "observe", "ask_human"]
+    assert rec_t4.details["voice_inquiry"]["status"] == "answered"
+    assert rec_t4.details["voice_inquiry"]["item_id"] == "T4"
+    assert rec_t4.details["voice_inquiry"]["inspection_evidence"] is False
+
+
+def test_verify_ros2_nav2_cli_parses_g3_voice_and_iot_options():
+    args = build_parser().parse_args([
+        "--mode", "agent",
+        "--item-id", "T3",
+        "--conf-threshold", "0.45",
+        "--voice-port", "local_ipc",
+        "--voice-question", "您好，请问需要帮助吗？请在提示音后回答。",
+        "--voice-timeout-s", "30",
+        "--iot-scenario", "future",
+    ])
+    assert args.conf_threshold == pytest.approx(0.45)
+    assert args.voice_port == "local_ipc"
+    assert args.voice_timeout_s == pytest.approx(30.0)
+    assert args.iot_scenario == "future"

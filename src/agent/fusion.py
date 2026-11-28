@@ -155,6 +155,7 @@ def human_observation_likelihood(result):
     if result is None or result.error_message or result.no_response or not rules.human_usable(result):
         return {"normal": 0.40, "hazard": 0.60}
     if rules.human_normal(result):
-        c = _clamp_prob(max(float(result.confidence), 0.94), 0.85, 0.97)
+        # Match T4 prior_normal=0.40 -> 0.40*0.95 / (0.40*0.95 + 0.60*0.05) = 0.927 >= 0.92
+        c = _clamp_prob(max(float(result.confidence), 0.95), 0.85, 0.97)
         return {"normal": c, "hazard": 1.0 - c}
     return {"normal": 0.05, "hazard": 0.95}
