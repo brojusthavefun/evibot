@@ -50,7 +50,13 @@ def _wait_for_sensors(transport: RclpyNav2Transport, wait_s: float) -> None:
         pose = transport.get_latest_pose()
         scan = transport.get_latest_scan_sectors()
         rgbd = transport.get_latest_rgbd()
-        if pose is not None and scan is not None and rgbd is not None:
+        if (
+            pose is not None
+            and scan is not None
+            and rgbd is not None
+            and getattr(rgbd, "rgb", None) is not None
+            and getattr(rgbd, "depth", None) is not None
+        ):
             return
         time.sleep(0.1)
 
