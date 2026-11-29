@@ -1,5 +1,7 @@
 """Wire the validated inquiry executor into the existing wake loop."""
 
+import os
+
 if __package__:
     from .inquiry_probe import CachedQuestion, answer_transcriber
     from .mic_bridge import WakeError
@@ -11,13 +13,19 @@ from src.robotclaw.voice_inquiry_executor import HELP_QUESTION, InspectionVoiceE
 from src.robotclaw.voice_inquiry_ipc import InquiryIpcError, LocalInquiryServer
 
 
+def barge_in_enabled():
+    """Opt-in only: unset/0 keeps the verified play-then-listen order."""
+    return os.environ.get("EVIBOT_INQUIRY_BARGE_IN", "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 def attach_inquiries(bridge, capture_root, prompt_root, workspace, api_key, *, stopping=lambda: False, say=print):
     prompt = CachedQuestion(prompt_root)
     prompt(HELP_QUESTION)
     coordinator = VoiceCoordinator()
     executor = InspectionVoiceExecutor(capture_root / "inquiries", prompt=prompt,
         play=bridge.play_inquiry, record=bridge.record_inquiry,
-        transcribe=answer_transcriber(workspace, api_key))
+        transcribe=answer_transcriber(workspace, api_key),
+        barge_in=barge_in_enabled())
     try:
         server = LocalInquiryServer(coordinator)
     except InquiryIpcError as exc:

@@ -19,17 +19,24 @@ class InquiryError(RuntimeError):
 
 
 def help_answer(question, transcript):
-    """Finite exact phrases only; ambiguous/contradictory answers stay unknown.
+    """Accept only finite explicit phrases repeated with one consistent meaning.
 
     This is a routing hint, not a health/safety conclusion or calibrated score.
     """
-    if question != HELP_QUESTION:
+    if question != HELP_QUESTION or re.search(r"[?？]", transcript):
         return "unknown"
-    text = re.sub(r"[\s，。！？、,.!?]", "", transcript)
-    if text in {"需要", "需要帮助", "我需要帮助", "是的我需要帮助", "请帮帮我", "帮帮我"}:
-        return "needs_help"
-    if text in {"不需要", "不需要帮助", "我不需要帮助", "不用帮助", "不用了谢谢", "不需要谢谢"}:
-        return "declined_help"
+    # Split before removing whitespace: "不，需要帮助" must not become a decline.
+    clauses = [re.sub(r"\s", "", part) for part in re.split(r"[，。！、,.!；;\r\n]+", transcript)]
+    clauses = [part for part in clauses if part]
+    phrases = {
+        "needs_help": ("需要", "需要帮助", "我需要帮助", "是的我需要帮助", "请帮帮我", "帮帮我"),
+        "declined_help": ("不需要", "不需要帮助", "我不需要帮助", "不用帮助", "不用了谢谢", "不需要谢谢"),
+    }
+    for state, allowed in phrases.items():
+        # File ASR can omit punctuation, so allow concatenated explicit phrases too.
+        pattern = "(?:" + "|".join(re.escape(phrase) for phrase in allowed) + ")+"
+        if clauses and all(re.fullmatch(pattern, part) for part in clauses):
+            return state
     return "unknown"
 
 
@@ -41,9 +48,10 @@ class InspectionVoiceExecutor:
     """
 
     def __init__(self, output_root, *, prompt, play, record, transcribe,
-                 clock=time.monotonic, wall_clock=time.time):
+                 barge_in=False, clock=time.monotonic, wall_clock=time.time):
         self.output_root = Path(output_root)
         self.prompt, self.play, self.record, self.transcribe = prompt, play, record, transcribe
+        self.barge_in = bool(barge_in)
         self.clock, self.wall_clock = clock, wall_clock
         self._guard = threading.Lock()
         self._active = None
@@ -103,12 +111,51 @@ class InspectionVoiceExecutor:
             # Budget includes local playback, capture, ASR and cleanup.
             check(prompt["duration_s"] + 7)
             before = self.clock()
-            self.play(prompt["path"], timeout_s=min(check(), prompt["duration_s"]+2),
-                      cancel_event=cancelled)
-            mark("question_playback", before)
-            check(3)
-            before = self.clock()
-            capture = self.record(folder, deadline=deadline, cancel_event=cancelled)
+            if not self.barge_in:
+                self.play(prompt["path"], timeout_s=min(check(), prompt["duration_s"]+2),
+                          cancel_event=cancelled)
+                mark("question_playback", before)
+                check(3)
+                before = self.clock()
+                capture = self.record(folder, deadline=deadline, cancel_event=cancelled)
+            else:
+                # Barge-in: capture runs first, prompt plays concurrently, and the
+                # first confirmed speech onset aborts local playback only.
+                onset = threading.Event()
+                captured = {}
+                failures = []
+
+                def _capture_while_playing():
+                    try:
+                        captured["result"] = self.record(
+                            folder, deadline=deadline, cancel_event=cancelled,
+                            on_speech_onset=lambda info=None: onset.set())
+                    except BaseException as exc:  # re-raised on the owning worker
+                        failures.append(exc)
+
+                worker = threading.Thread(target=_capture_while_playing,
+                                          name="inquiry-barge-in-capture", daemon=True)
+                worker.start()
+                playback = {}
+                try:
+                    playback = self.play(
+                        prompt["path"], timeout_s=min(check(), prompt["duration_s"]+2),
+                        cancel_event=cancelled, abort_event=onset) or {}
+                finally:
+                    remaining = max(0.0, deadline - self.clock())
+                    worker.join(timeout=remaining if remaining else 0.0)
+                mark("question_playback", before)
+                if failures:
+                    raise failures[0]
+                if "result" not in captured:
+                    raise InquiryError("inquiry_capture_incomplete")
+                audit["barge_in"] = {
+                    "enabled": True,
+                    "triggered": bool(onset.is_set()),
+                    "prompt_duration_s": prompt["duration_s"],
+                    "played_ms": playback.get("played_ms"),
+                }
+                capture = captured["result"]
             audit["capture"] = capture
             audio = capture["audio"]
             mark("capture", before)
@@ -148,6 +195,8 @@ class InspectionVoiceExecutor:
                 code = "inquiry_local_io_or_adapter_error"
             if type(exc).__name__ == "ProbeError" and getattr(exc, "asr_diagnostics", None) is not None:
                 audit["asr_diagnostics"] = exc.asr_diagnostics
+            if type(exc).__name__ == "WakeError" and getattr(exc, "capture_diagnostics", None) is not None:
+                audit["capture_diagnostics"] = exc.capture_diagnostics
             status = "cancelled" if code == "inquiry_cancelled" else "error"
             result = InspectionVoiceResult(request.request_id, request.item_id, status, error_code=code)
         finally:

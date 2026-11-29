@@ -232,10 +232,13 @@ def ask_omni(pcm, workspace, api_key, image=None, connector=None, timeout_s=90,
         raise ProbeError("fixed_image_and_camera_tool_are_exclusive")
     if connector is None:
         try:
-            import websocket
+            if __package__:
+                from .tls_connector import create_connection
+            else:
+                from tls_connector import create_connection
         except ImportError:
             raise ProbeError("install_websocket_client") from None
-        connector = websocket.create_connection
+        connector = create_connection
     started = clock()
     deadline = started + timeout_s
     ws = None

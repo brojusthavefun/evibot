@@ -54,15 +54,16 @@ class EndpointBridge(RosMicBridge):
                 "vad_statistics": result["vad_statistics"],
                 "capture_timings_ms": result["timings_ms"]}
 
-    def record_inquiry(self, directory, *, deadline, cancel_event):
+    def record_inquiry(self, directory, *, deadline, cancel_event, on_speech_onset=None):
         classifier = getattr(self, "speech_classifier", None)
         if classifier is None or classifier.name != "silero_v6.2_onnx_cpu":
             raise WakeError("trained_vad_required_for_inquiry")
         requested_at = time.time()
-        result = self.record_dynamic(directory, inquiry_deadline=deadline, cancel_event=cancel_event)
+        result = self.record_dynamic(directory, inquiry_deadline=deadline, cancel_event=cancel_event,
+                                     on_speech_onset=on_speech_onset)
         return self._capture_metadata(result, requested_at)
 
-    def record_dynamic(self, directory, *, inquiry_deadline=None, cancel_event=None):
+    def record_dynamic(self, directory, *, inquiry_deadline=None, cancel_event=None, on_speech_onset=None):
         from std_msgs.msg import UInt8MultiArray
         from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy
 
@@ -79,6 +80,8 @@ class EndpointBridge(RosMicBridge):
         packet_count = 0
         last_packet_at = None
         callback_error = None
+        onset_fired = False
+        self.capture_stop_diagnostics = {}
         previous = set(self.capture_root.glob("origin_*.pcm"))
 
         def check_inquiry(reserve=3):
@@ -89,6 +92,7 @@ class EndpointBridge(RosMicBridge):
 
         def on_audio(msg):
             nonlocal stream_bytes, packet_count, last_packet_at, callback_error, first_packet_at, decision_at
+            nonlocal onset_fired
             if callback_error:
                 return
             raw = bytes(msg.data)
@@ -106,6 +110,15 @@ class EndpointBridge(RosMicBridge):
             if endpoint.decision is not None and decision_at is None:
                 decision_at = time.monotonic()
                 phases["endpoint_decision_from_start"] = round((decision_at - started) * 1000, 3)
+            # Speech onset is reported once, before the end-of-utterance decision.
+            if on_speech_onset is not None and not onset_fired and endpoint.speech_confirmed:
+                onset_fired = True
+                phases["speech_onset_from_start"] = round((time.monotonic() - started) * 1000, 3)
+                try:
+                    on_speech_onset({"voiced_ms": endpoint.voiced_ms,
+                                     "first_voice_ms": endpoint.first_voice_ms})
+                except Exception:
+                    onset_fired = False
 
         qos = QoSProfile(depth=100, reliability=ReliabilityPolicy.RELIABLE,
                          durability=DurabilityPolicy.VOLATILE)
@@ -153,17 +166,16 @@ class EndpointBridge(RosMicBridge):
                             or last_packet_at is not None and now - last_packet_at > 2):
                         raise WakeError("live_audio_stream_stalled")
             finally:
-                if self.ros.ok():
-                    stopping = time.monotonic()
-                    if inquiry_deadline is None:
-                        self.call_audio(0, 0)
-                    else:
-                        # Cleanup still gets a bounded stop attempt after cancellation.
-                        self.call_audio(0, 0, timeout_s=2)
+                primary_error = sys.exc_info()[1]
+                stopping = time.monotonic()
+                try:
+                    # Cleanup still gets a bounded stop attempt after cancellation.
+                    self.stop_capture(primary_error=primary_error,
+                                      timeout_s=None if inquiry_deadline is None else 2)
+                finally:
                     phases["stop_request"] = round((time.monotonic() - stopping) * 1000, 3)
                     if decision_at is not None:
                         phases["decision_to_stop_response"] = round((time.monotonic() - decision_at) * 1000, 3)
-                    self.recording = False
             # Drain bytes already published before the stop response was delivered.
             deadline = time.monotonic() + 0.4
             while self.ros.ok() and time.monotonic() < deadline:
@@ -186,9 +198,13 @@ class EndpointBridge(RosMicBridge):
                     "stream_packets": packet_count, "stream_matches_saved_capture": True,
                     "capture_and_import_ms": round((time.monotonic() - started) * 1000, 3)}
         finally:
+            failure = sys.exc_info()[1]
             self.endpoint_diagnostics = {"stream_bytes": stream_bytes, "stream_packets": packet_count,
                                          "stream_sha256": observed.hexdigest(), "timings_ms": phases,
+                                         "stop": self.capture_stop_diagnostics,
                                          **endpoint.snapshot()}
+            if isinstance(failure, WakeError):
+                failure.capture_diagnostics = self.endpoint_diagnostics
             self.node.destroy_subscription(sub)
 
 

@@ -33,6 +33,7 @@ def main(argv=None):
         "camera_snapshot.py": repo / "scripts/audio_debug/camera_snapshot.py",
         "camera_tool.py": repo / "scripts/audio_debug/camera_tool.py",
         "omni_transcription.py": repo / "scripts/audio_debug/omni_transcription.py",
+        "tls_connector.py": repo / "scripts/audio_debug/tls_connector.py",
         "inquiry_probe.py": repo / "scripts/audio_debug/inquiry_probe.py",
         "transcribe_saved_answer.py": repo / "scripts/audio_debug/transcribe_saved_answer.py",
         "unified_voice.py": repo / "scripts/audio_debug/unified_voice.py",

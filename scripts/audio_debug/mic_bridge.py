@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import struct
 import subprocess
+import sys
 import time
 import wave
 
@@ -99,11 +100,37 @@ class RosMicBridge:
         if response is None or not response.success:
             raise WakeError("mic_audio_service_rejected")
 
+    def stop_capture(self, *, primary_error=None, timeout_s=None):
+        """Keep the capture error while separately auditing an unconfirmed STOP.
+
+        A rejected save of an empty buffer does not prove that the hardware is
+        stopped. Leave recording set until a service call explicitly succeeds.
+        """
+        diagnostic = {"attempted": False, "service_succeeded": False}
+        self.capture_stop_diagnostics = diagnostic
+        try:
+            if not self.ros.ok():
+                raise WakeError("mic_stop_unconfirmed_ros_shutdown")
+            diagnostic["attempted"] = True
+            if timeout_s is None:
+                self.call_audio(0, 0)
+            else:
+                self.call_audio(0, 0, timeout_s=timeout_s)
+        except BaseException as exc:
+            diagnostic["error_code"] = str(exc) if isinstance(exc, WakeError) else (
+                "mic_stop_interrupted" if isinstance(exc, (KeyboardInterrupt, SystemExit)) else "mic_stop_failed")
+            if primary_error is None:
+                raise
+        else:
+            diagnostic["service_succeeded"] = True
+            self.recording = False
+
     def record(self, directory, seconds):
         previous = set(self.capture_root.glob("origin_*.pcm"))
         requested_at = time.time()
         # Treat a timed-out start as potentially active until explicitly stopped.
         self.recording = True
+        self.capture_stop_diagnostics = {}
         try:
             self.call_audio(1, seconds)
             self.play(self.tone_path, 3)
@@ -112,9 +139,7 @@ class RosMicBridge:
             while self.ros.ok() and time.monotonic() < deadline:
                 self.ros.spin_once(self.node, timeout_sec=0.1)
         finally:
-            if self.ros.ok():
-                self.call_audio(0, 0)
-                self.recording = False
+            self.stop_capture(primary_error=sys.exc_info()[1])
         created = [p for p in self.capture_root.glob("origin_*.pcm") if p not in previous]
         if len(created) != 1:
             raise WakeError("no_unique_fresh_capture")
@@ -138,13 +163,19 @@ class RosMicBridge:
         # Do not re-arm the local wake receiver during the playback tail.
         time.sleep(0.3)
 
-    def play_inquiry(self, path, timeout_s, cancel_event):
-        """Bounded/cancellable playback of our own prompt or ready tone."""
+    def play_inquiry(self, path, timeout_s, cancel_event, abort_event=None):
+        """Bounded/cancellable playback of our own prompt or ready tone.
+
+        abort_event asks for early stop without treating the turn as cancelled
+        (user started speaking: barge-in). Returns {"aborted", "played_ms"}.
+        """
         if cancel_event.is_set():
             raise WakeError("inquiry_cancelled")
-        deadline = time.monotonic() + timeout_s
+        started = time.monotonic()
+        deadline = started + timeout_s
         self.playback_diagnostics = {"device": DEFAULT_SPEAKER, "audio_file": Path(path).name}
         process = None
+        aborted = False
         try:
             # A temporary file avoids a full stderr pipe blocking aplay while polling.
             import tempfile
@@ -154,19 +185,32 @@ class RosMicBridge:
                 while process.poll() is None:
                     if cancel_event.is_set():
                         raise WakeError("inquiry_cancelled")
+                    if abort_event is not None and abort_event.is_set():
+                        aborted = True
+                        self.playback_diagnostics["barge_in"] = True
+                        break
                     if time.monotonic() >= deadline:
                         raise WakeError("inquiry_deadline_exceeded")
                     cancel_event.wait(min(0.05, max(0, deadline-time.monotonic())))
-                if process.returncode:
+                if aborted:
+                    process.terminate()
+                    try:
+                        process.wait(timeout=0.5)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        process.wait(timeout=0.5)
+                elif process.returncode:
                     error_log.seek(0, 2)
                     error_log.seek(max(0, error_log.tell()-2000))
                     self.playback_diagnostics.update(returncode=process.returncode,
                         stderr=error_log.read().decode("utf-8", errors="replace"))
                     raise WakeError("alsa_playback_failed")
             # Keep the local speaker tail out of the answer capture.
-            if cancel_event.wait(min(0.3, max(0, deadline-time.monotonic()))):
+            if not aborted and cancel_event.wait(min(0.3, max(0, deadline-time.monotonic()))):
                 raise WakeError("inquiry_cancelled")
             self.playback_diagnostics = {}
+            return {"aborted": aborted,
+                    "played_ms": round((time.monotonic()-started)*1000, 3)}
         except OSError:
             raise WakeError("alsa_playback_failed") from None
         finally:

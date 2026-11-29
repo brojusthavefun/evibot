@@ -93,6 +93,45 @@ def test_stalled_stream_still_sends_stop_and_destroys_subscription(tmp_path, mon
     assert bridge.endpoint_diagnostics["stream_bytes"] == len(signal(500))
 
 
+def test_zero_pcm_preserves_stall_when_stop_rejects_empty_buffer(tmp_path, monkeypatch):
+    bridge, directory, calls, destroyed = fake_bridge(tmp_path, monkeypatch, b"")
+    original_call = bridge.call_audio
+
+    def reject_stop(mode, seconds, **kwargs):
+        original_call(mode, seconds, **kwargs)
+        if mode == 0:
+            raise WakeError("mic_audio_service_rejected")
+
+    bridge.call_audio = reject_stop
+    with pytest.raises(WakeError, match="^live_audio_stream_stalled$") as caught:
+        bridge.record_dynamic(directory)
+    assert calls == [(1, 20), (0, 0)] and destroyed == ["sub"]
+    assert bridge.recording  # Rejected STOP is not evidence that capture is safe to reuse.
+    diagnostics = caught.value.capture_diagnostics
+    assert diagnostics["stream_bytes"] == 0
+    assert diagnostics["stop"]["service_succeeded"] is False
+    assert diagnostics["stop"]["error_code"] == "mic_audio_service_rejected"
+    assert not list(directory.glob("*.wav"))
+
+
+def test_stop_failure_without_capture_error_still_aborts_capture(tmp_path, monkeypatch):
+    raw = signal(500) + signal(600, 1000) + signal(1200)
+    bridge, directory, calls, destroyed = fake_bridge(tmp_path, monkeypatch, raw)
+    original_call = bridge.call_audio
+
+    def reject_stop(mode, seconds, **kwargs):
+        original_call(mode, seconds, **kwargs)
+        if mode == 0:
+            raise WakeError("mic_audio_service_timeout")
+
+    bridge.call_audio = reject_stop
+    with pytest.raises(WakeError, match="^mic_audio_service_timeout$") as caught:
+        bridge.record_dynamic(directory)
+    assert bridge.recording and destroyed == ["sub"]
+    assert caught.value.capture_diagnostics["stop"]["service_succeeded"] is False
+    assert not list(directory.glob("*.wav"))
+
+
 def test_missing_stream_publisher_does_not_start_recording(tmp_path, monkeypatch):
     bridge, directory, calls, destroyed = fake_bridge(tmp_path, monkeypatch, b"", publisher_count=0)
     with pytest.raises(WakeError, match="live_audio_publisher_unavailable"):

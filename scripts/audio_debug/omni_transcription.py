@@ -62,10 +62,13 @@ def transcribe_answer(pcm, workspace, api_key, *, timeout_s=15, cancel_event=Non
         raise ProbeError("asr_timeout_invalid")
     if connector is None:
         try:
-            import websocket
+            if __package__:
+                from .tls_connector import create_connection
+            else:
+                from tls_connector import create_connection
         except ImportError:
             raise ProbeError("install_websocket_client") from None
-        connector = websocket.create_connection
+        connector = create_connection
     started = clock()
     deadline = started + timeout_s
     ws = None
