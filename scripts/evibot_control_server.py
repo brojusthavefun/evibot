@@ -87,6 +87,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output-dir", type=Path, default=WORKSPACE_ROOT / "results/runs")
     parser.add_argument("--wait-s", type=float, default=2.0, help="启动等待传感器超时 (s)")
     parser.add_argument("--fake", action="store_true", help="使用 FakeRos2Transport（宿主机离线演示/测试）")
+    parser.add_argument(
+        "--no-edge-recenter",
+        action="store_true",
+        help="关闭“检测框贴边 → 按水平 FOV 差速原地转向对中重拍”（默认按 Profile 开启，fixed_glance 自动关闭）",
+    )
     return parser
 
 
@@ -223,6 +228,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             vision_backend=vision,
             audio_backend=audio_backend,
             iot_backend=iot_backend,
+            edge_recenter=False if args.no_edge_recenter else None,
         )
 
     config = TaskConfig(

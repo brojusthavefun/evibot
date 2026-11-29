@@ -782,13 +782,9 @@ class Ros2RobotClaw(RobotClawInterface):
 
         frame = self.transport.get_latest_rgbd()
         frame_width = getattr(frame, "width", None) if frame is not None else None
-        plan, reason = plan_edge_recenter(first.detections, cfg, frame_width=frame_width)
+        plan, _reason = plan_edge_recenter(first.detections, cfg, frame_width=frame_width)
         if plan is None:
-            if reason == "target_spans_fov":
-                return self._with_recenter_meta(
-                    first,
-                    {"triggered": False, "reason": reason, "fov_h_deg": cfg.fov_h_deg},
-                )
+            # 未贴边 / 横跨视场（需后退而非转向）/ 转角低于死区：不产生任何运动，首拍原样返回
             return first
 
         meta: Dict[str, Any] = {

@@ -98,6 +98,9 @@ def run_smoke(claw: Ros2RobotClaw, args: argparse.Namespace) -> int:
 
     obs = claw.observe(args.target, dwell_ms=650)
     print(f"[Observe] {obs}")
+    recenter_meta = (obs.scene_graph or {}).get("edge_recenter")
+    if recenter_meta is not None:
+        print(f"[EdgeRecenter] {json.dumps(recenter_meta, ensure_ascii=False)}")
     if obs.is_valid and obs.detections:
         zoom = claw.zoom_in(obs.detections[0].bbox, level=2.0)
         print(f"[Zoom] {zoom}")
@@ -155,6 +158,10 @@ def run_agent(claw: Ros2RobotClaw, args: argparse.Namespace) -> int:
         "inspection_strategy": args.strategy,
         "algorithm": algorithm,
     }
+    if args.strategy == "fixed_glance":
+        # 固定路线基线保持被动单拍，不做贴边对中重拍
+        claw.set_edge_recenter_enabled(False)
+    print(f"[EdgeRecenter] enabled={claw.edge_recenter.enabled}, fov_h_deg={claw.edge_recenter.fov_h_deg}")
     records = EvidenceAgent(
         claw,
         agent_profile,
@@ -226,6 +233,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--evidence-log", type=Path, default=None, help="证据落盘 JSONL 路径")
     parser.add_argument("--capture-dir", type=Path, default=None, help="实际取证 RGB/Depth 图片保存目录")
     parser.add_argument("--map-path", type=Path, default=None, help="当前使用的真实地图 YAML 路径（写入溯源记录）")
+    parser.add_argument(
+        "--no-edge-recenter",
+        action="store_true",
+        help="关闭“检测框贴边 → 按水平 FOV 差速原地转向对中重拍”（默认按 Profile camera.edge_recenter 开启）",
+    )
     return parser
 
 
@@ -298,6 +310,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         evidence_log_path=args.evidence_log,
         capture_dir=args.capture_dir,
         provenance=provenance,
+        edge_recenter=False if args.no_edge_recenter else None,
     )
     try:
         if args.mode == "agent":

@@ -40,6 +40,16 @@ camera:
   depth_align_required: true             # 出厂默认 depth_align=false，EviBot 启动需开启 D2C 对齐（静态实测已通过）
   resolution: [640, 480]
   fps: 30
+  edge_recenter:                         # 检测框贴左/右边缘 → 按 fov_h_deg 针孔模型差速原地转向对中重拍（无云台替代方案）
+    enabled: true                        # fixed_glance 基线由任务层自动关闭，保持被动单拍
+    edge_margin_ratio: 0.06              # 框边距画面边缘 ≤ 6% 宽度视为贴边截断
+    max_bbox_width_ratio: 0.85           # 框宽 ≥ 85% 视为横跨视场，转向无益（需后退），不触发
+    min_trigger_confidence: 0.25         # 低置信噪声框不触发底盘运动
+    min_yaw_deg: 3.0                     # 转角死区（FOV 标称误差 + EKF 航向误差量级）
+    max_yaw_deg: 29.2                    # 单次转角上限 = 半个水平 FOV
+    max_attempts: 1                      # 有界：单次 observe 最多对中重拍 1 次
+    settle_ms: 300                       # 停稳后重拍驻留
+    # min_side_clearance_m 缺省按 footprint 最大回转半径 0.4025m + 雷达偏移 0.0255m + 0.02m 冗余 ≈ 0.448m 推算
 
 lidar:
   model: "N10P"                          # 实机 lsn10p.yaml 确认 N10_P 2D TOF 激光雷达
