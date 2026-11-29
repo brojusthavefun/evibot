@@ -437,3 +437,21 @@ def test_offline_ui_static_assets_have_zero_external_cdns_and_report_html_render
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in rendered
     assert "SIMULATED 模拟" in rendered
     assert "需要帮助吗" in rendered
+
+
+def test_simulated_live_iot_remains_fresh_across_long_multi_item_runs():
+    from src.control.preflight import build_simulated_iot_backend
+
+    clock = {"t": 1000.0}
+    live_normal = build_simulated_iot_backend("normal", clock_fn=lambda: clock["t"])
+    live_abnormal = build_simulated_iot_backend("abnormal", clock_fn=lambda: clock["t"])
+    stale_backend = build_simulated_iot_backend("stale", clock_fn=lambda: clock["t"])
+
+    clock["t"] += 120.0  # Simulate 2-minute multi-item patrol before reaching T3
+    res_n = live_normal.query("iot_smart_plug_power", "watt")
+    res_a = live_abnormal.query("iot_smart_plug_power", "watt")
+    res_s = stale_backend.query("iot_smart_plug_power", "watt")
+
+    assert res_n.stale is False and res_n.error_message is None and res_n.value == 5.0
+    assert res_a.stale is False and res_a.error_message is None and res_a.value == 850.0
+    assert res_s.stale is True and res_s.error_message == "iot_reading_stale"

@@ -261,3 +261,30 @@
   - **`T3`（`heater_appliance + simulated IoT`）**：① 途经右前方低矮拖鞋（低于 `N10P` 14.6 cm 扫描面，`/scan` 显示 `1.073 m`）时被 Astra S 深度与 `floor_obstacle` 触发 **`safety_aborted:depth_obstacle_too_close:0.50m`** 原地刹停；② `plug_close_front (y=-0.350)` 实际前推至 `0.877 m` 近距清晰帧，`stage2_v4` 在新视角下将断电排插误判为 `power_on=0.8706`，此时模拟 IoT 虽给出 `5.0 W (normal)`，`rule_cross` 仍触发 **`visual_conflict`** 一票否决并严谨收口 **`[L3_未确认]`**。
   - **`T5`（`corridor_passage`）**：① 门口畅通时 `L0` 贴近深色门板检出 `floor_obstacle=0.7402`，NBV 退后至 **`passage_offset_check`**（`(-1.735, -0.217)`）拍全门洞，检出 **`corridor_passage_clear=0.916` → `[L1_抵近]`**；② 门前放置纸箱后 `L0` 检出 `floor_obstacle=0.5103`，`L1` `passage_offset_check` 复核 **`floor_obstacle=0.7163`（`depth=1.277 m`）**，收敛 **`[L3_未确认]`** 人工复核工单。
 - **收工核查与遗留项**：已优雅退出车端底盘/雷达/Nav2 进程（保留 `evibot-voice.service` 常驻）；**`T4`（`person_lying` + `ask_human_voice` 实车联动）** 因单人现场受限暂留待双人安全窗口与队友离线语音齐备后补全，同时后续可补强“贴边目标按水平 FOV 自动原地转向对中”。
+
+---
+
+## Day 8（2026-11-29）：G4 统一任务控制后端、离线 UI 与真机闭环验证
+
+### 1. 统一任务控制后端与非阻塞急停/复位仲裁
+- 新增控制层模块 [src/control/](../src/control/__init__.py)（[preflight.py](../src/control/preflight.py)、[task_manager.py](../src/control/task_manager.py)、[http_server.py](../src/control/http_server.py)、[report_html.py](../src/control/report_html.py)）与独立守护入口 [evibot_control_server.py](../scripts/evibot_control_server.py)：
+  - `EvidenceAgent.run()` 在后台线程异步执行，控制接口支持 `/api/health`、`/api/status`、`/api/preflight`、`/api/start`、`/api/stop`、`/api/reset`、`/api/reports`、`/api/report`、`/api/reports/<run_id>`、`/api/reports/<run_id>/html` 及 `/api/capture`；
+  - `validate_agent_preflight` + 多 ID 解析（`T1,T2,T3,T5`）抽离共享，未标定清单（如 `checklist_venue.yaml`）、Gazebo 清单或缺失模型/传感器预检返回 `400` 拒发车；
+  - [ros2_transport.py](../src/robotclaw/ros2_transport.py) 与 [ros2_claw.py](../src/robotclaw/ros2_claw.py) 接入 `cancel_navigation()`、`request_stop()` / `clear_stop()`；[agent.py](../src/agent/agent.py) 增加纯 Python `should_stop` 回调与 `set_active_item` 切换；停止后锁存 `stopped`，`reset()` 回 `idle` 绝不自动续跑；
+  - 实测解决离线主机 `HTTPServer.server_bind()` / `address_string()` 反向 DNS 阻塞问题，将车端控制服务冷启动由阻塞 15 s+ 优化至 **`0.206 s`**。
+
+### 2. 纯本地离线控制台与单文件报告导出
+- 新增零外网 CDN 静态前端（[index.html](../src/control/static/index.html)、[styles.css](../src/control/static/styles.css)、[app.js](../src/control/static/app.js)），适配 PC 与车端 7 寸触摸屏，展示真实电压 `voltage_v`、三路就绪灯、激光扇区净空、清单与点位多选、实时抓拍预览及历史报告回查（含 `L0–L3` 结论、原因码、`SIMULATED` 模拟 IoT 标记、语音记录及 `data:image/png;base64,...` 离线单文件 HTML 导出）。
+
+### 3. S100 Plus 实车 G4 联调结果（`ROS_DOMAIN_ID=0 ROS_LOCALHOST_ONLY=1`, `/PowerVoltage=22.47–22.73 V`）
+- **预检拒发车**：`POST /api/preflight` 与 `POST /api/start` 对未标定 `data/checklist_venue.yaml` 均返回 `400`（`uncalibrated_item_pose:T1..T5`），底盘零发车。
+- **运行中急停与复位不续跑（`run_20261129_195048_b1441d`）**：启动 `T2,T5` 巡检并在行驶至 `(0.417, -0.033, -0.201)` 时调用 `POST /api/stop`，**`0.1291 s`** 响应退出 Nav2 并锁存 `stopped`（`T2` 收口 `L3_未确认: operator_stop_requested`）；此后 `POST /api/start` 返回 `409 stop_latched_reset_required`，`POST /api/reset` 回到 `idle` 并观测 2 秒保持静止不续跑。
+- **`T1,T2,T3,T5` 多项串联真机联调（`run_20261129_195127_b1d493`，总耗时 `91.657 s`，导出离线 HTML `3,730,342 B` 内嵌 `7` 张现场 PNG）**：
+  - `T1`（过道拖鞋）：`floor_obstacle=0.9438` 贴左边（`u=0.17`）自动触发 [edge_recenter.py](../src/robotclaw/edge_recenter.py) 原地左转 `+19.51°` 对中重拍（`0.9233`, 框居中 `[0.3225, 0.5656, 0.5838, 0.7406]`）→ `L3_未确认`；
+  - `T2`（倾倒水杯）：`fallen_cup=0.4587` 贴右边（`u=0.90`）原地右转 `-24.21°` 对中重拍置信度升至 **`0.6597`**（居中 `[0.5988, 0.594, 0.6668, 0.6747]`），后续备选视点 `nav2_navigation_timeout` → `L3_未确认`；
+  - `T3`（亮灯排插 + 模拟 `abnormal` IoT）：暴露 `build_simulated_iot_backend` 在 89 s 长巡检下因 `max_age_s=10s` 触发 `iot_reading_stale` 的实测问题，已通过 `_LiveSimulatedIotBackend` 修复为跨多项巡检持续保持实时时间戳；
+  - `T5`：赴点途经近障触发 `safety_aborted:depth_obstacle_too_close:0.49m` 安全中止 → `L3_未确认`；
+  - 已优雅关闭车端底盘/雷达/Nav2 与 8089 控制测试进程（保留 `evibot-voice.service` 待机）。
+
+### 4. 回归测试
+- 新增 [test_control_backend.py](../tests/test_control_backend.py) 覆盖多 ID 过滤、预检拒发车、非阻塞急停与复位不续跑、HTTP 报告与抓拍安全访问、零外网静态资源检查及长时模拟 IoT 时效刷新；PC 全量 `pytest -q`：**`320 passed, 34 subtests passed in 32.11s`**。

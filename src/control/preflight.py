@@ -52,6 +52,17 @@ def load_algorithm_config(path: Optional[Path]) -> dict:
     return {key: data[key] for key in ("algorithm_version", "nbv", "fusion") if key in data}
 
 
+class _LiveSimulatedIotBackend(InMemoryIotBackend):
+    """正常/异常模拟 IoT 在长时多项巡检期间持续刷新当前时间戳，避免误判为过期。"""
+
+    def query(self, device_id: str, metric: str):
+        entry = self._readings.get((device_id, metric))
+        if entry is not None:
+            value, _ = entry
+            self.update(device_id, metric, value, timestamp=float(self._clock_fn()))
+        return super().query(device_id, metric)
+
+
 def build_simulated_iot_backend(
     scenario: str,
     *,
@@ -63,7 +74,8 @@ def build_simulated_iot_backend(
     """按 G3 模拟 IoT 规范构建带 `simulated` 溯源标记与全故障注入用例的内存后端。"""
     if scenario == "none":
         return None
-    backend = InMemoryIotBackend(max_age_s=10.0, max_future_skew_s=5.0, clock_fn=clock_fn, is_simulated=True)
+    backend_cls = _LiveSimulatedIotBackend if scenario in ("normal", "abnormal") else InMemoryIotBackend
+    backend = backend_cls(max_age_s=10.0, max_future_skew_s=5.0, clock_fn=clock_fn, is_simulated=True)
     now = float(clock_fn())
     if scenario == "missing":
         return backend
