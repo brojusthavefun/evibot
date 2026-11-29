@@ -24,8 +24,8 @@
   coord_status: "amcl_calibrated"
   pose: { x: 0.841, y: -0.175, theta: 1.312 }
   alt_views:
-    - { pose: { x: 0.720, y: -0.050, theta: 1.050 }, label: "cup_side_left" }
-    - { pose: { x: 0.920, y: -0.250, theta: 1.480 }, label: "cup_side_right" }
+    - { pose: { x: 0.620, y: 0.020, theta: 1.010 }, label: "cup_side_left" }
+    - { pose: { x: 1.080, y: -0.320, theta: 1.550 }, label: "cup_side_right" }
   cross_sources: []
   min_level: "L1_抵近"
   pomdp:
@@ -40,7 +40,7 @@
   coord_status: "amcl_calibrated"
   pose: { x: -0.669, y: 0.007, theta: -1.565 }
   alt_views:
-    - { pose: { x: -0.664, y: -0.350, theta: -1.563 }, label: "plug_close_front" }
+    - { pose: { x: -0.664, y: -0.260, theta: -1.563 }, label: "plug_close_front" }
   cross_sources: ["iot_smart_plug_power"]
   min_level: "L2_交叉"
   pomdp:
