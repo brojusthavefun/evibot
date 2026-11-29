@@ -11,6 +11,7 @@
     <div class="brand">
       <h1>EviBot 主动取证巡检台</h1>
       <div class="subline">
+        <span id="control-connection">正在连接控制后端</span>
         <span id="robot-id" class="mono">wheeltec-s100plus</span>
         <span id="state-badge" class="badge state-idle">IDLE</span>
         <span id="stop-latch-badge" class="badge badge-warn hidden">急停已锁存（需复位）</span>
@@ -33,6 +34,7 @@
       </div>
     </div>
 
+    <div id="voice-mode" class="subline" aria-live="polite">语音状态待检查；云识别需联网</div>
     <div class="controls">
       <button id="btn-preflight" class="btn btn-secondary" type="button">启动预检</button>
       <button id="btn-start" class="btn btn-primary" type="button">启动巡检</button>
@@ -41,6 +43,7 @@
     </div>
   </header>
 
+  <div id="source-mode" class="mode-banner" role="status">运行模式未核验</div>
   <main class="layout">
     <section class="col-left">
       <div id="alert-box" class="alert-box hidden"></div>
@@ -75,7 +78,7 @@
             <span>语音问询接口</span>
             <select id="cfg-voice">
               <option value="none">none（关闭语音 IPC）</option>
-              <option value="local_ipc">local_ipc（M260C 本地离线 IPC）</option>
+              <option value="local_ipc">local_ipc（本地通信，云识别需联网）</option>
             </select>
           </label>
         </div>
@@ -105,9 +108,10 @@
 
       <section class="panel">
         <h2>最新取证抓拍</h2>
+        <div id="live-capture-source" class="capture-source hidden"></div>
         <div id="live-capture-wrap" class="live-capture">
           <img id="live-capture-img" class="hidden" alt="最新取证抓拍">
-          <div id="live-capture-empty" class="muted">等待巡检取证抓拍图像...</div>
+          <div id="live-capture-empty" class="muted" role="status">等待巡检取证抓拍图像...</div>
         </div>
         <div id="live-capture-meta" class="muted mono capture-meta"></div>
       </section>
