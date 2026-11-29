@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
 from pathlib import Path
+import socketserver
 from typing import Any, Callable, Dict, Optional, Tuple
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -69,8 +70,16 @@ def build_control_handler(
     class ControlRequestHandler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
+        def address_string(self) -> str:
+            # 绕过默认反向 DNS 查询，保证离线/断网环境下响应不阻塞
+            return str(self.client_address[0])
+
         def log_message(self, format: str, *args: Any) -> None:
             if quiet:
+                return
+            if args and isinstance(args[0], str) and any(
+                poll in args[0] for poll in ("GET /api/status ", "GET /api/health ", "GET /api/report ")
+            ):
                 return
             super().log_message(format, *args)
 
@@ -232,6 +241,13 @@ def build_control_handler(
 class InspectionHttpServer(ThreadingHTTPServer):
     allow_reuse_address = True
     daemon_threads = True
+
+    def server_bind(self) -> None:
+        # 绕过 HTTPServer.server_bind 的 socket.getfqdn()，避免离线主机反向 DNS 阻塞启动
+        socketserver.TCPServer.server_bind(self)
+        host, port = self.server_address[:2]
+        self.server_name = str(host or "localhost")
+        self.server_port = int(port)
 
     def __init__(
         self,
