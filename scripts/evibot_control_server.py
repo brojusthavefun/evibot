@@ -119,6 +119,14 @@ def _build_fake_claw(args: argparse.Namespace, profile: dict, class_names: List[
         transport.scan_timestamp_s = now_tick
         return True, None
 
+    def _live_rgbd():
+        now_tick = time.time()
+        frame.timestamp_s = now_tick
+        frame.depth_timestamp_s = now_tick
+        transport.scan_timestamp_s = now_tick
+        return frame
+
+    transport.get_latest_rgbd = _live_rgbd
     transport.nav_handler = _fake_nav
     target_labels = {
         "floor_obstacles_clear": "floor_obstacles_clear",

@@ -35,29 +35,36 @@ DORM_CLASSES = [
 
 
 def _make_ready_claw(tmp_path: Path, *, nav_handler=None, detections_fn=None) -> tuple[Ros2RobotClaw, FakeRos2Transport]:
-    now = time.time()
+    clock = {"t": 1000.0}
     frame = RgbdFrame(
         rgb=[[[120, 120, 120] for _ in range(8)] for _ in range(8)],
         depth=[[1.2 for _ in range(8)] for _ in range(8)],
         width=8,
         height=8,
-        timestamp_s=now,
+        timestamp_s=clock["t"],
         frame_id="camera_color_optical_frame",
-        depth_timestamp_s=now,
+        depth_timestamp_s=clock["t"],
         depth_frame_id="camera_color_optical_frame",
     )
+
+    def _sleep(dt: float) -> None:
+        clock["t"] += max(0.0, float(dt))
+        frame.timestamp_s = clock["t"]
+        frame.depth_timestamp_s = clock["t"]
+        transport.scan_timestamp_s = clock["t"]
+
     def _default_nav(target_pose, _timeout_s):
-        now_tick = time.time()
-        frame.timestamp_s = now_tick
-        frame.depth_timestamp_s = now_tick
-        transport.scan_timestamp_s = now_tick
+        clock["t"] += 0.2
+        frame.timestamp_s = clock["t"]
+        frame.depth_timestamp_s = clock["t"]
+        transport.scan_timestamp_s = clock["t"]
         return True, None
 
     transport = FakeRos2Transport(
         ready=True,
         initial_pose=Pose2D(0.0, 0.0, 0.0),
         scan_sectors={"front_min_m": 2.0, "left_min_m": 1.5, "right_min_m": 1.5},
-        scan_timestamp_s=now,
+        scan_timestamp_s=clock["t"],
         rgbd_frame=frame,
         battery_voltage=23.4,
         nav_handler=nav_handler or _default_nav,
@@ -86,7 +93,8 @@ def _make_ready_claw(tmp_path: Path, *, nav_handler=None, detections_fn=None) ->
         profile=REPO_ROOT / "profiles/wheeltec_s100_plus.yaml",
         transport=transport,
         vision_backend=vision,
-        sleep_fn=lambda _: None,
+        clock_fn=lambda: clock["t"],
+        sleep_fn=_sleep,
     )
     return claw, transport
 
