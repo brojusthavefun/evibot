@@ -3,7 +3,8 @@ RobotClaw ROS 2 Humble 真机适配器（轮趣 S100 Plus / RK3588）。
 
 严格继承 `RobotClawInterface` 六大原语契约，与 `src/agent/` 保持零耦合：
 - move_to: 经由 `Ros2Transport` 调用 Nav2 `NavigateToPose`，融合激光雷达+深度图安全检查并保证异常停障
-- observe: 检验 RGB-D 帧时效性与遮挡深度，委托 `VisionInferenceBackend`（RK3588 NPU）推理
+- observe: 检验 RGB-D 帧时效性与遮挡深度，委托 `VisionInferenceBackend`（RK3588 NPU）推理；
+  检测框贴近画面左/右边缘时，按 Profile 水平 FOV（S100 Plus 58.4°）差速原地转向对中并有界重拍
 - zoom_in: 裁剪候选 ROI 并评估清晰度与局部重检，不可用时诚实降级
 - query_iot: 委托可插拔 `IotBackend`，未接入网关时返回 `stale=True`
 - ask_human: 结合 M260C DOA 方位角先差速转向说话人，再执行 ALSA 问询与超时降级
@@ -16,6 +17,7 @@ import json
 import math
 from pathlib import Path
 import struct
+import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 import uuid
@@ -28,8 +30,14 @@ from .backends import (
     UnavailableIotBackend,
     VisionInferenceBackend,
 )
+from .edge_recenter import (
+    EdgeRecenterConfig,
+    load_edge_recenter_config,
+    plan_edge_recenter,
+)
 from .interface import (
     AskHumanResult,
+    DetectionItem,
     EvidenceRecord,
     IotResult,
     MoveResult,
@@ -322,6 +330,7 @@ class Ros2RobotClaw(RobotClawInterface):
         max_scan_age_s: float = 1.5,
         min_lidar_clearance_m: float = 0.36,
         min_emergency_clearance_m: float = 0.28,
+        edge_recenter: Optional[Union[EdgeRecenterConfig, Dict[str, Any], bool]] = None,
         auto_connect: bool = False,
         sleep_fn: Callable[[float], None] = time.sleep,
         clock_fn: Callable[[], float] = time.time,
@@ -375,6 +384,15 @@ class Ros2RobotClaw(RobotClawInterface):
         self.max_scan_age_s = float(max_scan_age_s)
         self.min_lidar_clearance_m = float(min_lidar_clearance_m)
         self.min_emergency_clearance_m = float(min_emergency_clearance_m)
+        if isinstance(edge_recenter, EdgeRecenterConfig):
+            self.edge_recenter: EdgeRecenterConfig = edge_recenter
+        elif isinstance(edge_recenter, dict):
+            self.edge_recenter = load_edge_recenter_config(self.profile, overrides=edge_recenter)
+        else:
+            self.edge_recenter = load_edge_recenter_config(self.profile)
+            if isinstance(edge_recenter, bool):
+                self.edge_recenter = self.edge_recenter.with_enabled(edge_recenter)
+        self._edge_recenter_default_enabled: bool = self.edge_recenter.enabled
         self._sleep_fn = sleep_fn
         self._clock_fn = clock_fn
 
@@ -384,9 +402,11 @@ class Ros2RobotClaw(RobotClawInterface):
         self._last_move_completed_at: Optional[float] = None
         self._capture_seq: int = 0
         self._last_capture_meta: Optional[Dict[str, Any]] = None
+        self._item_captures: List[Dict[str, Any]] = []
         self._active_item_id: Optional[str] = None
         self._item_iot_records: List[Dict[str, Any]] = []
         self._last_voice_inquiry: Optional[Dict[str, Any]] = None
+        self._stop_requested = threading.Event()
 
         if isinstance(self.audio_backend, VoiceInquiryAudioBackend):
             if self.audio_backend._item_id_provider is None:
@@ -398,6 +418,29 @@ class Ros2RobotClaw(RobotClawInterface):
 
     def set_active_item(self, item_id: Optional[str]) -> None:
         self._active_item_id = str(item_id) if item_id else None
+
+    def set_edge_recenter_enabled(self, enabled: Optional[bool]) -> None:
+        """
+        由上层任务编排（L4）按策略开关贴边对中重拍：
+        `fixed_glance` 固定路线基线应保持被动单拍；传入 None 恢复 Profile 默认值。
+        """
+        target = self._edge_recenter_default_enabled if enabled is None else bool(enabled)
+        self.edge_recenter = self.edge_recenter.with_enabled(target)
+
+    def request_stop(self) -> None:
+        """立即置位停止标志、取消进行中的 Nav2 目标并发布零速。"""
+        self._stop_requested.set()
+        cancel_fn = getattr(self.transport, "cancel_navigation", None)
+        if callable(cancel_fn):
+            cancel_fn()
+        self.transport.publish_cmd_vel(0.0, 0.0)
+
+    def clear_stop(self) -> None:
+        """显式复位停止标志（不会自动重启任何任务）。"""
+        self._stop_requested.clear()
+
+    def is_stop_requested(self) -> bool:
+        return self._stop_requested.is_set()
 
     def _ensure_vision_ready(self) -> bool:
         if self.vision_backend.is_ready():
@@ -480,6 +523,8 @@ class Ros2RobotClaw(RobotClawInterface):
 
     def _check_motion_safety(self, mode: NavigationMode) -> Optional[str]:
         """发车前及导航过程中持续执行的传感安全检查。"""
+        if self._stop_requested.is_set():
+            return "operator_stop_requested"
         if not self.transport.is_ready():
             return "ros2_transport_disconnected"
         if mode == NavigationMode.CAREFUL:
@@ -517,7 +562,7 @@ class Ros2RobotClaw(RobotClawInterface):
         """
         if abs(delta_yaw_rad) < 1e-3:
             return True
-        if not self.transport.is_ready():
+        if self._stop_requested.is_set() or not self.transport.is_ready():
             return False
 
         angular_speed = min(0.6, max(0.15, self.limits.max_angular_speed_radps * 0.6))
@@ -533,7 +578,7 @@ class Ros2RobotClaw(RobotClawInterface):
         )
         try:
             for _ in range(steps):
-                if not self.transport.is_ready():
+                if self._stop_requested.is_set() or not self.transport.is_ready():
                     return False
                 self._publish_safe_cmd_vel(0.0, signed_omega)
                 self._sleep_fn(dt)
@@ -550,6 +595,15 @@ class Ros2RobotClaw(RobotClawInterface):
     def move_to(self, target_pose: Pose2D, mode: NavigationMode = NavigationMode.CAREFUL) -> MoveResult:
         start = self._clock_fn()
         self._sync_pose()
+
+        if self._stop_requested.is_set():
+            self.transport.publish_cmd_vel(0.0, 0.0)
+            return MoveResult(
+                reached=False,
+                cost=0.0,
+                final_pose=self.current_pose,
+                error_message="operator_stop_requested",
+            )
 
         if not self.transport.is_ready():
             return MoveResult(
@@ -650,12 +704,239 @@ class Ros2RobotClaw(RobotClawInterface):
             meta["depth_valid_ratio"] = round(float(depth_assessment.valid_ratio), 4)
             meta["depth_occlusion"] = round(float(depth_assessment.estimated_occlusion), 4)
         self._last_capture_meta = meta
+        self._item_captures.append(dict(meta))
         return meta
 
     def observe(self, target_name: str, dwell_ms: int = 500) -> ObserveResult:
+        first = self._observe_once(target_name, dwell_ms, capture_reason="observe")
+        if not self.edge_recenter.enabled:
+            return first
+        return self._recenter_on_edge(target_name, first)
+
+    def _check_rotation_clearance(self) -> Optional[str]:
+        """
+        原地转向前的安全闭锁：S100 Plus 驱动轮轴靠前、车尾外伸约 0.34 m，原地旋转时车尾扫掠半径
+        显著大于半车宽；单线雷达只给出扇区最小距离，因此要求左右扇区均不小于 footprint 回转半径推算的净空，
+        雷达缺失/过期一律拒绝转向（不影响已取得的原始观测）。
+        """
+        if self._stop_requested.is_set():
+            return "operator_stop_requested"
+        if not self.transport.is_ready():
+            return "ros2_transport_disconnected"
+        sectors = self.transport.get_latest_scan_sectors()
+        if sectors is None:
+            return "lidar_scan_unavailable"
+        scan_ts = self.transport.get_latest_scan_timestamp()
+        if scan_ts is not None:
+            if scan_ts <= 0.0 or (self._clock_fn() - scan_ts) > self.max_scan_age_s:
+                return "lidar_scan_stale"
+        side_need = float(self.edge_recenter.min_side_clearance_m)
+        for key, need in (
+            ("front_min_m", self.min_emergency_clearance_m),
+            ("left_min_m", side_need),
+            ("right_min_m", side_need),
+        ):
+            value = sectors.get(key)
+            if (
+                value is None
+                or not isinstance(value, (int, float))
+                or isinstance(value, bool)
+                or not math.isfinite(value)
+            ):
+                return f"lidar_{key[:-2]}_sector_unavailable"
+            if value < need:
+                return f"rotation_clearance_blocked:{key[:-2]}={value:.2f}m<{need:.2f}m"
+        return None
+
+    @staticmethod
+    def _detections_summary(detections: List[DetectionItem]) -> List[Dict[str, Any]]:
+        return [
+            {
+                "label": det.label,
+                "confidence": round(float(det.confidence), 4),
+                "bbox": [round(float(v), 4) for v in det.bbox] if isinstance(det.bbox, (list, tuple)) else det.bbox,
+            }
+            for det in detections
+        ]
+
+    @staticmethod
+    def _with_recenter_meta(result: ObserveResult, meta: Dict[str, Any]) -> ObserveResult:
+        scene_graph = dict(result.scene_graph or {})
+        scene_graph["edge_recenter"] = meta
+        result.scene_graph = scene_graph
+        return result
+
+    def _recenter_on_edge(self, target_name: str, first: ObserveResult) -> ObserveResult:
+        """
+        检测框贴近画面左/右边缘时，按水平 FOV 计算偏航角，差速原地转向（vx=0）对中后重拍。
+
+        裁决原则（绝不把“没看全”伪装成“正常”）：
+        - 未贴边 / 横跨视场 / 转角低于死区：原样返回首拍，不产生任何运动；
+        - 转向被安全闭锁拒绝：底盘未动，返回首拍并标注阻塞原因；
+        - 已转动后重拍无效或转向中断：首拍检测框已与当前朝向不对应，返回无效观测并说明原因；
+        - 首拍判定异常而对中重拍不再呈现异常：视角间冲突，返回无效观测交由状态机升级取证。
+        """
+        cfg = self.edge_recenter
+        if not first.is_valid or cfg.max_attempts <= 0:
+            return first
+
+        frame = self.transport.get_latest_rgbd()
+        frame_width = getattr(frame, "width", None) if frame is not None else None
+        plan, reason = plan_edge_recenter(first.detections, cfg, frame_width=frame_width)
+        if plan is None:
+            if reason == "target_spans_fov":
+                return self._with_recenter_meta(
+                    first,
+                    {"triggered": False, "reason": reason, "fov_h_deg": cfg.fov_h_deg},
+                )
+            return first
+
+        meta: Dict[str, Any] = {
+            "triggered": True,
+            "fov_h_deg": cfg.fov_h_deg,
+            "edge_margin_ratio": cfg.edge_margin_ratio,
+            "max_attempts": cfg.max_attempts,
+            "pre_status": (first.scene_graph or {}).get("status"),
+            "pre_detections": self._detections_summary(first.detections),
+            "pre_capture_id": ((first.scene_graph or {}).get("capture") or {}).get("capture_id"),
+            "attempts": [],
+            "outcome": None,
+        }
+        current = first
+        total_yaw = 0.0
+        max_total = math.radians(cfg.max_total_yaw_deg)
+
+        for _ in range(cfg.max_attempts):
+            if plan is None:
+                break
+            attempt: Dict[str, Any] = plan.to_dict()
+            if abs(total_yaw + plan.yaw_rad) > max_total + 1e-9:
+                attempt["status"] = "skipped"
+                attempt["reason"] = "total_yaw_budget_exhausted"
+                meta["attempts"].append(attempt)
+                meta["outcome"] = meta["outcome"] or "total_yaw_budget_exhausted"
+                break
+
+            blocked = self._check_rotation_clearance()
+            if blocked is not None:
+                attempt["status"] = "blocked"
+                attempt["reason"] = blocked
+                meta["attempts"].append(attempt)
+                if current is first:
+                    meta["outcome"] = f"rotation_blocked:{blocked}"
+                    self.transport.log_warn(
+                        f"[Ros2RobotClaw] 贴边对中转向被拒绝（{blocked}），保留首拍并标注未对中"
+                    )
+                    return self._with_recenter_meta(first, meta)
+                meta["outcome"] = f"partial_recentered_then_blocked:{blocked}"
+                break
+
+            pose_before = self.transport.get_latest_pose()
+            self.transport.log_info(
+                f"[Ros2RobotClaw] {target_name} 检测框贴{plan.edge}边 (u={plan.center_u:.2f})，"
+                f"按 FOV {cfg.fov_h_deg:.1f}° 原地转向 {math.degrees(plan.yaw_rad):+.1f}° 对中重拍"
+            )
+            rotated = self._rotate_in_place(plan.yaw_rad)
+            pose_after = self.transport.get_latest_pose()
+            total_yaw += plan.yaw_rad
+            if pose_before is not None and pose_after is not None:
+                attempt["achieved_yaw_deg"] = round(
+                    math.degrees(self._normalize_angle(pose_after.theta - pose_before.theta)), 2
+                )
+            else:
+                attempt["achieved_yaw_deg"] = None
+
+            if not rotated:
+                err = "operator_stop_requested" if self._stop_requested.is_set() else "edge_recenter_rotation_aborted"
+                attempt["status"] = "rotation_aborted"
+                attempt["reason"] = err
+                meta["attempts"].append(attempt)
+                meta["outcome"] = err
+                return self._with_recenter_meta(
+                    ObserveResult(
+                        detections=[],
+                        scene_graph={"target": target_name, "status": "edge_recenter_rotation_aborted"},
+                        occlusion=1.0,
+                        raw_frame_id=current.raw_frame_id,
+                        is_valid=False,
+                        error_message=err,
+                    ),
+                    meta,
+                )
+
+            recaptured = self._observe_once(target_name, cfg.settle_ms, capture_reason="observe_edge_recenter")
+            attempt["status"] = "recaptured" if recaptured.is_valid else "recapture_invalid"
+            attempt["post_status"] = (recaptured.scene_graph or {}).get("status")
+            attempt["post_capture_id"] = ((recaptured.scene_graph or {}).get("capture") or {}).get("capture_id")
+            attempt["post_detections"] = self._detections_summary(recaptured.detections)
+            if recaptured.error_message:
+                attempt["post_error"] = recaptured.error_message
+            meta["attempts"].append(attempt)
+            current = recaptured
+            if not recaptured.is_valid:
+                meta["outcome"] = f"recapture_invalid:{recaptured.error_message}"
+                return self._with_recenter_meta(recaptured, meta)
+            meta["outcome"] = "recentered"
+
+            next_frame = self.transport.get_latest_rgbd()
+            plan, _ = plan_edge_recenter(
+                current.detections,
+                cfg,
+                frame_width=getattr(next_frame, "width", None) if next_frame is not None else None,
+            )
+
+        meta["total_commanded_yaw_deg"] = round(math.degrees(total_yaw), 2)
+        if current is first:
+            return self._with_recenter_meta(first, meta)
+
+        final_plan, final_reason = plan_edge_recenter(
+            current.detections,
+            cfg,
+            frame_width=getattr(self.transport.get_latest_rgbd(), "width", None),
+        )
+        meta["still_edge_truncated"] = final_plan is not None
+        meta["final_reason"] = final_reason
+
+        pre_status = meta["pre_status"]
+        post_status = (current.scene_graph or {}).get("status")
+        if pre_status == "anomaly_detected" and post_status != "anomaly_detected":
+            meta["outcome"] = "view_inconsistent_after_recenter"
+            self.transport.log_warn(
+                f"[Ros2RobotClaw] {target_name} 首拍异常但对中重拍为 {post_status}，视角冲突，标记观测无效以触发升级取证"
+            )
+            return self._with_recenter_meta(
+                ObserveResult(
+                    detections=[],
+                    scene_graph={**(current.scene_graph or {}), "status": "edge_recenter_view_inconsistent"},
+                    occlusion=1.0,
+                    raw_frame_id=current.raw_frame_id,
+                    is_valid=False,
+                    error_message="edge_recenter_view_inconsistent",
+                ),
+                meta,
+            )
+        return self._with_recenter_meta(current, meta)
+
+    def _observe_once(self, target_name: str, dwell_ms: int, capture_reason: str = "observe") -> ObserveResult:
         self._last_target_name = target_name
+        if self._stop_requested.is_set():
+            return ObserveResult(
+                detections=[],
+                scene_graph={"target": target_name, "status": "operator_stop_requested"},
+                occlusion=1.0,
+                is_valid=False,
+                error_message="operator_stop_requested",
+            )
         if dwell_ms > 0:
             self._sleep_fn(dwell_ms / 1000.0)
+        if self._stop_requested.is_set():
+            return ObserveResult(
+                detections=[],
+                scene_graph={"target": target_name, "status": "operator_stop_requested"},
+                occlusion=1.0,
+                is_valid=False,
+                error_message="operator_stop_requested",
+            )
 
         if not self.transport.is_ready():
             return ObserveResult(
@@ -745,7 +1026,7 @@ class Ros2RobotClaw(RobotClawInterface):
             depth_assessment = self.depth_estimator.assess(frame.depth)
             depth_occlusion = depth_assessment.estimated_occlusion
 
-        capture_meta = self._record_capture(target_name, frame, depth_assessment, reason="observe")
+        capture_meta = self._record_capture(target_name, frame, depth_assessment, reason=capture_reason)
 
         if not self._ensure_vision_ready():
             scene_graph: Dict[str, Any] = {"target": target_name, "status": "vision_backend_unavailable"}
@@ -801,6 +1082,15 @@ class Ros2RobotClaw(RobotClawInterface):
                 crop_path=None,
                 is_valid=False,
                 error_message="invalid_zoom_bbox",
+            )
+
+        if self._stop_requested.is_set():
+            return ZoomResult(
+                sharpness=0.0,
+                detections=[],
+                crop_path=None,
+                is_valid=False,
+                error_message="operator_stop_requested",
             )
 
         if not self.transport.is_ready():
@@ -864,6 +1154,15 @@ class Ros2RobotClaw(RobotClawInterface):
     def ask_human(self, question: str, timeout_s: float = 5.0) -> AskHumanResult:
         start = self._clock_fn()
 
+        if self._stop_requested.is_set():
+            return AskHumanResult(
+                answer=None,
+                confidence=0.0,
+                no_response=True,
+                response_time_s=0.0,
+                error_message="operator_stop_requested",
+            )
+
         if not self.audio_backend.is_ready():
             return AskHumanResult(
                 answer=None,
@@ -877,6 +1176,15 @@ class Ros2RobotClaw(RobotClawInterface):
         doa_yaw = self.audio_backend.get_doa_angle()
         if doa_yaw is not None and abs(doa_yaw) > 1e-3 and self.transport.is_ready():
             self._rotate_in_place(doa_yaw)
+
+        if self._stop_requested.is_set():
+            return AskHumanResult(
+                answer=None,
+                confidence=0.0,
+                no_response=True,
+                response_time_s=max(0.0, self._clock_fn() - start),
+                error_message="operator_stop_requested",
+            )
 
         self.audio_backend.speak(question)
         answer, confidence, no_response, err = self.audio_backend.listen(timeout_s)
@@ -898,6 +1206,8 @@ class Ros2RobotClaw(RobotClawInterface):
         evidence.details.setdefault("provenance", dict(self.provenance))
         if self._last_capture_meta is not None:
             evidence.details.setdefault("capture", dict(self._last_capture_meta))
+        if self._item_captures:
+            evidence.details.setdefault("captures", [dict(c) for c in self._item_captures])
         if self._item_iot_records:
             evidence.details.setdefault("iot_queries", [dict(r) for r in self._item_iot_records])
             if any(r.get("simulated") for r in self._item_iot_records):
@@ -905,6 +1215,7 @@ class Ros2RobotClaw(RobotClawInterface):
         if self._last_voice_inquiry is not None:
             evidence.details.setdefault("voice_inquiry", dict(self._last_voice_inquiry))
         self._last_capture_meta = None
+        self._item_captures = []
         self._item_iot_records = []
         self._last_voice_inquiry = None
 

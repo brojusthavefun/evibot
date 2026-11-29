@@ -1,0 +1,250 @@
+"""纯标准库多线程 HTTP/JSON 控制服务（零外部依赖，离线可用）。"""
+
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import mimetypes
+from pathlib import Path
+from typing import Any, Callable, Dict, Optional, Tuple
+from urllib.parse import parse_qs, unquote, urlparse
+
+from .report_html import render_report_html
+from .task_manager import TaskController
+
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+STATIC_FILES: Dict[str, Tuple[str, str]] = {
+    "/static/styles.css": ("styles.css", "text/css; charset=utf-8"),
+    "/static/app.js": ("app.js", "application/javascript; charset=utf-8"),
+}
+
+
+DEFAULT_MINIMAL_HTML = """<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>EviBot Control API</title></head>
+<body>
+  <h1>EviBot Task Control Backend</h1>
+  <p>JSON API: <code>/api/health</code>, <code>/api/status</code>, <code>/api/preflight</code>, <code>/api/start</code>, <code>/api/stop</code>, <code>/api/reset</code>, <code>/api/reports</code>, <code>/api/report</code></p>
+</body>
+</html>
+"""
+
+
+def _safe_resolve_capture(
+    raw_path: str,
+    allowed_roots: Tuple[Path, ...],
+) -> Optional[Path]:
+    if not raw_path:
+        return None
+    candidate = Path(unquote(raw_path))
+    if not candidate.is_absolute():
+        candidate = allowed_roots[0] / candidate
+    try:
+        resolved = candidate.resolve(strict=True)
+    except OSError:
+        return None
+    if resolved.suffix.lower() not in (".png", ".jpg", ".jpeg"):
+        return None
+    for root in allowed_roots:
+        try:
+            resolved.relative_to(root.resolve())
+            return resolved
+        except ValueError:
+            continue
+    return None
+
+
+def build_control_handler(
+    controller: TaskController,
+    *,
+    ui_html_provider: Optional[Callable[[], str]] = None,
+    quiet: bool = False,
+):
+    out_dir = controller.base_config.output_dir
+    if not out_dir.is_absolute():
+        out_dir = controller.base_config.workspace_root / out_dir
+    results_dir = controller.base_config.workspace_root / "results"
+    allowed_capture_roots = (out_dir, results_dir)
+
+    class ControlRequestHandler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, format: str, *args: Any) -> None:
+            if quiet:
+                return
+            super().log_message(format, *args)
+
+        def _send_bytes(self, status_code: int, content_type: str, body: bytes) -> None:
+            try:
+                self.send_response(status_code)
+                self.send_header("Content-Type", content_type)
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
+        def _send_json(self, status_code: int, payload: Dict[str, Any]) -> None:
+            raw = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
+            self._send_bytes(status_code, "application/json; charset=utf-8", raw)
+
+        def _read_json_body(self) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+            raw_len = self.headers.get("Content-Length")
+            if not raw_len:
+                return {}, None
+            try:
+                length = int(raw_len)
+            except ValueError:
+                return None, "invalid_content_length"
+            if length <= 0:
+                return {}, None
+            if length > 1024 * 1024:
+                return None, "payload_too_large"
+            raw = self.rfile.read(length)
+            if not raw.strip():
+                return {}, None
+            try:
+                parsed = json.loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                return None, "invalid_json"
+            if not isinstance(parsed, dict):
+                return None, "json_body_must_be_object"
+            return parsed, None
+
+        def do_GET(self) -> None:
+            parsed = urlparse(self.path)
+            path = parsed.path
+
+            if path in ("/", "/index.html"):
+                if ui_html_provider is not None:
+                    html = ui_html_provider()
+                else:
+                    index_file = STATIC_DIR / "index.html"
+                    html = index_file.read_text(encoding="utf-8") if index_file.is_file() else DEFAULT_MINIMAL_HTML
+                self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", html.encode("utf-8"))
+                return
+
+            if path in STATIC_FILES:
+                rel_name, mime_type = STATIC_FILES[path]
+                asset = STATIC_DIR / rel_name
+                if not asset.is_file():
+                    self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "static_asset_not_found"})
+                    return
+                self._send_bytes(HTTPStatus.OK, mime_type, asset.read_bytes())
+                return
+
+            if path == "/api/health":
+                self._send_json(HTTPStatus.OK, controller.get_health())
+                return
+
+            if path == "/api/status":
+                self._send_json(HTTPStatus.OK, controller.get_status())
+                return
+
+            if path == "/api/reports":
+                qs = parse_qs(parsed.query)
+                try:
+                    limit = int(qs.get("limit", ["20"])[0])
+                except ValueError:
+                    limit = 20
+                self._send_json(HTTPStatus.OK, {"ok": True, "reports": controller.list_reports(limit=limit)})
+                return
+
+            if path == "/api/report":
+                qs = parse_qs(parsed.query)
+                run_id = qs.get("run_id", [None])[0]
+                report = controller.get_report(run_id=run_id)
+                if report is None:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "report_not_found"})
+                    return
+                self._send_json(HTTPStatus.OK, {"ok": True, "report": report})
+                return
+
+            if path.startswith("/api/reports/"):
+                tail = unquote(path[len("/api/reports/"):]).strip("/")
+                if not tail:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "missing_run_id"})
+                    return
+                if tail.endswith("/html"):
+                    run_id = tail[:-5].strip("/")
+                    report = controller.get_report(run_id=run_id)
+                    if report is None:
+                        self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "report_not_found"})
+                        return
+                    html = render_report_html(report, embed_images=True)
+                    self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", html.encode("utf-8"))
+                    return
+                report = controller.get_report(run_id=tail)
+                if report is None:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "report_not_found"})
+                    return
+                self._send_json(HTTPStatus.OK, {"ok": True, "report": report})
+                return
+
+            if path == "/api/capture":
+                qs = parse_qs(parsed.query)
+                raw_target = qs.get("path", [""])[0]
+                resolved = _safe_resolve_capture(raw_target, allowed_capture_roots)
+                if resolved is None or not resolved.is_file():
+                    self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "capture_not_found"})
+                    return
+                mime, _ = mimetypes.guess_type(str(resolved))
+                self._send_bytes(HTTPStatus.OK, mime or "application/octet-stream", resolved.read_bytes())
+                return
+
+            self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "not_found"})
+
+        def do_POST(self) -> None:
+            parsed = urlparse(self.path)
+            path = parsed.path
+            body, err = self._read_json_body()
+            if err is not None:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": err})
+                return
+
+            if path == "/api/preflight":
+                res = controller.preflight(body)
+                self._send_json(res.http_status, res.payload)
+                return
+
+            if path == "/api/start":
+                res = controller.start(body)
+                self._send_json(res.http_status, res.payload)
+                return
+
+            if path == "/api/stop":
+                reason = str((body or {}).get("reason") or "operator_stop")
+                res = controller.stop(reason=reason)
+                self._send_json(res.http_status, res.payload)
+                return
+
+            if path == "/api/reset":
+                res = controller.reset()
+                self._send_json(res.http_status, res.payload)
+                return
+
+            self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "not_found"})
+
+    return ControlRequestHandler
+
+
+class InspectionHttpServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+    def __init__(
+        self,
+        server_address: Tuple[str, int],
+        controller: TaskController,
+        *,
+        ui_html_provider: Optional[Callable[[], str]] = None,
+        quiet: bool = False,
+    ):
+        self.controller = controller
+        handler_cls = build_control_handler(
+            controller,
+            ui_html_provider=ui_html_provider,
+            quiet=quiet,
+        )
+        super().__init__(server_address, handler_cls)

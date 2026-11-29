@@ -4,7 +4,7 @@ import math
 import time
 from copy import deepcopy
 from dataclasses import asdict, is_dataclass
-from typing import Any, Dict, List
+from typing import Any, Callable, Dict, List, Optional
 
 from src.robotclaw.interface import (
     AskHumanResult, EvidenceLevel, EvidenceRecord, IotResult, MoveResult,
@@ -27,10 +27,17 @@ def snapshot(value):
 
 
 class EvidenceAgent:
-    def __init__(self, claw: RobotClawInterface, profile: Dict[str, Any], checklist: List[Dict[str, Any]]):
+    def __init__(
+        self,
+        claw: RobotClawInterface,
+        profile: Dict[str, Any],
+        checklist: List[Dict[str, Any]],
+        should_stop: Optional[Callable[[], bool]] = None,
+    ):
         self.claw = claw
         self.profile = profile
         self.checklist = checklist
+        self.should_stop = should_stop
         self.inspection_strategy = profile.get("inspection_strategy", "evidence")
         if self.inspection_strategy not in ("fixed_glance", "evidence", "belief_pomdp"):
             raise ValueError("Unknown inspection strategy: " + str(self.inspection_strategy))
@@ -40,6 +47,9 @@ class EvidenceAgent:
         self.max_approach_attempts = rules.MAX_APPROACH_ATTEMPTS
         self.evidence_history: List[EvidenceRecord] = []
         self._reset_item()
+
+    def _is_stopped(self) -> bool:
+        return bool(self.should_stop is not None and self.should_stop())
 
     def _reset_item(self):
         self._trace = []
@@ -248,6 +258,9 @@ class EvidenceAgent:
             return False
         approach_normal = False
         while remaining:
+            if self._is_stopped():
+                self._reasons.append("operator_stop_requested")
+                return False
             if self._approach_attempts >= self.max_approach_attempts or self._budget_used >= rules.MAX_EXPLORATION_BUDGET:
                 self._reasons.extend(("approach_limit_reached", "exploration_budget_exhausted"))
                 break
@@ -259,11 +272,17 @@ class EvidenceAgent:
             self._reserve_observation()
             self._approach_attempts += 1
             move = self._call("move_to", target_pose=Pose2D(**view["pose"]), mode=NavigationMode.CAREFUL)
+            if self._is_stopped():
+                self._reasons.append("operator_stop_requested")
+                return False
             if move is None or move.reached is not True or move.error_message:
                 self._reasons.append("approach_unreachable")
                 continue
             is_zoom = "zoom" in view_id
             result = self._zoom(item) if is_zoom else self._observe(item)
+            if self._is_stopped():
+                self._reasons.append("operator_stop_requested")
+                return False
             predicate = rules.zoom_normal if is_zoom else rules.observation_normal
             if result is not None and predicate(result, item, rules.MIN_L1_CONFIDENCE):
                 if rules.minimum_rank(item) <= 1 and not self._visual_conflict(item):
@@ -276,7 +295,7 @@ class EvidenceAgent:
                 approach_normal = True
                 break
 
-        if not approach_normal and self._bbox() is not None and self._reserve_observation():
+        if not self._is_stopped() and not approach_normal and self._bbox() is not None and self._reserve_observation():
             zoom = self._zoom(item)
             if (zoom is not None and rules.zoom_normal(zoom, item, rules.MIN_L1_CONFIDENCE)
                     and rules.minimum_rank(item) <= 1 and not self._visual_conflict(item)):
@@ -330,6 +349,9 @@ class EvidenceAgent:
         supported = []
         unresolved = False
         for source in sources:
+            if self._is_stopped():
+                self._reasons.append("operator_stop_requested")
+                return False
             ok, tag = self._query_cross_source(item, source)
             if ok:
                 supported.append(tag)
@@ -417,6 +439,10 @@ class EvidenceAgent:
             self._finish(item, EvidenceLevel.L3_UNCONFIRMED, 0.0, "最低证据等级缺失或未知，无法确认")
             return
         move = self._call("move_to", target_pose=Pose2D(**item["pose"]), mode=NavigationMode.FAST)
+        if self._is_stopped():
+            self._reasons.append("operator_stop_requested")
+            self._finish(item, EvidenceLevel.L3_UNCONFIRMED, 0.0, "任务被操作员停止，未确认并升级人工")
+            return
         if move is None or move.reached is not True or move.error_message:
             self._reasons.append("initial_navigation_failed")
             self._finish(item, EvidenceLevel.L3_UNCONFIRMED, 0.0, "巡检位不可达，未取得现场观察，升级人工")
@@ -424,6 +450,10 @@ class EvidenceAgent:
 
         self._reserve_observation()
         obs = self._observe(item)
+        if self._is_stopped():
+            self._reasons.append("operator_stop_requested")
+            self._finish(item, EvidenceLevel.L3_UNCONFIRMED, 0.0, "任务被操作员停止，未确认并升级人工")
+            return
         if obs is not None and self.satisfied(obs, item) and self._belief["normal"] >= rules.MIN_VISUAL_CONFIDENCE:
             self._finish(item, EvidenceLevel.L0_GLANCE, self._belief["normal"],
                          "POMDP 在线信念直接越过 L0 门槛，早停结案")
@@ -438,6 +468,9 @@ class EvidenceAgent:
         cost_cfg = (self.algorithm.get("nbv") or {}).get("cost")
 
         while True:
+            if self._is_stopped():
+                self._reasons.append("operator_stop_requested")
+                break
             has_clear_aliasing = any(rules.visual_present_ambiguous(v, item) for v in self._visuals)
             visual_disambiguates = (
                 (item.get("pomdp") or {}).get("visual_disambiguates", True)
@@ -505,6 +538,9 @@ class EvidenceAgent:
                 else:
                     failed_sources = True
 
+            if self._is_stopped():
+                self._reasons.append("operator_stop_requested")
+                break
             if self._visual_conflict(item):
                 self._reasons.append("visual_conflict")
                 break
@@ -540,6 +576,10 @@ class EvidenceAgent:
     def run(self) -> List[EvidenceRecord]:
         self.evidence_history = []
         for item in self.checklist:
+            if self._is_stopped():
+                break
+            if hasattr(self.claw, "set_active_item"):
+                self.claw.set_active_item(item.get("id"))
             self._reset_item()
             if self.inspection_strategy == "belief_pomdp":
                 self._run_pomdp_item(item)
@@ -550,12 +590,20 @@ class EvidenceAgent:
                 self._finish(item, EvidenceLevel.L3_UNCONFIRMED, 0.0, "最低证据等级缺失或未知，无法确认")
                 continue
             move = self._call("move_to", target_pose=Pose2D(**item["pose"]), mode=NavigationMode.FAST)
+            if self._is_stopped():
+                self._reasons.append("operator_stop_requested")
+                self._finish(item, EvidenceLevel.L3_UNCONFIRMED, 0.0, "任务被操作员停止，未取得完整确认，中止后续巡检")
+                break
             if move is None or move.reached is not True or move.error_message:
                 self._reasons.append("initial_navigation_failed")
                 self._finish(item, EvidenceLevel.L3_UNCONFIRMED, 0.0, "巡检位不可达，未取得现场观察，升级人工")
                 continue
             self._reserve_observation()
             obs = self._observe(item)
+            if self._is_stopped():
+                self._reasons.append("operator_stop_requested")
+                self._finish(item, EvidenceLevel.L3_UNCONFIRMED, 0.0, "任务被操作员停止，未完成确认，中止后续巡检")
+                break
             if obs is not None and self.satisfied(obs, item):
                 self._finish(item, EvidenceLevel.L0_GLANCE,
                              self._normal_visual_confidence(item), "视野清晰且状态正常，L0 结案")
@@ -568,4 +616,6 @@ class EvidenceAgent:
                 self._reasons.append("minimum_requires_l3")
             self._finish(item, EvidenceLevel.L3_UNCONFIRMED, 0.0,
                          "证据不足或冲突，未确认并升级人工；" + "; ".join(dict.fromkeys(self._reasons)))
+            if self._is_stopped():
+                break
         return list(self.evidence_history)

@@ -140,6 +140,11 @@ class Ros2Transport(ABC):
     def publish_speed_limit(self, max_linear_mps: float) -> None:
         pass
 
+    def cancel_navigation(self) -> bool:
+        """尝试主动取消进行中的导航目标并下发零速（线程安全）。"""
+        self.publish_cmd_vel(0.0, 0.0)
+        return False
+
     def log_info(self, message: str) -> None:
         pass
 
@@ -175,6 +180,7 @@ class FakeRos2Transport(Ros2Transport):
         self.nav_goals: List[Tuple[Pose2D, float]] = []
         self.cmd_vel_history: List[Tuple[float, float]] = []
         self.speed_limits: List[float] = []
+        self.cancel_calls: int = 0
         self.logs: List[Tuple[str, str]] = []
 
     def is_ready(self) -> bool:
@@ -212,6 +218,11 @@ class FakeRos2Transport(Ros2Transport):
 
     def publish_speed_limit(self, max_linear_mps: float) -> None:
         self.speed_limits.append(float(max_linear_mps))
+
+    def cancel_navigation(self) -> bool:
+        self.cancel_calls += 1
+        self.publish_cmd_vel(0.0, 0.0)
+        return True
 
     def get_latest_pose(self) -> Optional[Pose2D]:
         return self.amcl_pose if self.amcl_pose is not None else self.current_pose
@@ -271,6 +282,8 @@ class RclpyNav2Transport(Ros2Transport):
         self._spin_thread: Optional[threading.Thread] = None
         self._stop_event = threading.Event()
         self._lock = threading.Lock()
+        self._nav_lock = threading.Lock()
+        self._active_goal_handle = None
 
         self._nav_client = None
         self._cmd_vel_pub = None
@@ -568,21 +581,43 @@ class RclpyNav2Transport(Ros2Transport):
         if goal_handle is None or not goal_handle.accepted:
             return False, "nav2_goal_rejected"
 
-        result_future = goal_handle.get_result_async()
-        outcome = self._wait_result_with_safety(result_future, timeout_s=timeout_s, safety_check=safety_check)
-        if outcome != "done":
-            cancel_future = goal_handle.cancel_goal_async()
-            self._wait_future(cancel_future, timeout_s=2.0)
-            self.publish_cmd_vel(0.0, 0.0)
-            if outcome == "timeout":
-                return False, "nav2_navigation_timeout"
-            return False, outcome
+        with self._nav_lock:
+            self._active_goal_handle = goal_handle
+        try:
+            result_future = goal_handle.get_result_async()
+            outcome = self._wait_result_with_safety(result_future, timeout_s=timeout_s, safety_check=safety_check)
+            if outcome != "done":
+                cancel_future = goal_handle.cancel_goal_async()
+                self._wait_future(cancel_future, timeout_s=2.0)
+                self.publish_cmd_vel(0.0, 0.0)
+                if outcome == "timeout":
+                    return False, "nav2_navigation_timeout"
+                return False, outcome
+        finally:
+            with self._nav_lock:
+                if self._active_goal_handle is goal_handle:
+                    self._active_goal_handle = None
 
         wrapped = result_future.result()
         status = getattr(wrapped, "status", None)
         if status == self._GoalStatus.STATUS_SUCCEEDED:
             return True, None
         return False, f"nav2_navigation_failed:status={status}"
+
+    def cancel_navigation(self) -> bool:
+        """从控制面并发线程立即取消当前 Nav2 目标并发布零速。"""
+        cancelled = False
+        with self._nav_lock:
+            goal_handle = self._active_goal_handle
+        if goal_handle is not None and self.is_ready():
+            try:
+                cancel_future = goal_handle.cancel_goal_async()
+                self._wait_future(cancel_future, timeout_s=1.0)
+                cancelled = True
+            except Exception:
+                cancelled = False
+        self.publish_cmd_vel(0.0, 0.0)
+        return cancelled
 
     def _wait_result_with_safety(
         self,

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EviBot 本地主动巡检控制台</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>EviBot 主动取证巡检台</h1>
+      <div class="subline">
+        <span id="robot-id" class="mono">wheeltec-s100plus</span>
+        <span id="state-badge" class="badge state-idle">IDLE</span>
+        <span id="stop-latch-badge" class="badge badge-warn hidden">急停已锁存（需复位）</span>
+      </div>
+    </div>
+
+    <div class="telemetry-pills">
+      <div class="pill">
+        <span class="k">电源电压</span>
+        <span id="battery-val" class="v mono">-- V</span>
+      </div>
+      <div class="pill">
+        <span class="k">当前巡检项</span>
+        <span id="progress-val" class="v mono">--</span>
+      </div>
+      <div class="pill lights">
+        <span id="light-transport" class="dot">底盘/Nav2</span>
+        <span id="light-vision" class="dot">视觉/NPU</span>
+        <span id="light-voice" class="dot">语音/IPC</span>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button id="btn-preflight" class="btn btn-secondary" type="button">启动预检</button>
+      <button id="btn-start" class="btn btn-primary" type="button">启动巡检</button>
+      <button id="btn-reset" class="btn btn-secondary" type="button">复位</button>
+      <button id="btn-stop" class="btn btn-estop" type="button">急停 STOP</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="col-left">
+      <div id="alert-box" class="alert-box hidden"></div>
+
+      <section class="panel">
+        <h2>任务配置（零前端裁决，由统一后端预检）</h2>
+        <div class="form-grid">
+          <label>
+            <span>巡检清单</span>
+            <select id="cfg-checklist"></select>
+          </label>
+          <label>
+            <span>决策策略</span>
+            <select id="cfg-strategy">
+              <option value="evidence">evidence（L0-L3 证据状态机）</option>
+              <option value="belief_pomdp">belief_pomdp（在线信念更新）</option>
+              <option value="fixed_glance">fixed_glance（固定基线对比）</option>
+            </select>
+          </label>
+          <label>
+            <span>模拟 IoT 注入</span>
+            <select id="cfg-iot">
+              <option value="none">none（不启用模拟 IoT）</option>
+              <option value="normal">normal（simulated 正常 5W）</option>
+              <option value="abnormal">abnormal（simulated 异常 850W）</option>
+              <option value="stale">stale（simulated 过期数据）</option>
+              <option value="missing">missing（simulated 缺失）</option>
+              <option value="future">future（simulated 未来时间戳）</option>
+            </select>
+          </label>
+          <label>
+            <span>语音问询接口</span>
+            <select id="cfg-voice">
+              <option value="none">none（关闭语音 IPC）</option>
+              <option value="local_ipc">local_ipc（M260C 本地离线 IPC）</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="item-selector">
+          <div class="item-selector-head">
+            <span>巡检点选择（不选则运行当前清单全部点位）</span>
+            <div>
+              <button id="btn-items-all" class="btn-mini" type="button">全选</button>
+              <button id="btn-items-clear" class="btn-mini" type="button">清空</button>
+            </div>
+          </div>
+          <div id="item-chips" class="chips"></div>
+          <input id="cfg-item-ids" type="text" placeholder="可手动输入逗号分隔 ID，例如 T1,T2,T3,T5">
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>实时位姿与激光净空</h2>
+        <div class="sensor-grid">
+          <div class="kv"><span class="k">位姿 (x, y, yaw)</span><span id="pose-val" class="mono">--</span></div>
+          <div class="kv"><span class="k">前向净空</span><span id="scan-front" class="mono">-- m</span></div>
+          <div class="kv"><span class="k">左侧净空</span><span id="scan-left" class="mono">-- m</span></div>
+          <div class="kv"><span class="k">右侧净空</span><span id="scan-right" class="mono">-- m</span></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>最新取证抓拍</h2>
+        <div id="live-capture-wrap" class="live-capture">
+          <img id="live-capture-img" class="hidden" alt="最新取证抓拍">
+          <div id="live-capture-empty" class="muted">等待巡检取证抓拍图像...</div>
+        </div>
+        <div id="live-capture-meta" class="muted mono capture-meta"></div>
+      </section>
+    </section>
+
+    <section class="col-right">
+      <section class="panel">
+        <div class="report-header">
+          <div>
+            <h2>现场巡检报告与证据回查</h2>
+            <div id="report-provenance" class="muted mono"></div>
+          </div>
+          <div class="report-actions">
+            <select id="run-select"></select>
+            <a id="btn-export-html" class="btn btn-secondary btn-link disabled" href="#" download>导出离线 HTML</a>
+            <a id="btn-export-json" class="btn btn-secondary btn-link disabled" href="#" target="_blank">JSON</a>
+          </div>
+        </div>
+
+        <div class="kpis">
+          <div class="kpi"><div class="k">已检项</div><div id="kpi-total" class="v">0</div></div>
+          <div class="kpi kpi-l0"><div class="k">L0 掠过</div><div id="kpi-l0" class="v">0</div></div>
+          <div class="kpi kpi-l1"><div class="k">L1 抵近</div><div id="kpi-l1" class="v">0</div></div>
+          <div class="kpi kpi-l2"><div class="k">L2 交叉</div><div id="kpi-l2" class="v">0</div></div>
+          <div class="kpi kpi-l3"><div class="k">L3 未确认</div><div id="kpi-l3" class="v">0</div></div>
+          <div class="kpi kpi-sim"><div class="k">模拟 IoT 项</div><div id="kpi-sim" class="v">0</div></div>
+        </div>
+
+        <div id="records-container" class="records-list">
+          <div class="muted">尚无巡检报告记录，点击“启动巡检”或选择历史运行记录查看。</div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <div id="img-modal" class="modal hidden" role="dialog" aria-label="图片大图预览">
+    <div class="modal-inner">
+      <button id="modal-close" class="btn btn-secondary" type="button">关闭</button>
+      <img id="modal-img" alt="抓拍大图">
+      <div id="modal-caption" class="mono muted"></div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
