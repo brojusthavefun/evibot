@@ -146,3 +146,53 @@ def test_pomdp_actions_use_bayes_consistent_channels():
     assert by_id["zoom_in"]["information_gain"] == 0.0
     assert by_id["ask_human_voice"]["information_gain"] > 0.0
     assert ranked[0]["action_id"] == "ask_human_voice"
+
+
+def test_pomdp_t4_declined_help_confirms_but_help_request_is_an_abnormal_clue():
+    """L3 means 'could not confirm normal -> hand to human', not 'danger'. Whether there is an
+    abnormal clue is a separate bit carried by reason codes / details.abnormal_clues."""
+    dorm = {item["id"]: item for item in _load_checklist("checklist_dorm.yaml")}
+    t4 = dorm["T4"]
+    lying = lambda: ObserveResult([DetectionItem("person_lying", 0.92, [0.2, 0.2, 0.7, 0.7])], {}, 0.04)
+
+    # Awake person declines help -> L2, and the conclusion quotes what was actually said
+    claw_declined = MockRobotClaw()
+    claw_declined.preset_observes["person_lying"] = lying()
+    claw_declined.preset_humans["请问现场有异常情况吗？"] = AskHumanResult("不需要帮助", 0.85, False, 1.4)
+    rec_declined = EvidenceAgent(claw_declined, {"inspection_strategy": "belief_pomdp"}, [t4]).run()[0]
+    assert rec_declined.level == EvidenceLevel.L2_CROSS
+    assert [e["tool"] for e in rec_declined.details["trace"]] == ["move_to", "observe", "ask_human"]
+    assert "人员应答「不需要帮助」" in rec_declined.reason
+    assert rec_declined.details["abnormal_clues"] == []
+
+    # Awake person asks for help -> still L3, but flagged as an abnormal clue with belief pulled to hazard
+    claw_help = MockRobotClaw()
+    claw_help.preset_observes["person_lying"] = lying()
+    claw_help.preset_humans["请问现场有异常情况吗？"] = AskHumanResult("需要帮助", 0.0, False, 1.4)
+    rec_help = EvidenceAgent(claw_help, {"inspection_strategy": "belief_pomdp"}, [t4]).run()[0]
+    assert rec_help.level == EvidenceLevel.L3_UNCONFIRMED
+    assert "human_requests_help" in rec_help.details["reason_codes"]
+    assert "human_unavailable_or_uncertain" not in rec_help.details["reason_codes"]
+    assert rec_help.details["abnormal_clues"] == ["human_requests_help"]
+    assert rec_help.reason.startswith("发现异常线索（human_requests_help），升级人工处置")
+    assert rec_help.details["belief"]["hazard"] >= 0.90
+
+    # Silence stays plain 'unconfirmed': no abnormal clue, no misleading 'danger'
+    claw_silent = MockRobotClaw()
+    claw_silent.preset_observes["person_lying"] = lying()
+    claw_silent.preset_humans["请问现场有异常情况吗？"] = AskHumanResult(None, 0.0, True, 5.0)
+    rec_silent = EvidenceAgent(claw_silent, {"inspection_strategy": "belief_pomdp"}, [t4]).run()[0]
+    assert rec_silent.level == EvidenceLevel.L3_UNCONFIRMED
+    assert rec_silent.details["reason_codes"].count("human_no_response") == 1
+    assert rec_silent.details["abnormal_clues"] == []
+    assert rec_silent.reason.startswith("POMDP 信念未达安全门槛，显式未确认并升级人工")
+
+    # Visual analogue under the evidence strategy: a confident floor_obstacle is an abnormal clue too
+    claw_hazard = MockRobotClaw()
+    claw_hazard.preset_observes["floor_obstacles"] = ObserveResult(
+        [DetectionItem("floor_obstacle", 0.94, [0.2, 0.2, 0.6, 0.6])], {"status": "anomaly_detected"}, 0.03
+    )
+    rec_hazard = EvidenceAgent(claw_hazard, {"inspection_strategy": "evidence"}, [dorm["T1"]]).run()[0]
+    assert rec_hazard.level == EvidenceLevel.L3_UNCONFIRMED
+    assert rec_hazard.details["abnormal_clues"] == ["visual_conflict"]
+    assert rec_hazard.reason.startswith("发现异常线索（visual_conflict），升级人工处置")

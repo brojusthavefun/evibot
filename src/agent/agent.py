@@ -65,6 +65,7 @@ class EvidenceAgent:
         self._belief_trajectory = []
         self._fusion_result = None
         self._current_pose = None
+        self._last_human_answer = None
 
     def _record_belief(self, source: str, likelihood: Dict[str, float]) -> None:
         prior = dict(self._belief)
@@ -86,6 +87,13 @@ class EvidenceAgent:
             return False
         self._budget_used += 1
         return True
+
+    def _voice_answer_suffix(self) -> str:
+        """L2 结论文案附上人员原话：报告里直接看到"清醒应答并拒绝帮助"的依据，而不是笼统的"人员正常"。"""
+        answer = self._last_human_answer
+        if not isinstance(answer, str) or not answer.strip():
+            return ""
+        return "，人员应答「" + answer.strip() + "」"
 
     def _call(self, tool, **kwargs):
         event = {"step": len(self._trace) + 1, "tool": tool,
@@ -120,7 +128,10 @@ class EvidenceAgent:
                        if event["tool"] in ("observe", "zoom_in", "query_iot", "ask_human")))
         if not sources:
             sources = list(dict.fromkeys(event["tool"] for event in self._trace))
-        details = {"trace": snapshot(self._trace), "reason_codes": list(dict.fromkeys(self._reasons)),
+        reason_codes = list(dict.fromkeys(self._reasons))
+        details = {"trace": snapshot(self._trace), "reason_codes": reason_codes,
+                   # 异常线索与"未确认"正交：等级不变，但线索单独列出，供 UI/报告分开呈现
+                   "abnormal_clues": rules.abnormal_clues(reason_codes),
                    "approach_attempts": self._approach_attempts,
                    "tool_calls": len(self._trace), "min_level": item.get("min_level"),
                    "algorithm_version": rules.ALGORITHM_VERSION,
@@ -331,11 +342,10 @@ class EvidenceAgent:
             result = self._call("ask_human", question=question, timeout_s=5.0)
             self._record_belief("ask_human", fusion.human_observation_likelihood(result))
             if not is_l3_item and result is not None and rules.human_normal(result):
+                self._last_human_answer = result.answer
                 return True, "ask_human_voice"
-            if result is None or not rules.human_usable(result):
-                self._reasons.append("human_unavailable_or_uncertain")
-            else:
-                self._reasons.append("human_semantics_rule_missing")
+            # 区分"异常线索"（human_requests_help / human_reports_abnormal）与"未确认"（no_response / uncertain）
+            self._reasons.append(rules.human_reason_code(result))
             return False, None
         self._reasons.append("cross_rule_missing:" + source)
         return False, None
@@ -394,7 +404,8 @@ class EvidenceAgent:
                         item,
                         EvidenceLevel.L2_CROSS,
                         confidence,
-                        "视觉正常证据与多模态规则交叉核验一致（rule_cross 未做概率融合: " + ", ".join(supported) + "）",
+                        "视觉正常证据与多模态规则交叉核验一致（rule_cross 未做概率融合: " + ", ".join(supported) + "）"
+                        + self._voice_answer_suffix(),
                     )
                     return True
                 if fusion_mode != "ds":
@@ -564,14 +575,17 @@ class EvidenceAgent:
                     and supported_sources and visual_gate_ok
                     and self._belief["normal"] >= rules.MIN_L2_CONFIDENCE):
                 self._finish(item, EvidenceLevel.L2_CROSS, self._belief["normal"],
-                             "POMDP 多模态在线信念更新越过 L2 门槛（" + ", ".join(supported_sources) + "）")
+                             "POMDP 多模态在线信念更新越过 L2 门槛（" + ", ".join(supported_sources) + "）"
+                             + self._voice_answer_suffix())
                 return
 
         if rank == 3:
             self._reasons.append("minimum_requires_l3")
+        if self._visual_conflict(item):
+            self._reasons.append("visual_conflict")
         self._finish(item, EvidenceLevel.L3_UNCONFIRMED, 0.0,
-                     "POMDP 信念未达安全门槛或存在冲突，显式未确认并升级人工；"
-                     + "; ".join(dict.fromkeys(self._reasons)))
+                     rules.l3_headline(self._reasons, default="POMDP 信念未达安全门槛，显式未确认并升级人工")
+                     + "；" + "; ".join(dict.fromkeys(self._reasons)))
 
     def run(self) -> List[EvidenceRecord]:
         self.evidence_history = []
@@ -614,8 +628,10 @@ class EvidenceAgent:
                 continue
             if rules.minimum_rank(item) == 3:
                 self._reasons.append("minimum_requires_l3")
+            if self._visual_conflict(item):
+                self._reasons.append("visual_conflict")
             self._finish(item, EvidenceLevel.L3_UNCONFIRMED, 0.0,
-                         "证据不足或冲突，未确认并升级人工；" + "; ".join(dict.fromkeys(self._reasons)))
+                         rules.l3_headline(self._reasons) + "；" + "; ".join(dict.fromkeys(self._reasons)))
             if self._is_stopped():
                 break
         return list(self.evidence_history)

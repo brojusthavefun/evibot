@@ -10,7 +10,7 @@ from scripts.verify_ros2_nav2 import build_parser, build_simulated_iot_backend, 
 from src.agent import rules
 from src.agent.agent import EvidenceAgent
 from src.robotclaw.backends import InMemoryIotBackend, RgbdFrame, VisionOutput
-from src.robotclaw.interface import DetectionItem, EvidenceLevel, Pose2D
+from src.robotclaw.interface import AskHumanResult, DetectionItem, EvidenceLevel, Pose2D
 from src.robotclaw.rknn_vision import RknnVisionBackend, build_vision_output
 from src.robotclaw.ros2_claw import CACHED_INQUIRY_QUESTION, Ros2RobotClaw, VoiceInquiryAudioBackend
 from src.robotclaw.ros2_transport import FakeRos2Transport
@@ -60,7 +60,8 @@ def test_voice_inquiry_audio_backend_semantics_and_safety_boundaries():
     unconf = VoiceInquiryAudioBackend(UnconfiguredVoiceInquiryPort())
     assert unconf.is_ready() is False
 
-    # 1. "不需要帮助" (declined_help without explicit normal/safe phrasing) must NOT pass human_normal
+    # 1. "不需要帮助" (declined_help): since 2026-11-30 an awake person who declines help is valid
+    #    cross evidence (the T4 hazard is lying unresponsive), so it passes human_normal with the floor confidence.
     port_declined_only = _FakeVoicePort(
         lambda req: InspectionVoiceResult(
             req.request_id, req.item_id, "answered", human_transcript="不需要帮助", help_state="declined_help"
@@ -77,12 +78,15 @@ def test_voice_inquiry_audio_backend_semantics_and_safety_boundaries():
     assert no_resp is False and err is None and ans == "不需要帮助" and conf >= 0.80
     assert rules.human_normal(
         Ros2RobotClaw(transport=FakeRos2Transport(), audio_backend=b_declined).ask_human("test")
-    ) is False
+    ) is True
+    assert rules.human_answer_category(
+        Ros2RobotClaw(transport=FakeRos2Transport(), audio_backend=b_declined).ask_human("test")
+    ) == "normal"
     assert port_declined_only.requests[0].question == "您好，请问需要帮助吗？请在提示音后回答。"
     assert port_declined_only.requests[0].timeout_s == pytest.approx(30.0)
     assert port_declined_only.requests[0].item_id == "T4"
 
-    # 2. needs_help must keep confidence=0.0 so human_usable & human_normal are False
+    # 2. needs_help keeps confidence=0.0 so human_normal is False; it is surfaced as an abnormal clue instead
     port_help = _FakeVoicePort(
         lambda req: InspectionVoiceResult(
             req.request_id, req.item_id, "answered", human_transcript="我需要帮助，我没事", help_state="needs_help"
@@ -91,6 +95,10 @@ def test_voice_inquiry_audio_backend_semantics_and_safety_boundaries():
     b_help = VoiceInquiryAudioBackend(port_help)
     ans, conf, no_resp, err = b_help.listen(10.0)
     assert ans == "我需要帮助，我没事" and conf == 0.0 and no_resp is False and err is None
+    help_result = AskHumanResult(answer=ans, confidence=conf, no_response=no_resp, error_message=err)
+    # the positive word "我没事" must not rescue an explicit help request
+    assert rules.human_normal(help_result) is False
+    assert rules.human_reason_code(help_result) == "human_requests_help"
 
     # 3. uncertain / no_response / busy / error must never confirm normal
     for status, transcript in (
@@ -410,5 +418,7 @@ def test_verify_g3_static_suites_offline(tmp_path):
     )
     assert len(checks_voice) == 1
     assert checks_voice[0]["detail"]["status"] == "answered"
-    assert checks_voice[0]["detail"]["rules_human_normal"] is False
+    # awake person declining help passes the semantic rule, but the visual side (person not detected)
+    # is not ready, so the item still lands on L3 (L2 needs both visual presence and the cross source)
+    assert checks_voice[0]["detail"]["rules_human_normal"] is True
     assert checks_voice[0]["detail"]["resulting_level"] == EvidenceLevel.L3_UNCONFIRMED.value

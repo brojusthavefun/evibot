@@ -153,6 +153,9 @@ def iot_observation_likelihood(result, item, source):
 def human_observation_likelihood(result):
     """Map AskHumanResult speech inquiry into likelihoods (silence stays cautious)."""
     if result is None or result.error_message or result.no_response or not rules.human_usable(result):
+        if rules.human_answer_category(result) in ("requests_help", "reports_abnormal"):
+            # 人明确求助 / 报告异常：有原话、不依赖置信度分数，信念应强烈偏向 hazard，不能当成沉默
+            return {"normal": 0.05, "hazard": 0.95}
         return {"normal": 0.40, "hazard": 0.60}
     if rules.human_normal(result):
         # Match T4 prior_normal=0.40 -> 0.40*0.95 / (0.40*0.95 + 0.60*0.05) = 0.927 >= 0.92
