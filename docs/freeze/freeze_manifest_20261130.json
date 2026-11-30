@@ -1,17 +1,17 @@
 {
   "schema_version": "evibot_freeze_manifest_v1",
   "tag": "20261130",
-  "generated_at": "2026-11-30T22:40:40+08:00",
+  "generated_at": "2026-11-30T22:46:00+08:00",
   "generator": "scripts/freeze_manifest.py",
   "git": {
-    "commit": "dcd26db71fbd6aebec4054a21e1049461644d8a2",
-    "short": "dcd26db",
+    "commit": "636d3dc14793bbfa6c26236f0f9f5603a6a13922",
+    "short": "636d3dc",
     "branch": "main",
-    "subject": "fix(ops): keep demo stop latch reachable with KillMode=mixed",
+    "subject": "fix(ops): refuse a second bringup when a manual stack is running",
     "dirty_tracked": false,
     "dirty_tracked_files": [],
-    "remote_origin_main": "9d42277",
-    "commits_ahead_of_origin": 56
+    "remote_origin_main": "3a9078e",
+    "commits_ahead_of_origin": 1
   },
   "host": {
     "platform": "Windows-10-10.0.26200-SP0",
@@ -320,7 +320,7 @@
     "独立测试集 AP50 低于 0.60 的类别：power_off=0.332、power_on=0.497",
     "离线 ASR/语音控制器（audio_debug/）不在仓库内，G5 离线语音需车端单独冻结",
     "整机开机自启未覆盖 ROS/底盘/Nav2/控制后端（车端重启后仅 evibot-voice.service 自启）",
-    "本地提交领先 origin/main 56 个提交（尚未推送），远端暂无该基线备份"
+    "本地提交领先 origin/main 1 个提交（尚未推送），远端暂无该基线备份"
   ],
   "dependencies": {
     "status": "captured",
