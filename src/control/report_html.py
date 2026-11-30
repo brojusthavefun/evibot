@@ -4,6 +4,7 @@ import base64
 from html import escape
 from pathlib import Path
 import time
+from urllib.parse import urlencode
 from typing import Any, Dict, List, Optional
 
 
@@ -36,7 +37,7 @@ def _img_src(rgb_path: Optional[str], *, embed_images: bool) -> Optional[str]:
                 return f"data:{mime};base64,{b64}"
         except OSError:
             pass
-    return f"/api/capture?path={escape(rgb_path)}"
+    return escape('/api/capture?' + urlencode({'path': rgb_path}), quote=True)
 
 
 def _render_captures(details: Dict[str, Any], *, embed_images: bool) -> str:
@@ -80,8 +81,9 @@ def _render_iot(details: Dict[str, Any]) -> str:
     for q in queries:
         if not isinstance(q, dict):
             continue
-        sim_badge = '<span class="tag tag-sim">SIMULATED 模拟</span>' if q.get("simulated") else '<span class="tag">IoT</span>'
-        stale_badge = '<span class="tag tag-warn">STALE 过期</span>' if q.get("stale") else '<span class="tag tag-ok">FRESH</span>'
+        sim_badge = '<span class="tag tag-sim">SIMULATED 模拟</span>' if q.get("simulated") is True else ('<span class="tag">非模拟IoT（来源声明）</span>' if q.get("simulated") is False else '<span class="tag tag-warn">IoT来源未标注</span>')
+        invalid = q.get("error_message") or q.get("value") is None
+        stale_badge = '<span class="tag tag-warn">STALE 过期</span>' if q.get("stale") else ('<span class="tag tag-warn">无有效读数</span>' if invalid else ('<span class="tag tag-ok">FRESH</span>' if q.get("stale") is False else '<span class="tag tag-warn">时效未核验</span>'))
         dev = escape(f"{q.get('device_id', '--')}.{q.get('metric', '--')}")
         val = escape(str(q.get("value")))
         err = f" ({escape(str(q.get('error_message')))})" if q.get("error_message") else ""
@@ -93,14 +95,27 @@ def _render_voice(details: Dict[str, Any]) -> str:
     voice = details.get("voice_inquiry")
     if not isinstance(voice, dict) or not voice:
         return ""
-    question = escape(str(voice.get("prompt") or voice.get("question") or "--"))
-    answer = escape(str(voice.get("transcript") or voice.get("answer") or "（无应答/超时）"))
+    question = escape(str(voice.get("dispatched_question") or voice.get("requested_question") or voice.get("prompt") or voice.get("question") or "--"))
+    # Never substitute a generated answer for the adapter's human input.
+    answer = escape(str(voice.get("human_transcript") or "（未取得可核验的人声转写）"))
     status = escape(str(voice.get("status") or ("no_response" if voice.get("no_response") else "answered")))
     audio_file = voice.get("audio_path") or voice.get("wav_path")
     audio_str = f" | 录音: <code>{escape(str(audio_file))}</code>" if audio_file else ""
+    help_state = escape(str(voice.get("help_state") or "unknown"))
+    confidence = voice.get("transcript_confidence")
+    confidence_str = escape(str(confidence)) if confidence is not None else "未提供（未校准）"
+    scene = voice.get("scene") or {}
+    binding = " | ".join(f"{k}: {escape(str(v))}" for k, v in {
+        "request_id": voice.get("request_id"), "item_id": voice.get("item_id"),
+        "capture_id": scene.get("capture_id"), "image_sha256": scene.get("image_sha256"),
+        "audio_sha256": voice.get("audio_sha256"), "record_path": voice.get("record_path"),
+        "error_code": voice.get("error_code"),
+    }.items() if v is not None)
     return (
         '<div class="subblock"><b>语音问询记录：</b>'
         f'<div>状态: <span class="tag">{status}</span> | 播报: "{question}" | 收音回答: "<b>{answer}</b>"{audio_str}</div>'
+        f'<div>帮助意图: {help_state} | 转写置信度: {confidence_str}；拒绝帮助不等同现场安全。</div>'
+        f'<div class="muted">{binding}</div>'
         "</div>"
     )
 
@@ -154,9 +169,10 @@ def render_report_html(report: Dict[str, Any], *, embed_images: bool = True) -> 
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>EviBot 巡检报告 - {run_id}</title>
   <style>
-    body {{ font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; margin: 24px; color: #1f2937; background: #f8fafc; }}
+    body {{ font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 16px; margin: 24px; color: #1f2937; background: #f8fafc; }}
     .wrap {{ max-width: 1080px; margin: 0 auto; }}
     .card {{ background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 16px 20px; margin-bottom: 16px; }}
     h1 {{ margin: 0 0 8px 0; font-size: 22px; }}
@@ -166,12 +182,12 @@ def render_report_html(report: Dict[str, Any], *, embed_images: bool = True) -> 
     .record {{ background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 16px; margin-bottom: 14px; }}
     .record-head {{ display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }}
     .record-head h3 {{ margin: 0; font-size: 18px; }}
-    .badge {{ padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #fff; }}
+    .badge {{ padding: 3px 10px; border-radius: 999px; font-size: 14px; font-weight: 700; color: #fff; }}
     .badge-l0 {{ background: #16a34a; }}
     .badge-l1 {{ background: #0284c7; }}
     .badge-l2 {{ background: #7c3aed; }}
     .badge-l3 {{ background: #dc2626; }}
-    .tag {{ display: inline-block; background: #e2e8f0; color: #0f172a; padding: 2px 7px; border-radius: 5px; font-size: 12px; margin-right: 4px; }}
+    .tag {{ display: inline-block; background: #e2e8f0; color: #0f172a; padding: 2px 7px; border-radius: 5px; font-size: 14px; margin-right: 4px; }}
     .tag-sim {{ background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; font-weight: 700; }}
     .tag-ok {{ background: #dcfce7; color: #166534; }}
     .tag-warn {{ background: #fee2e2; color: #991b1b; }}
@@ -179,8 +195,9 @@ def render_report_html(report: Dict[str, Any], *, embed_images: bool = True) -> 
     .cap-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 10px; }}
     .cap-card {{ border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; background: #f8fafc; }}
     .cap-card img {{ width: 100%; height: 165px; object-fit: cover; display: block; }}
-    .cap-meta {{ padding: 8px; font-size: 12px; color: #334155; }}
-    .muted {{ color: #64748b; font-size: 13px; }}
+    .cap-meta {{ padding: 8px; font-size: 14px; color: #334155; }}
+    .muted {{ color: #64748b; font-size: 14px; }}
+    .subblock, .muted {{ overflow-wrap: anywhere; }}
     code {{ background: #f1f5f9; padding: 2px 5px; border-radius: 4px; }}
   </style>
 </head>
@@ -188,6 +205,7 @@ def render_report_html(report: Dict[str, Any], *, embed_images: bool = True) -> 
   <div class="wrap">
     <div class="card">
       <h1>EviBot 证据驱动主动巡检报告</h1>
+      <p><b>运行模式未核验：请结合本轮启动日志核对模拟/实机来源；本报告不单独证明实机验收通过。</b></p>
       <div class="muted">
         运行 ID: <code>{run_id}</code> | 状态: <b>{status}</b> | 策略: <b>{strategy}</b> |
         开始: {_fmt_time(report.get("started_at"))} | 耗时: {escape(str(report.get("duration_s", "--")))}s
@@ -206,7 +224,7 @@ def render_report_html(report: Dict[str, Any], *, embed_images: bool = True) -> 
         地图: <code>{escape(str(report.get("map_path") or "--"))}</code> |
         模型: <code>{escape(str(prov.get("model_path") or "--"))}</code> |
         IoT 来源: <code>{escape(str(prov.get("iot_source") or "--"))}</code> |
-        语音: <code>{escape(str(prov.get("voice_port") or "--"))}</code> |
+        语音: <code>{escape(str(prov.get("voice_port") or "--"))}</code>（本地 IPC 不代表离线 ASR；云识别需联网） |
         Git: <code>{escape(str(prov.get("git_commit") or "--"))}</code>
       </div>
     </div>

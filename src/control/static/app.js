@@ -10,7 +10,22 @@
     lastReportRunId: null,
     lastStatusState: null,
     lastAlertMsg: null,
+    activeRunId: null,
+    reportRequest: 0,
+    starting: false,
+    online: false,
+    stopVersion: 0,
+    stopLatched: false,
   };
+  const declaredMode = new URLSearchParams(globalThis.location ? globalThis.location.search : "").get("demo_mode");
+  el("source-mode").textContent = declaredMode === "simulated"
+    ? "SIMULATED · 启动器声明为模拟演示；电压、导航和视觉数据不属于实机验收"
+    : declaredMode === "real_cloud"
+      ? "启动器声明为真机云语音配置；硬件与收音验收仍须单独核对"
+      : "运行模式未核验；请与启动日志核对，当前数值不构成实机验收";
+  const simulatedCaptureNotice = declaredMode === "simulated" ? "模拟占位图，非相机实拍" : "";
+  el("live-capture-source").textContent = simulatedCaptureNotice;
+  el("live-capture-source").classList.toggle("hidden", !simulatedCaptureNotice);
 
   function clearChildren(node) {
     while (node.firstChild) node.removeChild(node.firstChild);
@@ -50,19 +65,29 @@
   }
 
   async function apiJson(url, method, payload) {
-    const opts = { method: method || "GET", headers: {} };
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    const opts = { method: method || "GET", headers: {}, signal: controller.signal };
     if (payload !== undefined) {
       opts.headers["Content-Type"] = "application/json";
       opts.body = JSON.stringify(payload);
     }
-    const resp = await fetch(url, opts);
-    let data = {};
     try {
-      data = await resp.json();
-    } catch (_err) {
-      data = {};
+      const resp = await fetch(url, opts);
+      const data = await resp.json();
+      return { status: resp.status, data };
+    } finally { clearTimeout(timeout); }
+  }
+
+  async function action(button, label, fn) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try { await fn(); }
+    catch (err) { showAlert(`${label}未确认：${err.name === "AbortError" ? "请求超时" : "连接或响应失败"}。未自动重试，请核对后台状态。`, false); }
+    finally {
+      button.disabled = button.id === "btn-start" && (!state.online || state.starting
+        || state.stopLatched || ["running", "stopping"].includes(state.lastStatusState));
     }
-    return { status: resp.status, data };
   }
 
   function buildStartPayload() {
@@ -172,18 +197,40 @@
     const empty = el("live-capture-empty");
     const meta = el("live-capture-meta");
     if (!cap || !cap.rgb_path) {
+      img.onload = img.onerror = img.onclick = null;
       img.classList.add("hidden");
       empty.classList.remove("hidden");
+      empty.textContent = "等待巡检取证抓拍图像...";
       meta.textContent = "";
+      img.removeAttribute("src");
+      delete img.dataset.path;
+      delete img.dataset.captureId;
+      delete img.dataset.failed;
       return;
     }
     const url = `/api/capture?path=${encodeURIComponent(cap.rgb_path)}`;
-    if (img.dataset.path !== cap.rgb_path) {
-      img.src = url;
+    const captureId = cap.capture_id || "";
+    if (img.dataset.path !== cap.rgb_path || img.dataset.captureId !== captureId) {
       img.dataset.path = cap.rgb_path;
+      img.dataset.captureId = captureId;
+      delete img.dataset.failed;
+      img.onload = () => {
+        if (img.dataset.path !== cap.rgb_path || img.dataset.captureId !== captureId) return;
+        delete img.dataset.failed;
+        img.classList.remove("hidden");
+        empty.classList.add("hidden");
+      };
+      img.onerror = () => {
+        if (img.dataset.path !== cap.rgb_path || img.dataset.captureId !== captureId) return;
+        img.dataset.failed = "true";
+        img.classList.add("hidden");
+        empty.textContent = "图片加载失败；请核对图片文件与访问路径。";
+        empty.classList.remove("hidden");
+      };
+      img.src = url;
     }
-    img.classList.remove("hidden");
-    empty.classList.add("hidden");
+    img.classList.toggle("hidden", img.dataset.failed === "true");
+    empty.classList.toggle("hidden", img.dataset.failed !== "true");
     img.onclick = () => openModal(url, cap.capture_id || cap.rgb_path);
     const skewMs = typeof cap.rgbd_skew_s === "number" ? `${(cap.rgbd_skew_s * 1000).toFixed(1)}ms` : "--";
     const dist = typeof cap.depth_min_m === "number" ? `${cap.depth_min_m.toFixed(2)}m` : "--";
@@ -211,6 +258,8 @@
       el("kpi-l2").textContent = "0";
       el("kpi-l3").textContent = "0";
       el("kpi-sim").textContent = "0";
+      htmlLink.removeAttribute("href");
+      jsonLink.removeAttribute("href");
       htmlLink.classList.add("disabled");
       jsonLink.classList.add("disabled");
       clearChildren(container);
@@ -295,8 +344,10 @@
       if (iotQueries.length) {
         const iotRow = document.createElement("div");
         for (const q of iotQueries) {
-          iotRow.appendChild(makeTag(q.simulated ? "SIMULATED 模拟IoT" : "真实IoT", q.simulated ? "tag-sim" : ""));
-          iotRow.appendChild(makeTag(q.stale ? "STALE 过期" : "FRESH", q.stale ? "tag-warn" : "tag-ok"));
+          iotRow.appendChild(makeTag(q.simulated === true ? "SIMULATED 模拟IoT" : (q.simulated === false ? "非模拟IoT（来源声明）" : "IoT来源未标注"), q.simulated === true ? "tag-sim" : ""));
+          const invalid = Boolean(q.error_message) || q.value == null;
+          iotRow.appendChild(makeTag(q.stale ? "STALE 过期" : (invalid ? "无有效读数" : (q.stale === false ? "FRESH" : "时效未核验")), q.stale || invalid || q.stale !== false ? "tag-warn" : "tag-ok"));
+          if (q.error_message) iotRow.appendChild(makeTag(q.error_message, "tag-warn"));
           iotRow.appendChild(makeTag(`${q.device_id}.${q.metric}=${q.value}`));
         }
         card.appendChild(iotRow);
@@ -305,10 +356,24 @@
       const voice = details.voice_inquiry;
       if (voice && typeof voice === "object") {
         const vRow = document.createElement("div");
-        const ans = voice.transcript || voice.answer || "（无应答/超时）";
+        const ans = voice.human_transcript || "（未取得可核验的人声转写）";
         vRow.appendChild(makeTag(`语音[${voice.status || "--"}]`));
-        vRow.appendChild(makeTag(`问: ${voice.prompt || voice.question || "--"}`));
+        vRow.appendChild(makeTag(`问: ${voice.dispatched_question || voice.requested_question || voice.prompt || voice.question || "--"}`));
         vRow.appendChild(makeTag(`答: ${ans}`));
+        vRow.appendChild(makeTag(`帮助意图: ${voice.help_state || "unknown"}`));
+        vRow.appendChild(makeTag(`转写置信度: ${voice.transcript_confidence ?? "未提供（未校准）"}`));
+        const note = document.createElement("div");
+        note.className = "muted";
+        note.textContent = "拒绝帮助不等同现场安全；帮助意图仅作路由提示。";
+        vRow.appendChild(note);
+        const binding = document.createElement("div");
+        binding.className = "muted mono";
+        const scene = voice.scene || {};
+        binding.textContent = Object.entries({request_id: voice.request_id, item_id: voice.item_id,
+          capture_id: scene.capture_id, image_sha256: scene.image_sha256, audio_sha256: voice.audio_sha256,
+          record_path: voice.record_path, error_code: voice.error_code}).filter(([,v]) => v != null)
+          .map(([k,v]) => `${k}: ${v}`).join(" | ");
+        vRow.appendChild(binding);
         card.appendChild(vRow);
       }
 
@@ -322,12 +387,28 @@
           if (!cap || !cap.rgb_path) continue;
           const box = document.createElement("div");
           box.className = "thumb";
+          if (simulatedCaptureNotice) {
+            const notice = document.createElement("div");
+            notice.className = "capture-source";
+            notice.textContent = simulatedCaptureNotice;
+            box.appendChild(notice);
+          }
           const img = document.createElement("img");
           const url = `/api/capture?path=${encodeURIComponent(cap.rgb_path)}`;
-          img.src = url;
           img.alt = cap.capture_id || "capture";
+          const error = document.createElement("div");
+          error.className = "capture-load-error";
+          error.classList.add("hidden");
+          error.setAttribute("role", "status");
+          error.textContent = "图片加载失败；请核对图片文件与访问路径。";
+          img.addEventListener("error", () => {
+            img.classList.add("hidden");
+            error.classList.remove("hidden");
+          });
           img.addEventListener("click", () => openModal(url, cap.capture_id || cap.rgb_path));
+          img.src = url;
           box.appendChild(img);
+          box.appendChild(error);
           const cm = document.createElement("div");
           cm.className = "thumb-meta mono";
           const dm = typeof cap.depth_min_m === "number" ? `${cap.depth_min_m.toFixed(2)}m` : "--";
@@ -360,6 +441,14 @@
 
   function renderStatus(st) {
     const active = st.active_run || null;
+    state.activeRunId = active ? active.run_id : null;
+    state.online = true;
+    state.stopLatched = Boolean(st.stop_latched);
+    el("control-connection").textContent = "控制后端在线";
+    const voiceMode = (st.default_config || {}).voice_port;
+    el("voice-mode").textContent = voiceMode === "local_ipc"
+      ? `云识别需联网 · IPC ${st.voice_ready ? "就绪" : "未就绪"}；收音待现场验证`
+      : "语音未启用 · 当前未验证收音/云请求";
     const robotEl = el("robot-id");
     robotEl.textContent = (active && active.run_id) ? `run: ${active.run_id}` : "wheeltec-s100plus";
 
@@ -371,7 +460,7 @@
 
     const bat = st.battery || {};
     const batVal = el("battery-val");
-    batVal.textContent = typeof bat.voltage_v === "number" ? `${bat.voltage_v.toFixed(2)} V` : "-- V";
+    batVal.textContent = typeof bat.voltage_v === "number" ? `${bat.voltage_v.toFixed(2)} V${declaredMode === "simulated" ? "（模拟）" : "（来源待核验）"}` : "-- V";
     batVal.parentElement.classList.toggle("warn", Boolean(bat.low_voltage));
 
     if (active) {
@@ -386,7 +475,7 @@
     el("light-voice").classList.toggle("ready", Boolean(st.voice_ready));
 
     const busy = st.state === "running" || st.state === "stopping";
-    el("btn-start").disabled = busy || Boolean(st.stop_latched);
+    el("btn-start").disabled = state.starting || busy || Boolean(st.stop_latched);
     el("btn-reset").disabled = st.state === "running";
 
     const pose = st.pose;
@@ -414,66 +503,92 @@
 
   async function refreshReport() {
     const runId = state.pinnedRunId;
+    const activeId = state.activeRunId;
+    const request = ++state.reportRequest;
     const url = runId ? `/api/reports/${encodeURIComponent(runId)}` : "/api/report";
-    const { status, data } = await apiJson(url, "GET");
-    if (status === 200 && data.report) {
-      renderReport(data.report);
-    } else if (!runId) {
-      renderReport(null);
+    try {
+      const { status, data } = await apiJson(url, "GET");
+      if (request !== state.reportRequest || runId !== state.pinnedRunId || activeId !== state.activeRunId) return;
+      if (status === 200 && data.ok && data.report && (!activeId || runId || data.report.run_id === activeId)) {
+        renderReport(data.report);
+      } else {
+        renderReport(null);
+        el("report-provenance").textContent = status === 404 ? (runId ? "所选报告不存在" : "尚无报告") : "本轮报告尚不可用";
+      }
+    } catch (err) {
+      if (request === state.reportRequest) {
+        renderReport(null);
+        el("report-provenance").textContent = "报告获取失败；未显示旧轮结果";
+      }
     }
   }
 
   async function pollOnce() {
     try {
       const { status, data } = await apiJson("/api/status", "GET");
-      if (status === 200) {
-        renderStatus(data);
-        await refreshReport();
-      }
+      if (status !== 200) throw new Error("status_failed");
+      renderStatus(data);
+      await refreshReport();
     } catch (_err) {
-      showAlert("无法连接控制后端，请检查服务进程状态。", false);
+      state.online = false;
+      ++state.reportRequest;
+      el("control-connection").textContent = "控制后端连接失败";
+      el("voice-mode").textContent = "语音状态未知；控制后端离线";
+      for (const id of ["light-transport", "light-vision", "light-voice"]) el(id).classList.remove("ready");
+      el("state-badge").textContent = "状态未知";
+      for (const id of ["battery-val", "progress-val", "pose-val", "scan-front", "scan-left", "scan-right"]) el(id).textContent = "--";
+      el("btn-start").disabled = true;
+      el("btn-reset").disabled = true;
+      renderLiveCapture(null);
+      renderReport(null);
+      showAlert("无法连接控制后端；停止状态未确认，请使用现场停止手段并检查后台。", false);
     }
   }
 
-  el("btn-preflight").addEventListener("click", async () => {
+  el("btn-preflight").addEventListener("click", () => action(el("btn-preflight"), "预检", async () => {
     const { status, data } = await apiJson("/api/preflight", "POST", buildStartPayload());
-    if (status === 200 && data.ok) {
-      showAlert(`预检通过 (${(data.selected_item_ids || []).join(",")})，可以发车。`, true);
-    } else {
-      showAlert(`预检未通过: ${(data.errors || []).join("; ")}`, false);
-    }
-  });
+    showAlert(status === 200 && data.ok
+      ? `预检通过 (${(data.selected_item_ids || []).join(",")})，可以发车。`
+      : `预检未通过: ${(data.errors || [data.error || "未知错误"]).join("; ")}`, status === 200 && data.ok);
+  }));
 
-  el("btn-start").addEventListener("click", async () => {
-    state.pinnedRunId = null;
-    showAlert("", true);
-    const { status, data } = await apiJson("/api/start", "POST", buildStartPayload());
-    if (status === 202 && data.ok) {
-      showAlert(`已启动巡检任务: ${data.run_id}`, true);
-    } else {
-      const errs = data.preflight_errors ? data.preflight_errors.join("; ") : (data.error || "start_failed");
-      showAlert(`启动被拒绝 (${status}): ${errs}`, false);
-    }
-    await pollOnce();
-  });
+  el("btn-start").addEventListener("click", () => action(el("btn-start"), "启动", async () => {
+    state.starting = true;
+    const stopVersion = state.stopVersion;
+    try {
+      const { status, data } = await apiJson("/api/start", "POST", buildStartPayload());
+      if (status === 202 && data.ok) {
+        if (stopVersion !== state.stopVersion) {
+          showAlert("启动响应晚于停止请求；保留停止状态，请核对后台。", false);
+          return;
+        }
+        state.lastStatusState = "running";
+        state.pinnedRunId = null;
+        state.activeRunId = data.run_id;
+        ++state.reportRequest;
+        renderReport(null);
+        renderLiveCapture(null);
+        showAlert(`已接收巡检任务: ${data.run_id}`, true);
+      } else {
+        showAlert(`启动被拒绝 (${status}): ${(data.preflight_errors || [data.error || "start_failed"]).join("; ")}`, false);
+      }
+    } finally { state.starting = false; }
+  }));
 
-  el("btn-stop").addEventListener("click", async () => {
-    const { data } = await apiJson("/api/stop", "POST", { reason: "ui_estop_button" });
-    if (data && data.status) {
+  el("btn-stop").addEventListener("click", () => action(el("btn-stop"), "停止", async () => {
+    ++state.stopVersion;
+    const { status, data } = await apiJson("/api/stop", "POST", { reason: "ui_estop_button" });
+    if (status === 200 && data.ok && data.status && data.status.stop_latched) {
       renderStatus(data.status);
-    }
-    await refreshReport();
-  });
+      showAlert("后端已锁存停止；实际停车按现场核验。复位不会自动续跑。", false);
+    } else { showAlert("停止未确认，请核对后台与现场停车状态。", false); }
+  }));
 
-  el("btn-reset").addEventListener("click", async () => {
+  el("btn-reset").addEventListener("click", () => action(el("btn-reset"), "复位", async () => {
     const { status, data } = await apiJson("/api/reset", "POST", {});
-    if (status === 200 && data.ok) {
-      showAlert("已复位至 IDLE（不会自动续跑任务）。", true);
-    } else {
-      showAlert(`复位被拒绝: ${data.error || "reset_failed"}`, false);
-    }
-    await pollOnce();
-  });
+    showAlert(status === 200 && data.ok ? "已复位至 IDLE（不会自动续跑任务）。"
+      : `复位被拒绝: ${data.error || "reset_failed"}`, status === 200 && data.ok);
+  }));
 
   el("cfg-checklist").addEventListener("change", () => {
     state.selectedItemIds.clear();
@@ -502,6 +617,8 @@
 
   el("run-select").addEventListener("change", async () => {
     state.pinnedRunId = el("run-select").value || null;
+    ++state.reportRequest;
+    renderReport(null);
     await refreshReport();
   });
 
@@ -510,6 +627,9 @@
     if (ev.target === el("img-modal")) el("img-modal").classList.add("hidden");
   });
 
-  pollOnce();
-  setInterval(pollOnce, 1000);
+  async function pollLoop() {
+    await pollOnce();
+    setTimeout(pollLoop, 1000);
+  }
+  pollLoop();
 })();
