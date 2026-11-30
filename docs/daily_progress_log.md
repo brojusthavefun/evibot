@@ -295,3 +295,53 @@
   - **VM 模拟器（`conf=0.45`）**：`val`（56 张）语义状态 `55/56 (98.21%)` / Top-1 `53/56 (94.64%)`（`mean_iou=0.9758`）；`test`（48 张）语义状态 `45/48 (93.75%)` / Top-1 `44/48 (91.67%)`（`mean_iou=0.9793`）；
   - **S100 Plus 实机 NPU（`rknnlite_npu`, `conf=0.45`）**：`val` 语义状态 **`53/56 (94.64%)`** / Top-1 `51/56 (91.07%)`（`mean_iou=0.977, mean_abs_conf_diff=0.0194`，纯推理 `p50=28.131 ms / p95=29.262 ms`、端到端 `p50=48.155 ms`）；`test` 语义状态 **`43/48 (89.58%)`** / Top-1 `41/48 (85.42%)`（`mean_iou=0.9802, mean_abs_conf_diff=0.0296`，纯推理 `p50=27.769 ms / p95=29.25 ms`、端到端 `p50=45.655 ms`）；对 `stage2_v4` 漏检的现场实时 `T4` 帧直接检出 **`person_lying=0.873`**（ONNX `0.8761`）。
 - **贴边对中参数与测试同步**：合入 [wheeltec_s100_plus.yaml](../profiles/wheeltec_s100_plus.yaml) `camera.edge_recenter` 声明式配置、[evibot_control_server.py](../scripts/evibot_control_server.py) / [verify_ros2_nav2.py](../scripts/verify_ros2_nav2.py) `--no-edge-recenter` 开关、[ros2_claw.py](../src/robotclaw/ros2_claw.py) 早退路径与 [test_edge_recenter.py](../tests/test_edge_recenter.py)。
+
+## Day 9（2026-11-30）：分支合入、L3 语义定案、候选版冻结与整机开机自启
+
+### 1. 队员分支合入与语音提示音对齐（`c323960` / `da6e8f3`）
+- 从车端 bundle 取回队员分支 `g4-candidate-20261129`（`fb08754`，UI 抓拍溯源 / demo 启动器 / 语音 TLS 候选共 12 个文件），与队长侧 6 个文件无重叠，`--no-ff` 合入 `c323960`；车端快进同步后 `364 passed / 4 skipped`，语音服务与 IPC 不受影响。
+- **提示音根因**：语音控制器只缓存一条问句（`prompts/manifest.json` 的 `question = "您好，请问需要帮助吗？"`），`inquiry_probe.py` 要求 `question` 与 `spoken_text == question + "请在提示音后回答。"` 精确匹配；而 demo 启动器不传 `--voice-question`，状态机原话“请问现场有异常情况吗？”被原样发出 → 恒返回 `inquiry_question_prompt_unavailable`。
+- 修法 `da6e8f3`：[ros2_claw.py](../src/robotclaw/ros2_claw.py) 新增 `CACHED_INQUIRY_QUESTION`，`VoiceInquiryAudioBackend.listen()` 在无 override 时落到缓存问句；原话保留 `requested_question`、实播记 `dispatched_question`（可追溯“问了什么/实际播了什么”）。
+- **真机零轮动实测**（`verify_g3_static.py --mode t4-voice --voice-question ""`，`stage2_v6`，`ROS_DOMAIN_ID=0 ROS_LOCALHOST_ONLY=1`）：`PASS=2 FAIL=0 SKIP=1`，`status=answered / help_state=needs_help / human_transcript="需要。" / error_code=None`，审计 `requested_question="请问现场有异常情况吗？"` + `dispatched_question="您好，请问需要帮助吗？"`，场景绑定抓拍 `person_lying_20261130_211005_0001`（`sha256: 8169a897…`），证据落 `results/g3_static_20261130/`。
+
+### 2. L3 语义定案：等级与“异常线索”正交（`953ddbe`）
+- **定案**：L3 = **“未能确认正常 → 升级人工”**，不是“有危险”；L0–L2 是“已确认正常”的三级证据强度，L3 是补集。“有无异常线索”是与等级正交的第二个比特，满足《分工清单》“异常检测线索和证据未确认应分别展示”。
+- [rules.py](../src/agent/rules.py) 词表拆为 `_HUMAN_ABNORMAL` / `_HUMAN_UNCERTAIN`（并集与旧表逐项一致，`human_normal` 拦截行为不变）；新增 `human_requests_help()`（否定后缀 lookbehind，忽略机器人问句回声）、`human_answer_category()` → `human_reason_code()`（`human_no_response / human_unavailable / human_requests_help / human_reports_abnormal / human_uncertain / human_answer_not_calibrated / human_semantics_rule_missing`）、`_HUMAN_DECLINED_HELP=("不需要","不用")`（过完异常/含糊/否定闸门后算**清醒拒绝 → L2 交叉证据**）、`abnormal_clues()` / `l3_headline()`（线索集合 `{human_requests_help, human_reports_abnormal, visual_conflict}`）。顺手堵洞：“我需要帮助，我没事”过去能被“没事”放行，现被求助句式拦下。
+- [agent.py](../src/agent/agent.py)：L3 结论文案有线索时以“发现异常线索（…），升级人工处置”开头，`details.abnormal_clues` 落盘，L2 结论附人员原话；[fusion.py](../src/agent/fusion.py) 把求助/报告异常的似然由“沉默档” `{0.40,0.60}` 改为 `{0.05,0.95}`。
+- **未改并记录**：`evidence` 策略的 `try_cross` 要求视觉正常证据，T4（`person_lying`，`visual_disambiguates: false`）结构上必落 L3；演示 T4 必须用 `belief_pomdp`。
+
+### 3. 决赛候选版冻结清单（`1a97b16` / `d32c531` / `a532d0b`）
+- G5 要求冻结代码/模型/阈值/地图/清单/依赖，但 `results/` 不进 git、模型与真机证据只能靠摘要冻结 → 新增 [freeze_manifest.py](../scripts/freeze_manifest.py)，把“冻结件”做成可复现产物：提交与工作树状态、14 件资产 SHA256、模型元数据（`rknn_manifest.json`）、阈值（**直接 import [rules.py](../src/agent/rules.py) 常量**，不抄数字）、T1–T5 交付范围、车端 `pip freeze`（173 包）。输出 [freeze_manifest_20261130.md](freeze/freeze_manifest_20261130.md) 与同名 JSON。
+- `--check` 双范围：PC 全量 14 件；车端 `--scope robot` 只校验 12 件（`.onnx/.pt` 留在 PC 做再导出与 1:1 比对）——首轮车端跑默认范围把两个 PC 文件报成“缺失”，已修。
+- 提交比对改为“冻结提交之后 `src/config/data/profiles/maps/scripts` 是否变更”，只改 docs/tests 只提示不失败——否则清单永远记录不了它自己所在的那次提交。验证：本地 14 件全通过，车端 12 件通过且提示“提交已前进但功能目录未变”。
+- **8 条未决项自动生成**（不藏进正文）：`calibration_status: pending_hardware`、`low_voltage_warn_v: null`、T1–T5 航点仍 placeholder、`passage_blocked` 在独立测试集 0 框、`power_off=0.332 / power_on=0.497` 低于 0.60、离线语音不在仓库、整机自启未覆盖、提交未推送。
+
+### 4. 整机开机自启（`d864ee3` / `ed56f5b` / `b45082a` / `dcd26db` / `636d3dc` / `90171d3`）
+- 落三个 user 级单元（`Linger=yes`，无需登录）：[evibot-bringup.service](../scripts/systemd/evibot-bringup.service)（底盘串口 + N10P + IMU/EKF + TF + Nav2，`launch_camera:=false`，`KillSignal=SIGINT`）、[evibot-demo.service](../scripts/systemd/evibot-demo.service)（先等 `/scan /odom_combined /amcl_pose /PowerVoltage` + `/navigate_to_pose`，再起统一控制后端，只待命不自动开跑）、`evibot-voice`（沿用队员服务，改重试策略）。
+- **相机归属**：Astra S 由语音服务的 `camera_only.launch.py` 持有（`--camera-on-demand --share-camera`），bringup 再起一个 astra 节点会互抢 `/dev/astra_s`，两边一起瞎；因此 bringup 永远 `launch_camera:=false`，语音挂掉时视觉如实落 L3。
+- **演示模型钉死**：[start_demo_autostart.sh](../scripts/systemd/start_demo_autostart.sh) 固定 `stage2_v6_rk3588_int8.rknn` / `conf=0.45` / `belief_pomdp` / `T1–T5`，类别顺序由 [test_autostart_units.py](../tests/test_autostart_units.py) 对 `rknn_manifest.json` 逐项守（此前 11/30 下午的 demo 就跑成了旧 `stage1_v2` 四类模型）。
+- **实测抓到的四个缺陷**（均已修）：① `set -u` 让 ROS 的 `setup.bash` 因未绑定 `AMENT_TRACE_SETUP_FILES` 在 6 ms 内退出；② `systemctl stop` 默认向整组发 SIGTERM，后端比启动器先死，停止锁存记不到 `confirmed` → `KillMode=mixed`；③ Windows 提交的脚本是 100644，车端 `chmod +x` 后 `git merge --ff-only` 拒绝快进 → `git update-index --chmod=+x` 入库；④ `evibot-demo` 的 `Wants=evibot-bringup` 在手动栈运行时造出**两套 Nav2、两个 `wheeltec_robot_node`** → [start_bringup.sh](../scripts/systemd/start_bringup.sh) 加守卫，检测到已有 launch 直接 no-op 退出。
+- 安装脚本 [install_autostart.sh](../scripts/systemd/install_autostart.sh) 幂等且**只 enable 不 start**，避免与现场手动栈撞车；设计、回滚与已知限制见 [autostart_20261130.md](autostart_20261130.md)。
+
+### 5. 三次冷启动实测与语音重试修复（`4ffbfd2`）
+- 方法不掐秒表：以 `uptime -s` 为 0 点、`journalctl -o short-iso` 时间戳逐项相减，任何人可复算。结果（详见 [evidence/cold_start_20261130.md](evidence/cold_start_20261130.md)）：
+
+| # | 上电 | 单元起 | 语音就绪 | 页面待命 | 备注 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 22:50:45 | +16 s | ❌ 11 分钟后 | 39.1 s（`health ok`） | 暴露缺陷 |
+| 2 | 23:07:56 | +16 s | +18 s | **44 s** | 全栈含语音 |
+| 3 | 23:10:53 | +15 s | +16 s | **41 s** | 全栈含语音 |
+
+- 三次共同形态：`voice/bringup/demo` 均 `active`、`pgrep -fc bringup_s100_plus.launch.py = 1`、`wheeltec_robot_node = 1`、`/api/health` 三项 ready、三个 demo 会话均 `task_auto_started: false`（没有替人按下开始）。
+- **语音缺陷**：第 1 次 `evibot-voice` 在 22:51:02 `exit 2`，drop-in 里 `Restart=no` 让它**不再重试**，直到 23:02:06 才被重新拉起——期间 `voice_ready=false`，T4 只能 L3。修复为 `Restart=on-failure` + `RestartSec=10` + `[Unit] StartLimitIntervalSec=0`，入库 [evibot-voice-restart.conf](../scripts/systemd/evibot-voice-restart.conf)。
+- **边界如实记录**：这三次是**联网状态**下的冷启动，语音仍走云端 ASR；G5 要求的断网冷启动要等离线 ASR 另做 ≥3 次；“3 次生产策略完整巡检”是另一组实验，本日未做。cycle 2/3 的语音均一次成功，`Restart=on-failure` 尚未被真实失败触发。
+
+### 6. 回归测试与同步
+
+| 环境 | 结果 | 新增 |
+| --- | --- | --- |
+| 本地（`main@4ffbfd2`） | **388 passed, 2 skipped**（1 条 Windows 跳过 `bash -n`） | [test_freeze_manifest.py](../tests/test_freeze_manifest.py) 5 条、[test_autostart_units.py](../tests/test_autostart_units.py) 7 条 |
+| 车端（`main@4ffbfd2`） | **386 passed, 4 skipped** | 同上（`bash -n` 在车端真跑） |
+
+- 本地 = 车端 = GitHub `main@4ffbfd2`（推送前曾两次因代理 502 / `schannel` 中断失败，改用 `credential.helper=manager` + `http.lowSpeedTime` 后成功；中途多次遇到 `.git/refs/remotes/origin/` 目录被 OneDrive 同步弄丢，`git update-index`/`mkdir -p .git/refs/...` 手工修复）。
+- 遗留：断网冷启动、场地 `checklist_venue.yaml` 重标、`low_voltage_warn_v` 实测阈值、离线 ASR（G5 硬门槛）仍未完成；已全部写入冻结清单未决项，不在答辩中隐去。
