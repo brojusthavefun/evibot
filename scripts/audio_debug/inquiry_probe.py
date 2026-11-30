@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import signal
 import sys
@@ -28,18 +29,53 @@ from src.robotclaw.voice_inquiry_executor import HELP_QUESTION, InquiryError, In
 
 
 class CachedQuestion:
-    """An exact text/PCM association, never arbitrary text with a stale WAV."""
+    """问句与 PCM 的映射表：支持单条(v1)与多条(v2)清单，按语义匹配问句。
+
+    v2 结构：
+        {"schema_version": "cached-inquiry-prompts-v2",
+         "entries": [{"question": ..., "spoken_text": ..., "file": ..., "sha256": ...,
+                      "source": ...}, ...]}
+    查不到精确匹配时，会做去标点/去空白的等价匹配（同一句话不同写法），
+    仍然查不到才报 unavailable，绝不拿别的音频顶替。
+    """
 
     def __init__(self, root):
         self.root = Path(root).resolve()
 
+    def _entries(self, manifest):
+        if manifest.get("schema_version") == "cached-inquiry-prompts-v2":
+            entries = manifest.get("entries")
+            if not isinstance(entries, list) or not entries:
+                raise InquiryError("inquiry_prompt_manifest_invalid")
+            return entries
+        if manifest.get("schema_version") == "cached-inquiry-prompts-v1":
+            return [manifest]
+        raise InquiryError("inquiry_question_prompt_unavailable")
+
+    @staticmethod
+    def _squash(text):
+        return re.sub(r"[\s，。！？、,.!?；;]", "", text or "")
+
+    def _match(self, entries, question):
+        for entry in entries:
+            if entry.get("question") == question:
+                return entry
+        target = self._squash(question)
+        for entry in entries:
+            if self._squash(entry.get("question")) == target:
+                return entry
+        return None
+
     def __call__(self, question):
         manifest = json.loads((self.root / "manifest.json").read_text(encoding="utf-8"))
-        if (manifest.get("schema_version") != "cached-inquiry-prompts-v1"
-                or question != manifest.get("question")
-                or manifest.get("spoken_text") != question + "请在提示音后回答。"):
+        entry = self._match(self._entries(manifest), question)
+        if entry is None:
             raise InquiryError("inquiry_question_prompt_unavailable")
-        name = manifest.get("file")
+        spoken = entry.get("spoken_text")
+        canonical = str(entry.get("question") or "").strip()
+        if not isinstance(spoken, str) or not canonical or not spoken.startswith(canonical):
+            raise InquiryError("inquiry_prompt_text_mismatch")
+        name = entry.get("file")
         if not isinstance(name, str) or Path(name).name != name:
             raise InquiryError("inquiry_prompt_manifest_invalid")
         path = self.root / name
@@ -47,15 +83,15 @@ class CachedQuestion:
             raise InquiryError("inquiry_prompt_symlink_not_allowed")
         with path.open("rb") as f:
             raw = f.read(1024*1024+1)
-        if len(raw) > 1024*1024 or hashlib.sha256(raw).hexdigest() != manifest.get("sha256"):
+        if len(raw) > 1024*1024 or hashlib.sha256(raw).hexdigest() != entry.get("sha256"):
             raise InquiryError("inquiry_prompt_digest_mismatch")
         with wave.open(str(path), "rb") as w:
             duration = w.getnframes()/w.getframerate()
             if (w.getnchannels(), w.getsampwidth(), w.getcomptype()) != (2, 2, "NONE") or not 0 < duration <= 10:
                 raise InquiryError("inquiry_prompt_format_invalid")
-        return {"path": str(path), "sha256": manifest["sha256"],
+        return {"path": str(path), "file": name, "sha256": entry["sha256"],
                 "duration_s": duration, "question": question,
-                "spoken_text": manifest["spoken_text"], "source": manifest["source"]}
+                "spoken_text": spoken, "source": entry.get("source", "")}
 
 
 def answer_transcriber(workspace, api_key):

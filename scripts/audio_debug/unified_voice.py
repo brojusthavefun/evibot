@@ -14,8 +14,12 @@ from src.robotclaw.voice_inquiry_ipc import InquiryIpcError, LocalInquiryServer
 
 
 def barge_in_enabled():
-    """Opt-in only: unset/0 keeps the verified play-then-listen order."""
-    return os.environ.get("EVIBOT_INQUIRY_BARGE_IN", "").strip().lower() in {"1", "true", "yes", "on"}
+    """并行处理默认开启：录音与播报同时进行，VAD 命中即停播。
+
+    设 EVIBOT_INQUIRY_BARGE_IN=0/false/off 可退回「先播完再录音」的串行行为。
+    """
+    raw = os.environ.get("EVIBOT_INQUIRY_BARGE_IN", "1").strip().lower()
+    return raw not in {"0", "false", "no", "off"}
 
 
 def attach_inquiries(bridge, capture_root, prompt_root, workspace, api_key, *, stopping=lambda: False, say=print):

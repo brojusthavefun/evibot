@@ -9,6 +9,10 @@ import threading
 import time
 
 from .audio_io import new_session
+try:  # 包内导入
+    from .help_intent import DECLINED_HELP, NEEDS_HELP, classify, is_help_offer
+except ImportError:  # 扁平打包（单文件 pyz）时回退
+    from help_intent import DECLINED_HELP, NEEDS_HELP, classify, is_help_offer
 from .voice_inquiry import InspectionVoiceResult
 
 HELP_QUESTION = "您好，请问需要帮助吗？"
@@ -19,25 +23,17 @@ class InquiryError(RuntimeError):
 
 
 def help_answer(question, transcript):
-    """Accept only finite explicit phrases repeated with one consistent meaning.
+    """语义判定求助意向，不再依赖固定问句与精确短语白名单。
 
-    This is a routing hint, not a health/safety conclusion or calibrated score.
+    词法层离线可用（允许口语重复、语气词、标点差异）；开启
+    EVIBOT_HELP_INTENT_LLM=1 时优先用大模型分类，失败自动回退。
+    返回 needs_help / declined_help / unknown，作为路由提示，
+    不是健康结论，也不是校准后的置信度。
     """
-    if question != HELP_QUESTION or re.search(r"[?？]", transcript):
+    if not is_help_offer(question):
         return "unknown"
-    # Split before removing whitespace: "不，需要帮助" must not become a decline.
-    clauses = [re.sub(r"\s", "", part) for part in re.split(r"[，。！、,.!；;\r\n]+", transcript)]
-    clauses = [part for part in clauses if part]
-    phrases = {
-        "needs_help": ("需要", "需要帮助", "我需要帮助", "是的我需要帮助", "请帮帮我", "帮帮我"),
-        "declined_help": ("不需要", "不需要帮助", "我不需要帮助", "不用帮助", "不用了谢谢", "不需要谢谢"),
-    }
-    for state, allowed in phrases.items():
-        # File ASR can omit punctuation, so allow concatenated explicit phrases too.
-        pattern = "(?:" + "|".join(re.escape(phrase) for phrase in allowed) + ")+"
-        if clauses and all(re.fullmatch(pattern, part) for part in clauses):
-            return state
-    return "unknown"
+    state, _confidence, _reason = classify(transcript, question)
+    return state if state in (NEEDS_HELP, DECLINED_HELP) else "unknown"
 
 
 class InspectionVoiceExecutor:

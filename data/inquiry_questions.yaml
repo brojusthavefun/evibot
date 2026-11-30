@@ -1,0 +1,6 @@
+# 语音问句配置（不写死在代码里）
+# 优先级：清单条目字段 inquiry_question > 本文件 by_target > 代码内置默认
+# 每条问句都需要 prompts/manifest.json 里有对应音频；缺失时该次询问会退回
+# "question_prompt_unavailable"，而不是静默改说别的。
+by_target:
+  person_lying: "您好，请问需要帮助吗？"

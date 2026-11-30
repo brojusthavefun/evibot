@@ -1,6 +1,7 @@
 """Bounded evidence loop with auditable L0-L3 transitions."""
 
 import math
+from pathlib import Path
 import time
 from copy import deepcopy
 from dataclasses import asdict, is_dataclass
@@ -11,6 +12,43 @@ from src.robotclaw.interface import (
     NavigationMode, ObserveResult, Pose2D, RobotClawInterface, ZoomResult,
 )
 from . import fusion, nbv, rules
+
+_HELP_QUESTION = "您好，请问需要帮助吗？"
+_MEDICAL_QUESTION = "您好，请问身体有不适吗？"
+_GENERIC_QUESTION = "请问现场有异常情况吗？"
+_QUESTION_CONFIG_CACHE = None
+
+
+def _question_config():
+    """可选的问题配置：data/inquiry_questions.yaml → by_target。缺失时用内置默认。"""
+    global _QUESTION_CONFIG_CACHE
+    if _QUESTION_CONFIG_CACHE is None:
+        path = Path(__file__).resolve().parents[2] / "data" / "inquiry_questions.yaml"
+        try:
+            import yaml
+            loaded = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        except (OSError, ValueError, ImportError):
+            loaded = {}
+        _QUESTION_CONFIG_CACHE = loaded if isinstance(loaded, dict) else {}
+    return _QUESTION_CONFIG_CACHE
+
+
+def inquiry_question(item):
+    """问句来源优先级：条目字段 > 配置文件 > 按靶标/等级的内置默认。
+
+    不再把某一句话写死在流程里；换问句只需改配置或清单条目。
+    """
+    configured = item.get("inquiry_question")
+    if isinstance(configured, str) and configured.strip():
+        return configured.strip()
+    by_target = _question_config().get("by_target")
+    if isinstance(by_target, dict):
+        mapped = by_target.get(item.get("target_id"))
+        if isinstance(mapped, str) and mapped.strip():
+            return mapped.strip()
+    if item.get("target_id") == "person_lying":
+        return _HELP_QUESTION
+    return _MEDICAL_QUESTION if rules.minimum_rank(item) == 3 else _GENERIC_QUESTION
 
 
 def snapshot(value):
@@ -279,8 +317,7 @@ class EvidenceAgent:
             return False, None
         if source == "ask_human_voice":
             is_l3_item = (rules.minimum_rank(item) == 3)
-            question = ("您好，请问身体有不适吗？" if is_l3_item
-                        else "请问现场有异常情况吗？")
+            question = inquiry_question(item)
             result = self._call("ask_human", question=question, timeout_s=5.0)
             self._record_belief("ask_human", fusion.human_observation_likelihood(result))
             if not is_l3_item and result is not None and rules.human_normal(result):
