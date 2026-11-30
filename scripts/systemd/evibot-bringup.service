@@ -1,0 +1,23 @@
+[Unit]
+Description=EviBot ROS 2 bringup: base + N10P lidar + EKF + Nav2 (camera owned by evibot-voice)
+Documentation=file:///home/wheeltec/evibot/docs/autostart_20261130.md
+After=network-online.target evibot-voice.service
+Wants=network-online.target
+# 串口/雷达偶发抢占时允许无限次重起，不做限流
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=/home/wheeltec/evibot
+Environment=HOME=/home/wheeltec
+Environment=ROS_DOMAIN_ID=0
+Environment=ROS_LOCALHOST_ONLY=1
+ExecStart=/bin/bash /home/wheeltec/evibot/scripts/systemd/start_bringup.sh
+# ros2 launch 靠 SIGINT 才能把子节点按生命周期收掉，SIGTERM 会留孤儿进程
+KillSignal=SIGINT
+TimeoutStopSec=40
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,24 @@
+[Unit]
+Description=EviBot demo control backend + local UI (standby only; never auto-starts an inspection)
+Documentation=file:///home/wheeltec/evibot/docs/autostart_20261130.md
+After=evibot-bringup.service evibot-voice.service
+Wants=evibot-bringup.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=/home/wheeltec/evibot
+Environment=HOME=/home/wheeltec
+Environment=ROS_DOMAIN_ID=0
+Environment=ROS_LOCALHOST_ONLY=1
+# 导航栈没起来时不要抢 8088，等图就绪再启；120s 覆盖建图/AMCL 冷启动时间
+ExecStartPre=/bin/bash /home/wheeltec/evibot/scripts/systemd/wait_ros_ready.sh 120
+ExecStart=/bin/bash /home/wheeltec/evibot/scripts/systemd/start_demo_autostart.sh
+# 停止时先让 start_demo.py 走 /api/stop 锁存，再收子进程
+KillSignal=SIGTERM
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=default.target
