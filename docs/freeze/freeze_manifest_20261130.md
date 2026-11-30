@@ -1,17 +1,17 @@
 # EviBot 决赛候选版冻结清单 `20261130`
 
-> 生成时间：2026-11-30T22:01:13+08:00　生成脚本：`scripts/freeze_manifest.py`
+> 生成时间：2026-11-30T22:17:26+08:00　生成脚本：`scripts/freeze_manifest.py`
 > 用途：`results/` 不进 git，模型与真机证据以本清单的 SHA256 冻结（分工清单 G5「冻结代码、模型、阈值、地图、清单和依赖」）。
 
 ## 一、代码基线
 
 | 项 | 值 |
 | --- | --- |
-| 提交 | `d32c531b14692cae05107cd5459ab7a96e0a6467` |
+| 提交 | `d864ee30ece9d0abe5de11af0e3ee0260e740455` |
 | 分支 | `main` |
-| 提交标题 | fix(ops): scope freeze check to robot subset and detect functional drift |
+| 提交标题 | feat(ops): autostart ROS bringup and demo backend as user units |
 | 已跟踪文件改动 | 无，工作树干净 |
-| `origin/main`（生成时本地记录） | `9d42277` |
+| `origin/main`（生成时本地记录） | `a532d0b` |
 
 ## 二、冻结件 SHA256
 
@@ -79,7 +79,7 @@
 - 独立测试集 AP50 低于 0.60 的类别：power_off=0.332、power_on=0.497
 - 离线 ASR/语音控制器（audio_debug/）不在仓库内，G5 离线语音需车端单独冻结
 - 整机开机自启未覆盖 ROS/底盘/Nav2/控制后端（车端重启后仅 evibot-voice.service 自启）
-- 本地提交领先 origin/main 48 个提交（尚未推送），远端暂无该基线备份
+- 本地提交领先 origin/main 1 个提交（尚未推送），远端暂无该基线备份
 
 ## 七、依赖
 
