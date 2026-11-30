@@ -50,6 +50,39 @@ def test_manifest_roundtrip_and_tamper_detection(tmp_path):
     assert fm.check_manifest(manifest_path) == 1
 
 
+def test_robot_scope_skips_pc_only_artifacts(tmp_path):
+    """车端只有 .rknn，没有 .onnx/.pt：robot 范围不得把它们报成缺失。"""
+    head = fm._git("rev-parse", "HEAD")
+    real = "config/s100_plus_algorithm.yaml"
+    manifest = {
+        "git": {"commit": head},
+        "artifacts": [
+            {
+                "path": real,
+                "status": "present",
+                "bytes": (REPO_ROOT / real).stat().st_size,
+                "sha256": fm._sha256(REPO_ROOT / real),
+                "role": "r",
+                "robot_scope": True,
+            },
+            {
+                "path": "results/pc_only/not_deployed_to_robot.pt",
+                "status": "present",
+                "bytes": 1,
+                "sha256": "e" * 64,
+                "role": "r",
+                "robot_scope": False,
+            },
+        ],
+    }
+    path = tmp_path / "m.json"
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    # 该 .pt 不在车上：robot 范围跳过，full 范围必须报缺失
+    assert fm.check_manifest(path, scope="robot") == 0
+    assert fm.check_manifest(path, scope="full") == 1
+
+
 def test_markdown_keeps_scope_limits_and_distinct_thresholds():
     manifest = {
         "tag": "20261130",

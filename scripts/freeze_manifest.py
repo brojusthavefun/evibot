@@ -11,8 +11,8 @@
     python scripts/freeze_manifest.py --tag 20261130 \\
         --pip-freeze .workbuddy/tmp/pip_freeze_20261130.txt
 
-    # 复核（车端，赛前 1 分钟）
-    python3 scripts/freeze_manifest.py --check docs/freeze/freeze_manifest_20261130.json
+    # 复核（车端，赛前 1 分钟；.onnx/.pt 不在车上，用 robot 范围）
+    python3 scripts/freeze_manifest.py --check docs/freeze/freeze_manifest_20261130.json --scope robot
 
 输出：
     docs/freeze/freeze_manifest_<tag>.json  机器可读，供 --check 使用
@@ -50,6 +50,27 @@ ARTIFACTS = (
     ("maps/dorm_map.yaml", "现役地图元数据", True),
     ("maps/dorm_map.pgm", "现役地图栅格", True),
 )
+
+#: 只部署在车端的冻结件（`--scope robot` 只校验这些；.onnx/.pt 留在 PC 用于再导出与比对）
+ROBOT_SCOPE = frozenset(
+    {
+        "results/yolo_runs/stage2_v6/stage2_v6_rk3588_int8.rknn",
+        "results/yolo_runs/stage2_v6/rknn_manifest.json",
+        "results/yolo_runs/stage2_v6/model_manifest.json",
+        "config/yolo_classes.yaml",
+        "config/s100_plus_algorithm.yaml",
+        "config/s100_plus_nav2_params.yaml",
+        "config/s100_plus_ekf.yaml",
+        "profiles/wheeltec_s100_plus.yaml",
+        "data/checklist_venue.yaml",
+        "data/checklist_dorm.yaml",
+        "maps/dorm_map.yaml",
+        "maps/dorm_map.pgm",
+    }
+)
+
+#: 冻结提交之后若改动这些目录，视为功能资产漂移（仅 docs/ 或 tests/ 变动不算）
+FUNCTIONAL_DIRS = ("src", "config", "data", "profiles", "maps", "scripts")
 
 #: 决策阈值所在模块的常量名（导入取值，避免文档与代码漂移）
 THRESHOLD_KEYS = (
@@ -117,6 +138,7 @@ def collect_artifacts() -> List[Dict[str, Any]]:
             "role": role,
             "required": required,
             "tracked": _is_tracked(rel),
+            "robot_scope": rel in ROBOT_SCOPE,
         }
         if path.is_file():
             row.update(
@@ -378,13 +400,14 @@ def render_markdown(manifest: Dict[str, Any]) -> str:
 
     add("## 二、冻结件 SHA256")
     add("")
-    add("| 文件 | 角色 | 字节 | SHA256 |")
-    add("| --- | --- | ---: | --- |")
+    add("| 文件 | 角色 | 部署 | 字节 | SHA256 |")
+    add("| --- | --- | --- | ---: | --- |")
     for row in manifest["artifacts"]:
         sha = row["sha256"] or "—"
         size = row["bytes"] if row["bytes"] is not None else "—"
         flag = "" if row["status"] == "present" else f"（{row['status']}）"
-        add(f"| `{row['path']}`{flag} | {row['role']} | {size} | `{sha}` |")
+        where = "车端 + PC" if row.get("robot_scope") else "仅 PC"
+        add(f"| `{row['path']}`{flag} | {row['role']} | {where} | {size} | `{sha}` |")
     add("")
 
     add("## 三、模型")
@@ -463,24 +486,45 @@ def render_markdown(manifest: Dict[str, Any]) -> str:
     add("## 八、复核方法")
     add("")
     add("```bash")
-    add("# 任意机器（含车端），逐件重算哈希与清单比对；不一致返回非零退出码")
-    add(f"python3 scripts/freeze_manifest.py --check docs/freeze/freeze_manifest_{manifest['tag']}.json")
+    add("# PC：校验全部冻结件（含 .onnx/.pt 再导出源）")
+    add(f"python scripts/freeze_manifest.py --check docs/freeze/freeze_manifest_{manifest['tag']}.json")
+    add("")
+    add("# 车端：只校验部署子集（.onnx/.pt 不在车上）")
+    add(f"python3 scripts/freeze_manifest.py --check docs/freeze/freeze_manifest_{manifest['tag']}.json --scope robot")
     add("```")
+    add("")
+    add("> 两处都会核对：冻结提交之后 `src/config/data/profiles/maps/scripts` 是否被改动（只看 docs/tests 不算漂移）。")
     add("")
     add("> 到赛场重标航点、重跑 SLAM 或替换模型后，必须重新生成本清单并记录变更原因（G5 要求）。")
     add("")
     return "\n".join(lines) + "\n"
 
 
-def check_manifest(manifest_path: Path) -> int:
+def check_manifest(manifest_path: Path, scope: str = "full") -> int:
     expected = json.loads(manifest_path.read_text(encoding="utf-8"))
     problems: List[str] = []
+    notes: List[str] = []
 
+    frozen = expected["git"]["commit"]
     head = _git("rev-parse", "HEAD")
-    if expected["git"]["commit"] != head:
-        problems.append(f"提交不一致：清单 {expected['git']['commit'][:7]} / 当前 {head[:7]}")
+    if frozen != head:
+        resolved = _git("rev-parse", "--verify", f"{frozen}^{{commit}}")
+        if not resolved:
+            problems.append(f"无法解析冻结提交 {frozen[:7]}，无法判断代码是否漂移")
+        else:
+            drift = _git("diff", "--name-only", f"{frozen}..HEAD", "--", *FUNCTIONAL_DIRS)
+            if drift:
+                problems.append(
+                    f"冻结提交 {frozen[:7]} 之后功能资产被改动（当前 {head[:7]}）：\n    "
+                    + "\n    ".join(drift.splitlines())
+                )
+            else:
+                notes.append(f"提交已前进到 {head[:7]}，但 src/config/data/profiles/maps/scripts 未变（仅文档/测试提交）")
 
-    for row in expected["artifacts"]:
+    rows = expected["artifacts"]
+    if scope == "robot":
+        rows = [row for row in rows if row.get("robot_scope")]
+    for row in rows:
         path = REPO_ROOT / row["path"]
         if not path.is_file():
             if row["status"] == "present":
@@ -490,12 +534,14 @@ def check_manifest(manifest_path: Path) -> int:
         if row["sha256"] != actual:
             problems.append(f"哈希不一致：{row['path']}\n  期望 {row['sha256']}\n  实际 {actual}")
 
+    for note in notes:
+        print(f"提示：{note}")
     if problems:
         print("冻结校验失败：")
         for problem in problems:
             print(f"  - {problem}")
         return 1
-    print(f"冻结校验通过：{manifest_path.name}（{len(expected['artifacts'])} 件资产 + 提交 {head[:7]}）")
+    print(f"冻结校验通过：{manifest_path.name}（{scope} 范围，{len(rows)} 件资产）")
     return 0
 
 
@@ -511,10 +557,16 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--out-dir", type=Path, default=REPO_ROOT / "docs/freeze", help="输出目录")
     parser.add_argument("--pip-freeze", type=Path, default=None, help="车端 pip freeze 文本文件")
     parser.add_argument("--check", type=Path, default=None, help="按已生成清单逐件复核，不写文件")
+    parser.add_argument(
+        "--scope",
+        choices=("full", "robot"),
+        default="full",
+        help="full 校验全部冻结件（PC）；robot 只校验部署到车端的子集（.onnx/.pt 留在 PC）",
+    )
     args = parser.parse_args(argv)
 
     if args.check is not None:
-        return check_manifest(args.check)
+        return check_manifest(args.check, scope=args.scope)
 
     manifest = build_manifest(args.tag, args.pip_freeze)
     args.out_dir.mkdir(parents=True, exist_ok=True)
