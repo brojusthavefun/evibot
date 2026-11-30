@@ -74,7 +74,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--item-id", default=None, help="默认巡检项 ID（单个或逗号分隔）")
     parser.add_argument("--voice-port", choices=["none", "local_ipc"], default="none")
-    parser.add_argument("--voice-question", default=None)
+    parser.add_argument(
+        "--voice-question",
+        default=None,
+        help="可选覆盖实际播报的问句（须是语音控制器已缓存音频对应的问句）；缺省播报缓存问句「您好，请问需要帮助吗？」",
+    )
     parser.add_argument("--voice-timeout-s", type=float, default=30.0)
     parser.add_argument(
         "--iot-scenario",

@@ -33,12 +33,17 @@ from src.robotclaw.backends import RgbdFrame
 from src.robotclaw.interface import DetectionItem, EvidenceLevel, EvidenceRecord, Pose2D
 from src.robotclaw.profile_loader import extract_safety_limits, load_capability_profile
 from src.robotclaw.rknn_vision import RknnVisionBackend, build_vision_output
-from src.robotclaw.ros2_claw import Ros2RobotClaw, VoiceInquiryAudioBackend, _compute_file_sha256
+from src.robotclaw.ros2_claw import (
+    CACHED_INQUIRY_QUESTION,
+    Ros2RobotClaw,
+    VoiceInquiryAudioBackend,
+    _compute_file_sha256,
+)
 from src.robotclaw.ros2_transport import FakeRos2Transport, ROS2_AVAILABLE, RclpyNav2Transport
 from src.robotclaw.voice_inquiry_ipc import LocalVoiceInquiryPort
 
 
-DEFAULT_VOICE_QUESTION = "您好，请问需要帮助吗？"
+DEFAULT_VOICE_QUESTION = CACHED_INQUIRY_QUESTION
 IOT_SCENARIOS = ("normal", "abnormal", "stale", "missing", "future")
 
 

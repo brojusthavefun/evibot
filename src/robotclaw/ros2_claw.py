@@ -64,6 +64,13 @@ from .voice_inquiry import (
 )
 
 
+# 语音控制器当前唯一可播放的缓存问句。键值必须与控制器 prompts/manifest.json 的 `question` 字段逐字一致
+# （help-question.wav sha256 7a3f4d7c…，2026-11-28 真机三轮验证）。接口约定：固定缓存问题之外的文本须增加
+# 匹配音频、不能套用旧音频，否则控制器返回 inquiry_question_prompt_unavailable（2026-11-30 demo 入口复现）。
+# 因此未显式配置覆盖问句时一律播报该缓存问句；状态机原话保留在审计字段 requested_question 中。
+CACHED_INQUIRY_QUESTION = "您好，请问需要帮助吗？"
+
+
 class VoiceInquiryAudioBackend(AudioInteractionBackend):
     """将队友侧单主控 `VoiceInquiryPort`（含 `LocalVoiceInquiryPort` IPC）适配到 `AudioInteractionBackend`。"""
 
@@ -153,7 +160,9 @@ class VoiceInquiryAudioBackend(AudioInteractionBackend):
     def listen(self, timeout_s: float) -> Tuple[Optional[str], float, bool, Optional[str]]:
         requested_question = self._pending_question or "请问现场有异常情况吗？"
         self._pending_question = None
-        dispatched_question = (self.prompt_override or requested_question).strip()
+        # 控制器只能播放已缓存的固定问句：空白/缺省 override 一律落到缓存问句，避免把状态机原话发成不可播放请求。
+        override = (self.prompt_override or "").strip()
+        dispatched_question = override or CACHED_INQUIRY_QUESTION
         item_id = (self._item_id_provider() if self._item_id_provider is not None else None) or "inspection_item"
         bounded_timeout = max(1.0, min(120.0, max(float(timeout_s), self.min_timeout_s)))
         scene = self._build_scene()

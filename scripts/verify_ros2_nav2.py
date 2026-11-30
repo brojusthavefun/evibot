@@ -218,7 +218,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--voice-question",
         default=None,
-        help="可选覆盖语音播报问题（如对齐预缓存固定音频：您好，请问需要帮助吗？请在提示音后回答。）",
+        help="可选覆盖实际播报的问句（须是控制器已缓存音频对应的问句）；缺省播报缓存问句「您好，请问需要帮助吗？」，状态机原话记入 requested_question",
     )
     parser.add_argument("--voice-timeout-s", type=float, default=30.0, help="主动语音问询总超时预算 (s)")
     parser.add_argument(

@@ -12,7 +12,7 @@ from src.agent.agent import EvidenceAgent
 from src.robotclaw.backends import InMemoryIotBackend, RgbdFrame, VisionOutput
 from src.robotclaw.interface import DetectionItem, EvidenceLevel, Pose2D
 from src.robotclaw.rknn_vision import RknnVisionBackend, build_vision_output
-from src.robotclaw.ros2_claw import Ros2RobotClaw, VoiceInquiryAudioBackend
+from src.robotclaw.ros2_claw import CACHED_INQUIRY_QUESTION, Ros2RobotClaw, VoiceInquiryAudioBackend
 from src.robotclaw.ros2_transport import FakeRos2Transport
 from src.robotclaw.voice_inquiry import (
     InspectionVoiceRequest,
@@ -114,6 +114,55 @@ def test_voice_inquiry_audio_backend_semantics_and_safety_boundaries():
             assert no_resp is True and err is None
         else:
             assert no_resp is True and err is not None
+
+
+def test_voice_inquiry_backend_defaults_to_cached_prompt_without_override():
+    """Regression for 2026-11-30 run_20261130_131833_58e63f: the demo launcher passes no
+    --voice-question, so the agent's default question was dispatched verbatim and the controller
+    answered inquiry_question_prompt_unavailable (it only owns one cached prompt)."""
+    assert CACHED_INQUIRY_QUESTION == "您好，请问需要帮助吗？"
+
+    # 1. No override: dispatch the cached prompt, keep the agent's wording for audit, pass the answer through.
+    port = _FakeVoicePort(
+        lambda req: InspectionVoiceResult(
+            req.request_id, req.item_id, "answered", human_transcript="不需要", help_state="declined_help"
+        )
+    )
+    backend = VoiceInquiryAudioBackend(port, item_id_provider=lambda: "T4", min_timeout_s=30.0)
+    assert backend.speak("请问现场有异常情况吗？") is True
+    answer, conf, no_resp, err = backend.listen(5.0)
+    assert err is None and no_resp is False and answer == "不需要" and conf >= 0.80
+    assert port.requests[0].question == CACHED_INQUIRY_QUESTION
+    assert backend.last_inquiry_record["requested_question"] == "请问现场有异常情况吗？"
+    assert backend.last_inquiry_record["dispatched_question"] == CACHED_INQUIRY_QUESTION
+
+    # 2. Same behaviour through Ros2RobotClaw.ask_human (the path the agent actually uses).
+    port2 = _FakeVoicePort(
+        lambda req: InspectionVoiceResult(
+            req.request_id, req.item_id, "answered", human_transcript="不需要", help_state="declined_help"
+        )
+    )
+    claw = Ros2RobotClaw(transport=FakeRos2Transport(), audio_backend=VoiceInquiryAudioBackend(port2))
+    result = claw.ask_human("请问现场有异常情况吗？", timeout_s=5.0)
+    assert result.error_message is None and result.answer == "不需要"
+    assert port2.requests[0].question == CACHED_INQUIRY_QUESTION
+    assert claw._last_voice_inquiry["requested_question"] == "请问现场有异常情况吗？"
+    assert claw._last_voice_inquiry["dispatched_question"] == CACHED_INQUIRY_QUESTION
+
+    # 3. Blank override must never produce an empty question.
+    port3 = _FakeVoicePort(lambda req: InspectionVoiceResult(req.request_id, req.item_id, "no_response"))
+    backend3 = VoiceInquiryAudioBackend(port3, item_id_provider=lambda: "T4", prompt_override="   ")
+    backend3.speak("请问现场有异常情况吗？")
+    backend3.listen(5.0)
+    assert port3.requests[0].question == CACHED_INQUIRY_QUESTION
+
+    # 4. An explicit override still wins (future cached prompts) and the L3 wording is still audited.
+    port4 = _FakeVoicePort(lambda req: InspectionVoiceResult(req.request_id, req.item_id, "no_response"))
+    backend4 = VoiceInquiryAudioBackend(port4, item_id_provider=lambda: "D1", prompt_override=" 您好，请问身体有不适吗？ ")
+    backend4.speak("您好，请问身体有不适吗？")
+    backend4.listen(5.0)
+    assert port4.requests[0].question == "您好，请问身体有不适吗？"
+    assert backend4.last_inquiry_record["dispatched_question"] == "您好，请问身体有不适吗？"
 
 
 @pytest.mark.parametrize(
