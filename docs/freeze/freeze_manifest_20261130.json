@@ -1,20 +1,17 @@
 {
   "schema_version": "evibot_freeze_manifest_v1",
   "tag": "20261130",
-  "generated_at": "2026-11-30T21:55:10+08:00",
+  "generated_at": "2026-11-30T22:01:13+08:00",
   "generator": "scripts/freeze_manifest.py",
   "git": {
-    "commit": "1a97b166fc10067bf4fee762b819255ac0e594e9",
-    "short": "1a97b16",
+    "commit": "d32c531b14692cae05107cd5459ab7a96e0a6467",
+    "short": "d32c531",
     "branch": "main",
-    "subject": "feat(ops): add reproducible freeze manifest generator with hash check",
-    "dirty_tracked": true,
-    "dirty_tracked_files": [
-      "M scripts/freeze_manifest.py",
-      " M tests/test_freeze_manifest.py"
-    ],
-    "remote_origin_main": "da6e8f3",
-    "commits_ahead_of_origin": 2
+    "subject": "fix(ops): scope freeze check to robot subset and detect functional drift",
+    "dirty_tracked": false,
+    "dirty_tracked_files": [],
+    "remote_origin_main": "9d42277",
+    "commits_ahead_of_origin": 48
   },
   "host": {
     "platform": "Windows-10-10.0.26200-SP0",
@@ -323,7 +320,7 @@
     "独立测试集 AP50 低于 0.60 的类别：power_off=0.332、power_on=0.497",
     "离线 ASR/语音控制器（audio_debug/）不在仓库内，G5 离线语音需车端单独冻结",
     "整机开机自启未覆盖 ROS/底盘/Nav2/控制后端（车端重启后仅 evibot-voice.service 自启）",
-    "本地提交领先 origin/main 2 个提交（尚未推送），远端暂无该基线备份"
+    "本地提交领先 origin/main 48 个提交（尚未推送），远端暂无该基线备份"
   ],
   "dependencies": {
     "status": "captured",
