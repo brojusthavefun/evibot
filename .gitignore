@@ -243,3 +243,6 @@ results/**/*.npy
 # Local planning and captain task files (keep local, do not push to GitHub)
 docs/队长_任务说明.md
 docs/EviBot_12天作战计划.md
+
+# WorkBuddy session state (memory notes, temp bundles) - never commit
+.workbuddy/
