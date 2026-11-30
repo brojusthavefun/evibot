@@ -7,6 +7,16 @@
 set -eo pipefail
 
 repo="${EVIBOT_REPO:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)}"
+
+# 防重复：evibot-demo 的 Wants= 会把本单元拉起来。若现场已有手动栈在跑
+# （tmux evi_ros 等），两套 bringup 会各起一个底盘串口读者和一份 /cmd_vel 发布者。
+# 这里直接退出 0（视为"已满足"），让 demo 单元连上现有那套，而不是再造一套。
+if pgrep -f "bringup_s100_plus.launch.py" >/dev/null 2>&1; then
+    printf '已有 bringup 在运行，跳过本单元以免双份 /cmd_vel 与底盘串口争用。\n' >&2
+    printf '需要单元接管请先停手动栈：tmux kill-session -t evi_ros\n' >&2
+    exit 0
+fi
+
 # shellcheck source=/dev/null
 source /opt/ros/humble/setup.bash
 # shellcheck source=/dev/null

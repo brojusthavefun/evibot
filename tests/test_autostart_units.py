@@ -55,6 +55,13 @@ def test_bringup_never_launches_camera_and_stops_children_gracefully():
     assert _read_unit("evibot-bringup.service").get("Service", "KillSignal") == "SIGINT"
 
 
+def test_bringup_refuses_a_second_stack():
+    """demo 的 Wants= 会拉起 bringup；手动栈在跑时必须退化成 no-op，不能双份控车。"""
+    script = (SYSTEMD_DIR / "start_bringup.sh").read_text(encoding="utf-8")
+    assert 'pgrep -f "bringup_s100_plus.launch.py"' in script
+    assert "exit 0" in script
+
+
 def test_demo_stop_path_keeps_stop_latch_reachable():
     """systemctl stop 必须让启动器先打 /api/stop；整组 SIGTERM 会先杀死后端。"""
     service = _read_unit("evibot-demo.service")["Service"]
