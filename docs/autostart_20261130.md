@@ -93,6 +93,10 @@ journalctl --user -u evibot-bringup -u evibot-demo --since "-2min" | tail -40
 
 每次都要留：`journalctl` 片段、`runtime.json`、`/api/health` 返回、ready 耗时。
 
+2026-11-30 的三次实测记录见 [evidence/cold_start_20261130.md](evidence/cold_start_20261130.md)：
+41–44s 到页面待命（含语音），三次均 `task_auto_started: false`；但那三次**不是断网状态**，
+断网冷启动仍需另做。
+
 ## 七、回滚
 
 ```bash
