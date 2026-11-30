@@ -55,6 +55,14 @@ def test_bringup_never_launches_camera_and_stops_children_gracefully():
     assert _read_unit("evibot-bringup.service").get("Service", "KillSignal") == "SIGINT"
 
 
+def test_demo_stop_path_keeps_stop_latch_reachable():
+    """systemctl stop 必须让启动器先打 /api/stop；整组 SIGTERM 会先杀死后端。"""
+    service = _read_unit("evibot-demo.service")["Service"]
+    assert service.get("KillMode", "").lower() == "mixed"
+    assert service.get("KillSignal", "").upper() == "SIGTERM"
+    assert int(service.get("TimeoutStopSec", "0")) >= 15
+
+
 def test_demo_pins_current_model_strategy_and_model_class_order():
     """演示默认模型必须与冻结清单一致，否则又会跑回 stage1_v2（7 类、无 person_lying）。"""
     script = (SYSTEMD_DIR / "start_demo_autostart.sh").read_text(encoding="utf-8")

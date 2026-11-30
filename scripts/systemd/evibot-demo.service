@@ -14,7 +14,10 @@ Environment=ROS_LOCALHOST_ONLY=1
 # 导航栈没起来时不要抢 8088，等图就绪再启；120s 覆盖建图/AMCL 冷启动时间
 ExecStartPre=/bin/bash /home/wheeltec/evibot/scripts/systemd/wait_ros_ready.sh 120
 ExecStart=/bin/bash /home/wheeltec/evibot/scripts/systemd/start_demo_autostart.sh
-# 停止时先让 start_demo.py 走 /api/stop 锁存，再收子进程
+# 停止时先让 start_demo.py 走 /api/stop 锁存，再收子进程。
+# KillMode=mixed：SIGTERM 只发给主进程；若同时发给整个 cgroup，后端会先死，
+# 启动器拿到 ConnectionResetError，停止锁存拿不到 confirmed（22:40 实测踩到）。
+KillMode=mixed
 KillSignal=SIGTERM
 TimeoutStopSec=30
 Restart=on-failure
