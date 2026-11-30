@@ -62,6 +62,17 @@ def test_bringup_refuses_a_second_stack():
     assert "exit 0" in script
 
 
+def test_voice_dropin_allows_retry():
+    """启动脚本自己要求"稍后重试"，drop-in 不能把它钉成 Restart=no。"""
+    conf = (SYSTEMD_DIR / "evibot-voice-restart.conf").read_text(encoding="utf-8")
+    parser = configparser.ConfigParser(interpolation=None, strict=False)
+    parser.read_string(conf)
+    assert parser.get("Service", "Restart").lower() == "on-failure"
+    assert parser.get("Service", "RestartSec").strip() == "10"
+    assert parser.get("Unit", "StartLimitIntervalSec").strip() == "0"
+    assert "start_voice_service.sh" in conf
+
+
 def test_demo_stop_path_keeps_stop_latch_reachable():
     """systemctl stop 必须让启动器先打 /api/stop；整组 SIGTERM 会先杀死后端。"""
     service = _read_unit("evibot-demo.service")["Service"]

@@ -40,7 +40,24 @@ bringup 若再起一个 astra 节点，两边会互相抢设备，结果是**语
 
 可用环境变量覆盖：`EVIBOT_MODEL_PATH`、`EVIBOT_MAP_PATH`、`EVIBOT_CHECKLIST_PATH`、`EVIBOT_STRATEGY`、`EVIBOT_ITEM_IDS`。
 
-## 四、安装与验证
+## 四、语音服务必须允许重试
+
+`evibot-voice.service` 的启动脚本在设备未就绪时 `exit 75`、校验未通过时 `exit 2`，脚本自己的提示是"保留错误并由服务稍后重试"。
+但候选版 drop-in（`90-g4-tls-candidate.conf`）把 `Restart` 设成了 `no`，于是开机失败后**永久不恢复**：
+
+> 11/30 22:51:02 失败 → 23:02:06 才被重新拉起，中间 11 分钟 `voice_ready=false`，T4 只能落 L3。
+
+正确配置已入库为 `scripts/systemd/evibot-voice-restart.conf`，安装：
+
+```bash
+install -D -m 0644 scripts/systemd/evibot-voice-restart.conf \
+  ~/.config/systemd/user/evibot-voice.service.d/90-g4-tls-candidate.conf
+systemctl --user daemon-reload
+systemctl --user restart evibot-voice.service
+systemctl --user show evibot-voice -p Restart -p RestartUSec   # on-failure / 10s
+```
+
+## 五、安装与验证
 
 ```bash
 cd ~/evibot
@@ -64,7 +81,7 @@ journalctl --user -u evibot-demo -n 50
 `evibot-demo` 起来后 `results/demo-runtime/<时间戳>-<随机>/runtime.json` 里应有
 `"task_auto_started": false` 与 `backend.ready: true`。
 
-## 五、冷启动验收（G5 需要 3 次）
+## 六、冷启动验收（G5 需要 3 次）
 
 ```bash
 # 每次：记录上电到 ready 的秒数（目标 ≤ 60s）
@@ -76,7 +93,7 @@ journalctl --user -u evibot-bringup -u evibot-demo --since "-2min" | tail -40
 
 每次都要留：`journalctl` 片段、`runtime.json`、`/api/health` 返回、ready 耗时。
 
-## 六、回滚
+## 七、回滚
 
 ```bash
 systemctl --user disable --now evibot-demo.service evibot-bringup.service
@@ -85,9 +102,9 @@ bash audio_debug/agent-start_ros.sh          # 或 tmux new -d -s evi_ros 'bash 
 bash scripts/start_demo_robot.sh -- --model-path results/yolo_runs/stage2_v6/stage2_v6_rk3588_int8.rknn ...
 ```
 
-## 七、已知限制
+## 八、已知限制
 
 1. 相机单点：语音服务不在，视觉就没有帧（见第二节）。
-2. `evibot-voice.service` 的 `Restart=no` 未改，崩溃不会自动拉起。
+2. 语音服务的重试已改成 `on-failure/10s`，但第一次失败仍要等约 10s 才重试；设备（`/dev/astra_s`、`/dev/wheeltec_mic`）就绪慢时，从开机到 `voice_ready=true` 可能到 60–90s。含语音的完整巡检不要在上电后 1 分钟内开跑。
 3. 地图/航点仍是宿舍图，`data/checklist_venue.yaml` 的 T1–T5 坐标还是 placeholder；到赛场 SLAM 后要改 `EVIBOT_MAP_PATH` 与清单路径，再重跑 `scripts/freeze_manifest.py` 出新清单。
 4. `wait_ros_ready.sh` 只证明图里有这几条话题和 action，不证明底盘真的能走；首轮巡检仍要守"一人操作、一人持手柄"。
