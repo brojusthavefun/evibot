@@ -2,7 +2,8 @@
 # 等 ROS 图真的可用再启动控制后端；超时返回非零交给 systemd 重试。
 #
 # 只读探测：topic list / action list 不会产生速度指令，也不会初始化底盘。
-set -uo pipefail
+# 注意不要开 `set -u`：/opt/ros/humble/setup.bash 会引用未绑定的 AMENT_* 变量，set -u 直接把它顶掉。
+set -o pipefail
 
 timeout_s="${1:-120}"
 # shellcheck source=/dev/null
