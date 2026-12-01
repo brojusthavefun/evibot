@@ -13,12 +13,14 @@ S100 Plus 真机 G3 静态零轮动多源联调与检查脚本（不发任何底
 """
 
 import argparse
+from copy import deepcopy
 from dataclasses import asdict
 import json
 from pathlib import Path
 import sys
 import time
 from typing import Any, Dict, List, Optional
+import uuid
 
 import yaml
 
@@ -29,8 +31,17 @@ if str(WORKSPACE_ROOT) not in sys.path:
 from scripts.verify_ros2_nav2 import build_simulated_iot_backend, load_algorithm_config
 from src.agent import rules
 from src.agent.agent import EvidenceAgent
+from src.control.preflight import filter_checklist_items, load_checklist_items
+from src.control.task_manager import _serialize_record, summarize_records
 from src.robotclaw.backends import RgbdFrame
-from src.robotclaw.interface import DetectionItem, EvidenceLevel, EvidenceRecord, Pose2D
+from src.robotclaw.interface import (
+    DetectionItem,
+    EvidenceLevel,
+    EvidenceRecord,
+    MoveResult,
+    NavigationMode,
+    Pose2D,
+)
 from src.robotclaw.profile_loader import extract_safety_limits, load_capability_profile
 from src.robotclaw.rknn_vision import RknnVisionBackend, build_vision_output
 from src.robotclaw.ros2_claw import (
@@ -370,9 +381,140 @@ def run_t4_voice_check(
     )
 
 
+class _StaticZeroMotionTransport:
+    """Read-only sensor wrapper over RclpyNav2Transport that blocks all chassis motion."""
+
+    def __init__(self, inner: Any):
+        self._inner = inner
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+    def navigate_to_pose(self, goal_pose: Pose2D, timeout_s: float = 30.0, **kwargs: Any):
+        return True, None
+
+    def publish_cmd_vel(self, linear_x: float, angular_z: float) -> bool:
+        return True
+
+    def publish_speed_limit(self, speed_mps: float) -> bool:
+        return True
+
+    def cancel_navigation(self) -> bool:
+        return True
+
+
+class _StaticZeroMotionClaw:
+    """EvidenceAgent claw proxy for static [S] cases: zero chassis move_to, real sensors/NPU/voice."""
+
+    def __init__(self, inner: Ros2RobotClaw):
+        self._inner = inner
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+    def move_to(self, target_pose: Pose2D, mode: NavigationMode = NavigationMode.CAREFUL) -> MoveResult:
+        return MoveResult(reached=True, cost=0.0, final_pose=target_pose, error_message=None)
+
+
+def run_static_agent(
+    claw: Ros2RobotClaw,
+    *,
+    checklist_path: Path,
+    algorithm: dict,
+    strategy: str,
+    item_id: Optional[str],
+    iot_scenario: str,
+    iot_device_id: str,
+    iot_metric: str,
+    iot_value: Optional[float],
+    voice_port: str,
+    agent_report_json: Path,
+    checks: List[Dict[str, Any]],
+    map_path: Optional[Path] = None,
+    model_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    items, load_err = load_checklist_items(checklist_path)
+    if load_err:
+        raise RuntimeError(f"checklist_load_failed:{load_err}")
+    selected, missing = filter_checklist_items(items, item_id)
+    if missing:
+        raise ValueError(f"unknown_item_ids:{','.join(missing)}")
+
+    # Static [S] cases never relocate the robot; clear alt_views so NBV only tests local crop/cross sources.
+    static_items = []
+    for raw in selected:
+        item_copy = deepcopy(raw)
+        item_copy["alt_views"] = []
+        static_items.append(item_copy)
+
+    if iot_scenario != "none":
+        claw.iot_backend = build_simulated_iot_backend(
+            iot_scenario,
+            device_id=iot_device_id,
+            metric=iot_metric,
+            value_override=iot_value,
+        )
+
+    started_at = time.time()
+    agent_profile = {**claw.profile, "inspection_strategy": strategy, "algorithm": algorithm}
+    agent = EvidenceAgent(_StaticZeroMotionClaw(claw), agent_profile, static_items)
+    records = agent.run()
+    finished_at = time.time()
+
+    serialized = [_serialize_record(rec) for rec in records]
+    run_id = f"static_{time.strftime('%Y%m%d_%H%M%S', time.localtime(started_at))}_{uuid.uuid4().hex[:6]}"
+    report = {
+        "schema_version": "evibot_report_v1",
+        "run_id": run_id,
+        "status": "completed",
+        "strategy": strategy,
+        "checklist_path": str(checklist_path),
+        "map_path": str(map_path) if map_path else None,
+        "item_ids": [it.get("id") for it in static_items],
+        "started_at": started_at,
+        "finished_at": finished_at,
+        "duration_s": round(finished_at - started_at, 3),
+        "provenance": {
+            **claw.provenance,
+            "execution_mode": "static_zero_wheel_agent",
+            "model_path": str(model_path) if model_path else None,
+            "iot_source": f"simulated:{iot_scenario}" if iot_scenario != "none" else "none",
+            "voice_port": voice_port,
+        },
+        "summary": summarize_records(serialized),
+        "records": serialized,
+    }
+    agent_report_json.parent.mkdir(parents=True, exist_ok=True)
+    agent_report_json.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    for rec_dict in serialized:
+        details = rec_dict.get("details") or {}
+        caps = details.get("captures") or ([details["capture"]] if details.get("capture") else [])
+        last_cap = caps[-1] if caps else {}
+        _record_check(
+            checks,
+            f"static_agent_{rec_dict.get('item_id')}",
+            "PASS",
+            {
+                "item_id": rec_dict.get("item_id"),
+                "strategy": strategy,
+                "level": rec_dict.get("level"),
+                "confidence": rec_dict.get("confidence"),
+                "reason": rec_dict.get("reason"),
+                "reason_codes": details.get("reason_codes", []),
+                "abnormal_clues": details.get("abnormal_clues", []),
+                "capture_id": last_cap.get("capture_id"),
+                "rgb_path": last_cap.get("rgb_path"),
+                "depth_occlusion": last_cap.get("depth_occlusion"),
+                "report_json": str(agent_report_json),
+            },
+        )
+    return report
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mode", choices=["t3-iot", "t4-voice", "all"], default="t3-iot")
+    parser.add_argument("--mode", choices=["t3-iot", "t4-voice", "all", "agent"], default="t3-iot")
     parser.add_argument("--profile", type=Path, default=WORKSPACE_ROOT / "profiles/wheeltec_s100_plus.yaml")
     parser.add_argument("--model-path", type=Path, default=WORKSPACE_ROOT / "results/yolo_runs/stage1_v2/stage1_v2_rk3588_int8.rknn")
     parser.add_argument("--class-names", default="cup_dry,fallen_cup,water_spill,floor_obstacle")
@@ -385,6 +527,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--capture-dir", type=Path, default=WORKSPACE_ROOT / "results/g3_static_20261128/captures")
     parser.add_argument("--evidence-log", type=Path, default=WORKSPACE_ROOT / "results/g3_static_20261128/g3_static_evidence.jsonl")
     parser.add_argument("--report-json", type=Path, default=WORKSPACE_ROOT / "results/g3_static_20261128/g3_static_report.json")
+    parser.add_argument("--agent-report-json", type=Path, default=None, help="agent 模式输出标准 report.json 路径")
+    parser.add_argument("--item-id", default=None, help="agent 模式指定巡检项 ID（如 T1 或 T1,T2）")
+    parser.add_argument("--strategy", choices=["evidence", "belief_pomdp", "fixed_glance"], default="belief_pomdp")
+    parser.add_argument("--iot-scenario", choices=["none", "normal", "abnormal", "stale", "missing", "future"], default="none")
+    parser.add_argument("--iot-device-id", default="iot_smart_plug_power")
+    parser.add_argument("--iot-metric", default="watt")
+    parser.add_argument("--iot-value", type=float, default=None)
+    parser.add_argument("--voice-port", choices=["none", "local_ipc"], default="none")
     parser.add_argument("--wait-s", type=float, default=3.0)
     return parser
 
@@ -396,14 +546,20 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 1
 
     profile = load_capability_profile(args.profile)
+    if args.mode == "agent":
+        profile = deepcopy(profile)
+        camera_cfg = profile.setdefault("camera", {})
+        if isinstance(camera_cfg, dict) and isinstance(camera_cfg.get("edge_recenter"), dict):
+            camera_cfg["edge_recenter"]["enabled"] = False
     limits = extract_safety_limits(profile)
-    transport = RclpyNav2Transport(
+    raw_transport = RclpyNav2Transport(
         topics=limits.ros2_topics,
         self_filter_radius_m=limits.lidar_self_filter_radius_m,
     )
-    if not transport.connect(wait_server_s=0.5):
+    if not raw_transport.connect(wait_server_s=0.5):
         print("[Error] RclpyNav2Transport 连接失败。", file=sys.stderr)
         return 1
+    transport = _StaticZeroMotionTransport(raw_transport) if args.mode == "agent" else raw_transport
 
     rgbd = _wait_for_rgbd(transport, args.wait_s)
     class_names = [c.strip() for c in args.class_names.split(",") if c.strip()] or None
@@ -414,11 +570,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     vision_ok = vision.initialize()
     audio_backend = None
-    if args.mode in ("t4-voice", "all"):
+    use_voice = args.mode in ("t4-voice", "all") or (args.mode == "agent" and args.voice_port == "local_ipc")
+    if use_voice:
         audio_backend = VoiceInquiryAudioBackend(
             LocalVoiceInquiryPort(),
             prompt_override=args.voice_question,
             min_timeout_s=args.voice_timeout_s,
+            doa_reader=None,
         )
 
     provenance = {
@@ -481,6 +639,24 @@ def main(argv: Optional[List[str]] = None) -> int:
                 question=args.voice_question,
                 timeout_s=args.voice_timeout_s,
                 checks=checks,
+            )
+        if args.mode == "agent":
+            agent_report_path = args.agent_report_json or (args.report_json.parent / "report.json")
+            run_static_agent(
+                claw,
+                checklist_path=args.checklist,
+                algorithm=algorithm,
+                strategy=args.strategy,
+                item_id=args.item_id,
+                iot_scenario=args.iot_scenario,
+                iot_device_id=args.iot_device_id,
+                iot_metric=args.iot_metric,
+                iot_value=args.iot_value,
+                voice_port=args.voice_port,
+                agent_report_json=agent_report_path,
+                checks=checks,
+                map_path=args.map_path,
+                model_path=args.model_path,
             )
     finally:
         claw.close()

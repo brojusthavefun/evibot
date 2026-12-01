@@ -422,3 +422,133 @@ def test_verify_g3_static_suites_offline(tmp_path):
     # is not ready, so the item still lands on L3 (L2 needs both visual presence and the cross source)
     assert checks_voice[0]["detail"]["rules_human_normal"] is True
     assert checks_voice[0]["detail"]["resulting_level"] == EvidenceLevel.L3_UNCONFIRMED.value
+
+
+def test_verify_g3_static_agent_mode_zero_motion_and_report_schema(tmp_path):
+    from scripts.summarize_evidence_runs import summarize_reports
+    from scripts.verify_g3_static import _StaticZeroMotionTransport, build_parser as build_static_parser, run_static_agent
+
+    args = build_static_parser().parse_args(
+        ["--mode", "agent", "--item-id", "T1,T2,T4", "--strategy", "belief_pomdp", "--voice-port", "local_ipc"]
+    )
+    assert args.mode == "agent" and args.item_id == "T1,T2,T4" and args.voice_port == "local_ipc"
+
+    now = 5000.0
+    algo = load_algorithm_config(REPO_ROOT / "config/s100_plus_algorithm.yaml")
+    raw_transport = FakeRos2Transport(
+        ready=True,
+        initial_pose=Pose2D(0.0, 0.0, 0.0),
+        scan_sectors={"front_min_m": 0.25, "left_min_m": 0.25, "right_min_m": 0.25},
+        rgbd_frame=RgbdFrame(
+            rgb=_sharp_rgb(),
+            depth=[[1.20, 1.20], [1.20, 1.20]],
+            timestamp_s=now,
+            frame_id="camera_color_optical_frame",
+            depth_timestamp_s=now,
+            depth_frame_id="camera_color_optical_frame",
+        ),
+    )
+
+    def _forbid_nav(*_args, **_kwargs):
+        raise AssertionError("Static agent mode must never invoke navigate_to_pose")
+
+    def _forbid_vel(*_args, **_kwargs):
+        raise AssertionError("Static agent mode must never invoke publish_cmd_vel")
+
+    raw_transport.navigate_to_pose = _forbid_nav
+    raw_transport.publish_cmd_vel = _forbid_vel
+    transport = _StaticZeroMotionTransport(raw_transport)
+
+    vision = RknnVisionBackend(
+        inference_fn=lambda rgb, depth, target: (
+            build_vision_output(
+                target,
+                [DetectionItem("floor_obstacles_clear", 0.93, [0.1, 0.1, 0.9, 0.9], depth=1.2)],
+                occlusion=0.04,
+                frame_clear=True,
+            )
+            if target == "floor_obstacles"
+            else build_vision_output(
+                target,
+                [DetectionItem("fallen_cup", 0.68, [0.25, 0.25, 0.65, 0.65], depth=1.0)],
+                occlusion=0.05,
+                frame_clear=True,
+            )
+            if target == "fallen_cup"
+            else build_vision_output(
+                target,
+                [DetectionItem("person_lying", 0.91, [0.2, 0.1, 0.8, 0.8], depth=1.4)],
+                occlusion=0.04,
+                frame_clear=True,
+            )
+        )
+    )
+    voice_port = _FakeVoicePort(
+        lambda req: InspectionVoiceResult(
+            req.request_id, req.item_id, "answered", human_transcript="不需要帮助", help_state="declined_help"
+        )
+    )
+    audio = VoiceInquiryAudioBackend(voice_port, min_timeout_s=30.0, doa_reader=None)
+    claw = Ros2RobotClaw(
+        transport=transport,
+        vision_backend=vision,
+        audio_backend=audio,
+        evidence_log_path=tmp_path / "static_agent_evidence.jsonl",
+        capture_dir=tmp_path / "captures",
+        sleep_fn=lambda _: None,
+        clock_fn=lambda: now,
+    )
+    checks = []
+    report_path = tmp_path / "report.json"
+    report = run_static_agent(
+        claw,
+        checklist_path=REPO_ROOT / "data/checklist_dorm.yaml",
+        algorithm=algo,
+        strategy="belief_pomdp",
+        item_id="T1,T2,T4",
+        iot_scenario="none",
+        iot_device_id="iot_smart_plug_power",
+        iot_metric="watt",
+        iot_value=None,
+        voice_port="local_ipc",
+        agent_report_json=report_path,
+        checks=checks,
+        map_path=REPO_ROOT / "maps/dorm_map.yaml",
+    )
+    assert report_path.is_file()
+    by_id = {rec["item_id"]: rec for rec in report["records"]}
+    assert by_id["T1"]["level"] == EvidenceLevel.L0_GLANCE.value
+    assert by_id["T2"]["level"] == EvidenceLevel.L3_UNCONFIRMED.value
+    assert by_id["T2"]["details"]["abnormal_clues"] == ["visual_abnormal_detected"]
+    assert by_id["T4"]["level"] == EvidenceLevel.L2_CROSS.value
+    assert [c["status"] for c in checks] == ["PASS", "PASS", "PASS"]
+
+    summary = summarize_reports([report_path])
+    assert summary["totals"]["total_items"] == 3
+    assert summary["totals"]["abnormal_clues_record_count"] == 1
+
+    # Close-up occlusion (< 0.40m) must still observe and yield L3 without being blocked by move_to safety
+    raw_transport.rgbd_frame = RgbdFrame(
+        rgb=_sharp_rgb(),
+        depth=[[0.30, 0.30], [0.30, 0.30]],
+        timestamp_s=now + 1.0,
+        frame_id="camera_color_optical_frame",
+        depth_timestamp_s=now + 1.0,
+        depth_frame_id="camera_color_optical_frame",
+    )
+    occ_report = run_static_agent(
+        claw,
+        checklist_path=REPO_ROOT / "data/checklist_dorm.yaml",
+        algorithm=algo,
+        strategy="belief_pomdp",
+        item_id="T1",
+        iot_scenario="none",
+        iot_device_id="iot_smart_plug_power",
+        iot_metric="watt",
+        iot_value=None,
+        voice_port="none",
+        agent_report_json=tmp_path / "occ_report.json",
+        checks=[],
+    )
+    assert occ_report["records"][0]["level"] == EvidenceLevel.L3_UNCONFIRMED.value
+    assert occ_report["records"][0]["details"]["capture"]["depth_occlusion"] == pytest.approx(1.0)
