@@ -187,6 +187,21 @@ class EvidenceAgent:
             for zoom in self._zooms
         )
 
+    def _has_visual_abnormal_clue(self, item) -> bool:
+        return any(
+            rules.observation_has_abnormal_entity(obs, item)
+            for obs in self._visuals
+        ) or any(
+            rules.observation_has_abnormal_entity(zoom, item)
+            for zoom in self._zooms
+        )
+
+    def _record_visual_l3_clue(self, item) -> None:
+        if self._visual_conflict(item):
+            self._reasons.append("visual_conflict")
+        elif self._has_visual_abnormal_clue(item):
+            self._reasons.append("visual_abnormal_detected")
+
     def _bbox(self):
         obs = self._last_obs
         if (obs is None or not obs.is_valid or obs.error_message or not obs.detections
@@ -581,8 +596,7 @@ class EvidenceAgent:
 
         if rank == 3:
             self._reasons.append("minimum_requires_l3")
-        if self._visual_conflict(item):
-            self._reasons.append("visual_conflict")
+        self._record_visual_l3_clue(item)
         self._finish(item, EvidenceLevel.L3_UNCONFIRMED, 0.0,
                      rules.l3_headline(self._reasons, default="POMDP 信念未达安全门槛，显式未确认并升级人工")
                      + "；" + "; ".join(dict.fromkeys(self._reasons)))
@@ -628,8 +642,7 @@ class EvidenceAgent:
                 continue
             if rules.minimum_rank(item) == 3:
                 self._reasons.append("minimum_requires_l3")
-            if self._visual_conflict(item):
-                self._reasons.append("visual_conflict")
+            self._record_visual_l3_clue(item)
             self._finish(item, EvidenceLevel.L3_UNCONFIRMED, 0.0,
                          rules.l3_headline(self._reasons) + "；" + "; ".join(dict.fromkeys(self._reasons)))
             if self._is_stopped():

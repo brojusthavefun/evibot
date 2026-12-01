@@ -140,6 +140,13 @@ def render_report_html(report: Dict[str, Any], *, embed_images: bool = True) -> 
         conf_str = f"{float(conf):.2f}" if isinstance(conf, (int, float)) else "--"
         reason = escape(str(rec.get("reason") or "--"))
         details = rec.get("details") or {}
+        raw_clues = details.get("abnormal_clues")
+        clues = [str(c) for c in raw_clues if isinstance(c, str) and c] if isinstance(raw_clues, list) else []
+        clues_html = (
+            "".join(f'<span class="tag tag-warn">{escape(c)}</span>' for c in clues)
+            if clues
+            else '<span class="muted">无</span>'
+        )
         codes = details.get("reason_codes") or []
         codes_html = "".join(f'<span class="tag">{escape(str(c))}</span>' for c in codes) or '<span class="muted">无</span>'
         tools = " -> ".join(
@@ -156,6 +163,7 @@ def render_report_html(report: Dict[str, Any], *, embed_images: bool = True) -> 
                 <span class="meta">置信度: {conf_str} | 时间: {_fmt_time(rec.get("timestamp"))}</span>
               </div>
               <p class="reason"><b>判定结论：</b>{reason}</p>
+              <div class="subblock"><b>异常线索：</b>{clues_html}</div>
               <div class="subblock"><b>原因码：</b>{codes_html}</div>
               <div class="subblock"><b>工具链轨迹：</b><code>{tools}</code></div>
               {_render_iot(details)}

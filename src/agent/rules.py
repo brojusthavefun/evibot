@@ -17,6 +17,7 @@ SPEC_REFERENCE = "docs/chapter5_algorithm_design.md@56cb685"
 MAX_APPROACH_ATTEMPTS = 2
 GAS_NORMAL_PPM = 50.0
 HUMAN_MIN_CONFIDENCE = 0.8
+MIN_VISUAL_CLUE_CONFIDENCE = 0.45
 
 
 def finite_number(value):
@@ -69,20 +70,51 @@ def normal_label(label, item, scene_graph=None):
 _AMBIGUOUS_HAZARD_LABELS = frozenset(
     ("abnormal", "hazard", "blocked", "water_spill", "spill", "smoke", "flame", "fall_confirmed", "power_on")
 )
+_HAZARD_SCENE_STATUSES = frozenset(("alarm", "hazard", "emergency", "fall_confirmed", "abnormal"))
+
+
+def _allows_visual_aliasing(item) -> bool:
+    pomdp_cfg = item.get("pomdp") if isinstance(item, dict) else None
+    return (
+        isinstance(pomdp_cfg, dict) and pomdp_cfg.get("visual_disambiguates") is False
+    ) or (isinstance(item, dict) and item.get("target_id") == "person_lying")
 
 
 def visual_present_ambiguous(obs, item, min_confidence=MIN_VISUAL_CONFIDENCE):
     """True when target presence is clearly seen yet visual appearance alone cannot prove safety."""
-    pomdp_cfg = item.get("pomdp") if isinstance(item, dict) else None
-    allows_aliasing = (
-        isinstance(pomdp_cfg, dict) and pomdp_cfg.get("visual_disambiguates") is False
-    ) or item.get("target_id") == "person_lying"
-    if not allows_aliasing or not observation_quality(obs, min_confidence):
+    if not _allows_visual_aliasing(item) or not observation_quality(obs, min_confidence):
         return False
     sg_status = (obs.scene_graph or {}).get("status")
-    if sg_status in ("alarm", "hazard", "emergency", "fall_confirmed", "abnormal"):
+    if sg_status in _HAZARD_SCENE_STATUSES:
         return False
     return not any(det.label.lower() in _AMBIGUOUS_HAZARD_LABELS for det in obs.detections)
+
+
+def observation_has_abnormal_entity(obs, item, min_confidence=MIN_VISUAL_CLUE_CONFIDENCE) -> bool:
+    """True when an observation/zoom detects a non-normal hazard entity above decode confidence.
+
+    Unlike `_visual_conflict`, this does not require clean occlusion (<0.20) or >=0.85 across all
+    boxes, so it is only recorded as an abnormal clue if the item still ends in L3_UNCONFIRMED.
+    """
+    if obs is None or getattr(obs, "is_valid", False) is not True or getattr(obs, "error_message", None):
+        return False
+    detections = getattr(obs, "detections", None) or []
+    if not detections:
+        return False
+    scene_graph = getattr(obs, "scene_graph", None)
+    sg_status = scene_graph.get("status") if isinstance(scene_graph, dict) else None
+    sg_hazard = sg_status in _HAZARD_SCENE_STATUSES
+    aliasing = _allows_visual_aliasing(item)
+    for det in detections:
+        if not finite_number(det.confidence) or not (min_confidence <= det.confidence <= 1.0):
+            continue
+        if normal_label(det.label, item, scene_graph):
+            continue
+        label_l = det.label.lower() if isinstance(det.label, str) else ""
+        if aliasing and not sg_hazard and label_l not in _AMBIGUOUS_HAZARD_LABELS:
+            continue
+        return True
+    return False
 
 
 def observation_normal(obs, item, min_confidence=MIN_VISUAL_CONFIDENCE):
@@ -270,7 +302,12 @@ def human_reason_code(result) -> str:
 
 
 # 原因码 -> 属于"异常线索"。L3 仍表示"未能确认正常 → 升级人工"，但线索要与"未确认"分开呈现。
-ABNORMAL_CLUE_REASON_CODES = frozenset({"human_requests_help", "human_reports_abnormal", "visual_conflict"})
+ABNORMAL_CLUE_REASON_CODES = frozenset({
+    "human_requests_help",
+    "human_reports_abnormal",
+    "visual_conflict",
+    "visual_abnormal_detected",
+})
 DEFAULT_L3_HEADLINE = "证据不足或冲突，未确认并升级人工"
 
 

@@ -425,6 +425,7 @@ def test_offline_ui_static_assets_have_zero_external_cdns_and_report_html_render
                 "confidence": 0.0,
                 "reason": "<script>alert(1)</script>",
                 "details": {
+                    "abnormal_clues": ["visual_conflict"],
                     "reason_codes": ["visual_conflict"],
                     "iot_queries": [{"device_id": "plug", "metric": "watt", "value": 5.0, "stale": False, "simulated": True}],
                     "voice_inquiry": {"status": "answered", "prompt": "需要帮助吗", "transcript": "正常"},

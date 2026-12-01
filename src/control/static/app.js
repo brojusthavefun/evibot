@@ -330,6 +330,16 @@
       card.appendChild(reasonP);
 
       const details = rec.details || {};
+      const clues = Array.isArray(details.abnormal_clues) ? details.abnormal_clues.filter(Boolean) : [];
+      const clueRow = document.createElement("div");
+      clueRow.appendChild(makeTag("异常线索:"));
+      if (clues.length) {
+        for (const c of clues) clueRow.appendChild(makeTag(String(c), "tag-warn"));
+      } else {
+        clueRow.appendChild(makeTag("无"));
+      }
+      card.appendChild(clueRow);
+
       const codes = Array.isArray(details.reason_codes) ? details.reason_codes : [];
       const codeRow = document.createElement("div");
       codeRow.appendChild(makeTag("原因码:"));

@@ -196,3 +196,61 @@ def test_pomdp_t4_declined_help_confirms_but_help_request_is_an_abnormal_clue():
     assert rec_hazard.level == EvidenceLevel.L3_UNCONFIRMED
     assert rec_hazard.details["abnormal_clues"] == ["visual_conflict"]
     assert rec_hazard.reason.startswith("发现异常线索（visual_conflict），升级人工处置")
+
+
+def test_visual_abnormal_entity_clue_without_premature_l1_veto():
+    """Moderate-conf or occluded hazard detections yield visual_abnormal_detected on L3,
+    without prematurely vetoing L1 recovery when a later viewpoint proves normal."""
+    dorm = {item["id"]: item for item in _load_checklist("checklist_dorm.yaml")}
+    t2 = dorm["T2"]
+
+    # 1. Moderate-confidence fallen_cup (0.68 < 0.85) or occluded (0.25 >= 0.20) ending in L3
+    claw_mod = MockRobotClaw()
+    claw_mod.preset_observes["fallen_cup"] = ObserveResult(
+        [DetectionItem("fallen_cup", 0.68, [0.3, 0.3, 0.6, 0.6])], {}, 0.25
+    )
+    rec_mod = EvidenceAgent(claw_mod, {"inspection_strategy": "evidence"}, [t2]).run()[0]
+    assert rec_mod.level == EvidenceLevel.L3_UNCONFIRMED
+    assert rec_mod.details["abnormal_clues"] == ["visual_abnormal_detected"]
+    assert rec_mod.reason.startswith("发现异常线索（visual_abnormal_detected），升级人工处置")
+
+    # 2. L0 noisy fallen_cup (0.52) followed by L1 clear cup_dry (0.93) still confirms L1
+    algo = yaml.safe_load((REPO_ROOT / "config/s100_plus_algorithm.yaml").read_text(encoding="utf-8"))
+    nbv_profile = {"inspection_strategy": "evidence", "algorithm": algo}
+    claw_recover = MockRobotClaw()
+    claw_recover.observe_sequences["fallen_cup"] = [
+        ObserveResult([DetectionItem("fallen_cup", 0.52, [0.3, 0.3, 0.5, 0.5])], {}, 0.04),
+        ObserveResult([DetectionItem("cup_dry", 0.93, [0.3, 0.3, 0.5, 0.5])], {}, 0.03),
+    ]
+    rec_recover = EvidenceAgent(claw_recover, nbv_profile, [t2]).run()[0]
+    assert rec_recover.level == EvidenceLevel.L1_APPROACH
+    assert rec_recover.details["abnormal_clues"] == []
+
+    # 3. Also test T2 under belief_pomdp: moderate fallen_cup (0.68) at L3 produces visual_abnormal_detected
+    claw_pomdp_mod = MockRobotClaw()
+    claw_pomdp_mod.preset_observes["fallen_cup"] = ObserveResult(
+        [DetectionItem("fallen_cup", 0.68, [0.3, 0.3, 0.6, 0.6])], {}, 0.04
+    )
+    rec_pomdp_mod = EvidenceAgent(claw_pomdp_mod, {"inspection_strategy": "belief_pomdp"}, [t2]).run()[0]
+    assert rec_pomdp_mod.level == EvidenceLevel.L3_UNCONFIRMED
+    assert rec_pomdp_mod.details["abnormal_clues"] == ["visual_abnormal_detected"]
+
+    # 4. Normal label under occlusion (cup_dry=0.99, occ=0.35) must NOT produce an abnormal clue
+    claw_occ = MockRobotClaw()
+    claw_occ.preset_observes["fallen_cup"] = ObserveResult(
+        [DetectionItem("cup_dry", 0.99, [0.3, 0.3, 0.6, 0.6])], {}, 0.35
+    )
+    rec_occ = EvidenceAgent(claw_occ, {"inspection_strategy": "evidence"}, [t2]).run()[0]
+    assert rec_occ.level == EvidenceLevel.L3_UNCONFIRMED
+    assert rec_occ.details["abnormal_clues"] == []
+
+    # 5. T4 person_lying (0.88) + no_response stays unconfirmed with empty abnormal_clues
+    t4 = dorm["T4"]
+    claw_t4 = MockRobotClaw()
+    claw_t4.preset_observes["person_lying"] = ObserveResult(
+        [DetectionItem("person_lying", 0.88, [0.2, 0.2, 0.7, 0.7])], {}, 0.04
+    )
+    claw_t4.preset_humans["请问现场有异常情况吗？"] = AskHumanResult(None, 0.0, True, 5.0)
+    rec_t4 = EvidenceAgent(claw_t4, {"inspection_strategy": "belief_pomdp"}, [t4]).run()[0]
+    assert rec_t4.level == EvidenceLevel.L3_UNCONFIRMED
+    assert rec_t4.details["abnormal_clues"] == []

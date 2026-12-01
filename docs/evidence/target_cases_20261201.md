@@ -15,9 +15,10 @@
 | 异常条件 | 必须**不谎报正常**：结论为 `L3`（并附现场快照）。判成 `L0/L1/L2` 且未检出该异常 = **错误确认正常** |
 | 遮挡条件 | 必须 `L3` 且 `occlusion` 或 `depth_all_zero` 一类原因可查；不许输出 `not_detected` 冒充"干净" |
 
-**已知口径缺口（今天先按现状记录，不擅自改代码）**：视觉明确拍到异常实体（如 `fallen_cup=0.99`）时，当前仍收口成 `L3_未确认`，
-且 `details.abnormal_clues` 为空（`abnormal_clues` 目前只认 `human_requests_help / human_reports_abnormal / visual_conflict`）。
-这与 11/30 定的"异常线索与等级正交"存在张力：**是否把"视觉实体异常"纳入线索集，需要队长拍板**；在此之前用例照实填，不自造通过标准。
+**视觉异常线索口径（已对齐 2026-12-01）**：
+- `L3_未确认` 表示"未能确认正常 → 升级人工"，**有无异常线索**通过 `details.abnormal_clues`（及前端/HTML 报告的「异常线索」独立区块）单独呈现。
+- 干净高置信非正常观测（`occlusion < 0.20` 且全框 `confidence ≥ 0.85`）记为 `visual_conflict`；中等置信度（`0.45–0.84`）、多框含低置信度或偏高遮挡（`occlusion ≥ 0.20`）下的非正常实体观测在最终收口 `L3_未确认` 时记为 `visual_abnormal_detected`（不会提前一票否决 `L1` 换位恢复）；`T4` 单帧 `person_lying` 属观测同构，仅在人声求助/报异常或出现危险状态标签时才计入异常线索。
+- 填表时如实记录 `actual_level`、`reason_codes` 与 `details.abnormal_clues`。
 
 ## 二、用例清单
 

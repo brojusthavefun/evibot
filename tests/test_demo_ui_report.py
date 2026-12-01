@@ -87,10 +87,12 @@ let source=fs.readFileSync(process.argv[2],'utf8');
 source=source.replace('  pollLoop();','  globalThis.testAPI={renderReport, renderStatus, pollOnce, refreshReport, state};');
 vm.runInContext(source,context); const t=context.testAPI;
 const status={state:'idle',default_config:{voice_port:'local_ipc'},voice_ready:true,available_checklists:[],recent_runs:[]};
-const payload={run_id:'a',records:[{item_id:'T4',level:'L3_未确认',details:{voice_inquiry:{status:'answered',human_transcript:'原始人声',answer:'MODEL_REPLY',dispatched_question:'本轮问题',help_state:'declined_help',transcript_confidence:null,request_id:'req-1'},iot_queries:[{simulated:true,value:null,error_message:'missing'}]}}]};
+const payload={run_id:'a',records:[{item_id:'T4',level:'L3_未确认',details:{abnormal_clues:['human_requests_help'],reason_codes:['human_requests_help','pomdp_hazard_or_source_failed'],voice_inquiry:{status:'answered',human_transcript:'原始人声',answer:'MODEL_REPLY',dispatched_question:'本轮问题',help_state:'declined_help',transcript_confidence:null,request_id:'req-1'},iot_queries:[{simulated:true,value:null,error_message:'missing'}]}}]};
 (async()=>{
  assert(el('source-mode').textContent.includes(process.argv[4]));
  t.renderStatus(status);t.renderReport(payload);
+ assert(el('records-container').textContent.includes('异常线索: human_requests_help'));
+ assert(el('records-container').textContent.includes('pomdp_hazard_or_source_failed'));
  assert(el('records-container').textContent.includes('原始人声'));
  assert(el('records-container').textContent.includes('req-1'));
  assert(!el('records-container').textContent.includes('MODEL_REPLY'));
@@ -134,3 +136,19 @@ def test_missing_iot_source_flag_and_freshness_are_explicitly_unknown():
     html = render_report_html(report({}, iot_queries=[{"device_id": "plug", "value": 5.0}]))
     assert "IoT来源未标注" in html and "时效未核验" in html
     assert "FRESH" not in html and "非模拟IoT" not in html
+
+
+def test_abnormal_clues_render_distinct_from_plain_unconfirmed():
+    html_with_clue = render_report_html(
+        report(
+            {},
+            abnormal_clues=["visual_abnormal_detected"],
+            reason_codes=["visual_abnormal_detected", "no_alternate_views"],
+        )
+    )
+    assert "异常线索：" in html_with_clue
+    assert '<span class="tag tag-warn">visual_abnormal_detected</span>' in html_with_clue
+    assert "no_alternate_views" in html_with_clue
+
+    html_plain = render_report_html(report({}, abnormal_clues=[], reason_codes=["visual_insufficient"]))
+    assert '<b>异常线索：</b><span class="muted">无</span>' in html_plain
