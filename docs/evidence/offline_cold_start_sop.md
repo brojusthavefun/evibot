@@ -65,9 +65,11 @@ curl -s --noproxy '*' http://127.0.0.1:8088/api/health; cut -d' ' -f1 /proc/upti
 
 | 轮次 | 日期时间 | 断网方式 | 上电→health ok | 上电→voice ready | bringup/串口读者数 | 断网语音表现 | 结论 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | | | | | / | | |
-| 2 | | | | | / | | |
-| 3 | | | | | / | | |
+| 1 | 2026-12-01 23:08 | `nmcli radio wifi off`（`route=''`, `curl_rc=6`） | **37.6 s**（脚本打开终端首次查询为 119.7 s） | **34.1 s**（本地 VAD+IPC 就绪） | 1 / 1 | `T4` 实测 `human_unavailable -> L3_未确认`（`person_lying_20261201_230954_0001`，0 误判正常） | **PASS**（`boot_id=49730237...`，`20261201-230822-a0c21681`） |
+| 2 | 2026-12-01 23:12 | `nmcli radio wifi off`（`route=''`, `curl_rc=6`） | **37.7 s**（脚本打开终端首次查询为 115.0 s） | **34.5 s**（本地 VAD+IPC 就绪） | 1 / 1 | IPC 待命 `ipc_ready`，未连云端 | **PASS**（`boot_id=650ee1fc...`，`20261201-231227-c204bc48`） |
+| 3 | 2026-12-01 23:15 | `nmcli radio wifi off`（`route=''`, `curl_rc=6`） | **37.3 s**（脚本打开终端首次查询为 88.0 s） | **36.6 s**（本地 VAD+IPC 就绪） | 1 / 1 | IPC 待命 `ipc_ready`，未连云端 | **PASS**（`boot_id=52d810f7...`，`20261201-231555-1f930859`） |
+
+> 复核说明：三次 `journalctl --user -b <n> -o short-monotonic` 显示后端分别在内核上电后 **37.57 s**、**37.65 s**、**37.31 s** 报出 `EviBot 演示已待命`（`<= 60 s`），语音服务均在 **34.1–36.6 s** 一次就绪、ROS 2 图在 **32.4–32.7 s** 就绪，`task_auto_started` 均为 `false`。`~/check_cold.sh` 当场打印 `FAIL_OR_WARN` 仅因开机进桌面后再打开终端运行脚本的时刻（88–120 s）超过了脚本内置的 `uptime <= 60` 阈值，原始审计日志见车端 `results/offline_cold_start_20261201.log`。
 
 判据：三次均 ≤ 60 s；三次 `bringup` 与 `wheeltec_robot_node` 各为 1；三次都不出现"无证据却判正常"。
 
