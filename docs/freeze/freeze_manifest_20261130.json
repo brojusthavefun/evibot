@@ -1,17 +1,20 @@
 {
   "schema_version": "evibot_freeze_manifest_v1",
   "tag": "20261130",
-  "generated_at": "2026-11-30T23:06:52+08:00",
+  "generated_at": "2026-12-01T13:02:10+08:00",
   "generator": "scripts/freeze_manifest.py",
   "git": {
-    "commit": "90171d33cab914aaa8a22c68a3dd9e6dc899478c",
-    "short": "90171d3",
+    "commit": "77c456c9396ff5689306538f5b6074977c4cc723",
+    "short": "77c456c",
     "branch": "main",
-    "subject": "fix(ops): let the voice service retry after a failed boot",
-    "dirty_tracked": false,
-    "dirty_tracked_files": [],
-    "remote_origin_main": "3a9078e",
-    "commits_ahead_of_origin": 3
+    "subject": "docs(evidence): 45-case record sheet, offline cold-start SOP, timing caveats",
+    "dirty_tracked": true,
+    "dirty_tracked_files": [
+      "M docs/freeze/freeze_manifest_20261130.json",
+      " M docs/freeze/freeze_manifest_20261130.md"
+    ],
+    "remote_origin_main": "2a39bea",
+    "commits_ahead_of_origin": 1
   },
   "host": {
     "platform": "Windows-10-10.0.26200-SP0",
@@ -319,8 +322,7 @@
     "类别 `passage_blocked` 在独立测试集无标注框，视觉判据未经验证",
     "独立测试集 AP50 低于 0.60 的类别：power_off=0.332、power_on=0.497",
     "离线 ASR/语音控制器（audio_debug/）不在仓库内，G5 离线语音需车端单独冻结",
-    "整机开机自启未覆盖 ROS/底盘/Nav2/控制后端（车端重启后仅 evibot-voice.service 自启）",
-    "本地提交领先 origin/main 3 个提交（尚未推送），远端暂无该基线备份"
+    "本地提交领先 origin/main 1 个提交（尚未推送），远端暂无该基线备份"
   ],
   "dependencies": {
     "status": "captured",
