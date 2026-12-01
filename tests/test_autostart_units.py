@@ -122,3 +122,75 @@ def test_shell_scripts_parse():
     for name in SCRIPTS:
         result = subprocess.run([bash, "-n", str(SYSTEMD_DIR / name)], capture_output=True, text=True)
         assert result.returncode == 0, f"{name} 语法错误：{result.stderr}"
+
+
+def test_installer_supports_voice_dropin_check_and_flag():
+    script = (SYSTEMD_DIR / "install_autostart.sh").read_text(encoding="utf-8")
+    assert "evibot-voice-restart.conf" in script
+    assert "evibot-voice.service.d/90-g4-tls-candidate.conf" in script
+    assert "--with-voice-dropin" in script
+    assert "cmp -s" in script
+    assert "install -D -m 0644" in script
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows 上没有可比对的 bash（WSL/msys 语义不同）")
+def test_installer_warns_and_installs_voice_dropin_without_starting(tmp_path):
+    bash = shutil.which("bash")
+    assert bash, "车端应有 bash"
+
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    systemctl_log = tmp_path / "systemctl.log"
+    fake_systemctl = fake_bin / "systemctl"
+    fake_systemctl.write_text(
+        "#!/usr/bin/env bash\n"
+        f'printf "%s\\n" "$*" >> "{systemctl_log}"\n'
+        "exit 0\n",
+        encoding="utf-8",
+    )
+    fake_systemctl.chmod(0o755)
+
+    xdg_config = tmp_path / "xdg_config"
+    env = {
+        **os.environ,
+        "PATH": f"{fake_bin}:{os.environ.get('PATH', '')}",
+        "XDG_CONFIG_HOME": str(xdg_config),
+        "XDG_RUNTIME_DIR": str(tmp_path / "runtime"),
+        "EVIBOT_REPO": str(REPO_ROOT),
+    }
+    installer = str(SYSTEMD_DIR / "install_autostart.sh")
+    dst_dropin = xdg_config / "systemd/user/evibot-voice.service.d/90-g4-tls-candidate.conf"
+    src_dropin = SYSTEMD_DIR / "evibot-voice-restart.conf"
+
+    # 1. 缺失 drop-in：默认只发警告，不安装也不启动
+    res_missing = subprocess.run([bash, installer], capture_output=True, text=True, env=env)
+    assert res_missing.returncode == 0, res_missing.stderr
+    assert "[WARN]" in res_missing.stderr
+    assert "install -D -m 0644" in res_missing.stderr
+    assert "90-g4-tls-candidate.conf" in res_missing.stderr
+    assert not dst_dropin.exists()
+
+    # 2. 过期 drop-in：发警告且不覆写
+    dst_dropin.parent.mkdir(parents=True, exist_ok=True)
+    dst_dropin.write_text("[Service]\nRestart=no\n", encoding="utf-8")
+    res_outdated = subprocess.run([bash, installer], capture_output=True, text=True, env=env)
+    assert res_outdated.returncode == 0, res_outdated.stderr
+    assert "[WARN]" in res_outdated.stderr
+    assert "install -D -m 0644" in res_outdated.stderr
+    assert "Restart=no" in dst_dropin.read_text(encoding="utf-8")
+
+    # 3. 显式传入 --with-voice-dropin：安装且与仓库一致，仍不 start/restart
+    res_with = subprocess.run([bash, installer, "--with-voice-dropin"], capture_output=True, text=True, env=env)
+    assert res_with.returncode == 0, res_with.stderr
+    assert "[WARN]" not in res_with.stderr
+    assert dst_dropin.read_bytes() == src_dropin.read_bytes()
+
+    # 4. 已对齐后默认重跑：无警告
+    res_ok = subprocess.run([bash, installer], capture_output=True, text=True, env=env)
+    assert res_ok.returncode == 0, res_ok.stderr
+    assert "[WARN]" not in res_ok.stderr
+
+    logged = systemctl_log.read_text(encoding="utf-8").splitlines()
+    assert logged
+    for entry in logged:
+        assert not any(tok in entry.split() for tok in ("start", "restart", "--now")), f"不应启动/重启服务：{entry}"
