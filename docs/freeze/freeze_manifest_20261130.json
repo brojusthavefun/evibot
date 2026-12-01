@@ -1,21 +1,21 @@
 {
   "schema_version": "evibot_freeze_manifest_v1",
   "tag": "20261130",
-  "generated_at": "2026-12-01T20:11:28+08:00",
+  "generated_at": "2026-12-01T22:50:37+08:00",
   "generator": "scripts/freeze_manifest.py",
   "git": {
-    "commit": "c7f424a2c59c3e6c2eb531259c75220d80570fdc",
-    "short": "c7f424a",
+    "commit": "af5fb7bd0ce097bc74a5ba39b9a6034446f62014",
+    "short": "af5fb7b",
     "branch": "main",
-    "subject": "feat(ops): add zero-motion static agent mode to verify_g3_static.py",
+    "subject": "docs(evidence): record 40/40 static S100 Plus acceptance results and judge overview",
     "dirty_tracked": false,
     "dirty_tracked_files": [],
-    "remote_origin_main": "32bd3a7",
-    "commits_ahead_of_origin": 1
+    "remote_origin_main": "229fec1",
+    "commits_ahead_of_origin": 2
   },
   "host": {
-    "platform": "Windows-10-10.0.26200-SP0",
-    "python": "3.11.18"
+    "platform": "Windows-11-10.0.26200-SP0",
+    "python": "3.13.1"
   },
   "artifacts": [
     {
@@ -319,7 +319,7 @@
     "类别 `passage_blocked` 在独立测试集无标注框，视觉判据未经验证",
     "独立测试集 AP50 低于 0.60 的类别：power_off=0.332、power_on=0.497",
     "离线 ASR/语音控制器（audio_debug/）不在仓库内，G5 离线语音需车端单独冻结",
-    "本地提交领先 origin/main 1 个提交（尚未推送），远端暂无该基线备份"
+    "本地提交领先 origin/main 2 个提交（尚未推送），远端暂无该基线备份"
   ],
   "dependencies": {
     "status": "captured",
