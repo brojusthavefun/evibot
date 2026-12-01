@@ -345,3 +345,33 @@
 
 - 本地 = 车端 = GitHub `main@4ffbfd2`（推送前曾两次因代理 502 / `schannel` 中断失败，改用 `credential.helper=manager` + `http.lowSpeedTime` 后成功；中途多次遇到 `.git/refs/remotes/origin/` 目录被 OneDrive 同步弄丢，`git update-index`/`mkdir -p .git/refs/...` 手工修复）。
 - 遗留：断网冷启动、场地 `checklist_venue.yaml` 重标、`low_voltage_warn_v` 实测阈值、离线 ASR（G5 硬门槛）仍未完成；已全部写入冻结清单未决项，不在答辩中隐去。
+
+---
+
+## Day 10（2026-12-01）：视觉异常线索展示、40/45 静态靶标验收与 3 次断网冷启动
+
+### 1. 视觉异常线索分离与成对/汇总工具落地（`3fd3167` / `8b17667` / `c7f424a`）
+- **`3fd3167` / `293c889`**：[rules.py](../src/agent/rules.py) 与 [agent.py](../src/agent/agent.py) 对齐 `visual_abnormal_detected` 线索判定（保留 `_visual_conflict` 原门控以免 L0 噪声过早否决 L1 恢复）；Web UI（[app.js](../src/control/static/app.js)）与独立 HTML 报告（[report_html.py](../src/control/report_html.py)）将 `abnormal_clues` 用独立 `.tag-warn` 标签与原因码分开渲染。
+- **`8b17667` / `32bd3a7`**：落地成对实验模板 [evidence/paired_experiments_20261201.md](evidence/paired_experiments_20261201.md)、离线批量汇总脚本 [summarize_evidence_runs.py](../scripts/summarize_evidence_runs.py)（及单测）、决赛硬件总表 [finals_hardware_summary_20261201.md](finals_hardware_summary_20261201.md)，并在 [install_autostart.sh](../scripts/systemd/install_autostart.sh) 补齐 `90-g4-tls-candidate.conf` 缺失/过期检查。
+- **`c7f424a` / `229fec1`**：为 [verify_g3_static.py](../scripts/verify_g3_static.py) 新增 `--mode agent` 零轮动静态 `EvidenceAgent` 模式（清空 `alt_views`、禁用 `edge_recenter` 与 `doa_reader`），直接输出兼容汇总脚本的 `evibot_report_v1` `report.json`；同步生成面向评委的简洁版文档 [EviBot_作品简介与亮点_评委版.docx](EviBot_作品简介与亮点_评委版.docx)。
+
+### 2. 真机 `T5` 命中并修复的两处规则 Bug（`9165644`）
+- 实机静态跑 `T5-N1`（`belief_pomdp + zoom_in`）时发现：**`ZoomResult` 不带 `scene_graph`**，但 [rules.py](../src/agent/rules.py#L58-L60) 中 `<target>_normal` / `<target>_clear` 漏掉了 `None` 状态允许，把 `zoom_in` 识别到的 `corridor_passage_clear (0.8512)` 在 [fusion.py](../src/agent/fusion.py#L121-L128) 反向算成 `hazard = 0.8512` 误报 `visual_conflict`；同时 [agent.py](../src/agent/agent.py#L170-L175) 的 `_normal_visual_confidence()` 取 `min(values)`，被无深度上限 `0.87` 的 `zoom_in` 拖死无法过 `L1 (0.90)`。
+- 修复：允许 `<target>_clear/_normal` 匹配 `status in (None, "normal", "clear")`、`_normal_visual_confidence` 取最佳正常视图 `max(values)`，并在 [test_pomdp_agent.py](../tests/test_pomdp_agent.py#L259-L282) 补回归单测；`T5-N1` 复测一次越过 `L1` 结案（`0.987`）。
+
+### 3. 40/45 静态 `[S]` 靶标全量验收（`af5fb7b` / `c9088e3`）
+- 详见 [evidence/target_cases_20261201.md](evidence/target_cases_20261201.md)（其余 5 条 `[M]` 用例 `T2-O1/O2`、`T5-A1/A2/A3` 留待双人动车窗口）；真机 `summarize_evidence_runs.py` 汇总 40 份规范 `report.json`（`results/target_cases_20261201/summary_40_static.md`）：`L0=4 / L1=5 / L2=3 / L3=28`，`abnormal_clues=9`（`human_requests_help`×3、`visual_abnormal_detected`×4、`visual_conflict`×2）：
+  - **`T1`（9/9）**：正常 `3/3 L0`；`T1-A2` 远端白拖鞋在白踢脚线前漏检并触发 `floor_obstacles_clear`（记 1 例**错误确认正常**）。
+  - **`T2`（7/9）**：正常 `3/3 L1`；异常与强逆光全部守在 `L3`（0 误放行）。
+  - **`T3`（9/9）**：`power_off` 弱类别（`AP50=0.332`）漏检下 9 例全落 `L3`，未因 `IoT=normal` 误放行 `L2`。
+  - **`T4`（9/9，100%）**：正常应答 `3/3`（`"不需要。"`）全过 `L2_交叉`；求助 `3/3` 全触发 `L3 + human_requests_help`；静默 30s/被子遮盖/背对沉默 `3/3` 全收敛 `L3 + human_no_response`。
+  - **`T5`（6/9）**：`N1/N2` 过 `L1`；`N3` 因光滑地面/暗门纹理偏低（`sharpness=0.259`）压成 `0.894<0.90` 保守停 `L3`；`O1–O3` 全守 `L3`（另记录 `O1` 首轮 `0.9 m` 未贴近露白墙时曾误过 `L1`）。
+
+### 4. 三次断网冷启动实测与断网 `T4` 安全校验（`42f15f8`）
+- 在未插 24V 充电器（`/PowerVoltage=24.08 V`）、`sudo nmcli radio wifi off`（`route=''`、`curl_rc=6`）真断网状态下完成 3 次重启冷启动，详见 [evidence/offline_cold_start_sop.md](evidence/offline_cold_start_sop.md)：
+  - `journalctl --user -b <n> -o short-monotonic` 显示 3 轮全栈（ROS 2 图 `32.4–32.7 s` → 语音本地 VAD/IPC `34.1–36.6 s` → 控制后端与页面待命 **`37.6 s / 37.7 s / 37.3 s`**）均在 `<= 60 s` 内一次就绪，`bringup/wheeltec_robot_node` 各为 `1/1`，`task_auto_started=false`。
+  - 第 1 轮同步执行断网 `T4` 问询，ASR 无网报错后安全收敛到 `L3_未确认`（`human_unavailable; pomdp_hazard_or_source_failed`，`person_lying_20261201_230954_0001`），未伪造正常；决赛语音联调决定采用真机连手机热点保障在线 ASR 识别。
+
+### 5. 回归测试与待收口项（`main@42f15f8`）
+- PC（`9165644` 代码后）：`E:\evibot_train\.venv\Scripts\python.exe -m pytest -q --ignore=tests/test_demo_launcher.py` → **`383 passed, 2 skipped, 62 subtests passed in 52.75s`**；PC `test_freeze_manifest.py`（`c9088e3`）→ **`5 passed in 5.21s`**；车端（`c9088e3`）`python3 -m pytest -q` → **`396 passed, 4 skipped in 13.00s`**；PC `full`（14 件）与车端 `robot`（12 件）冻结校验均通过。
+- 后续（`12/02–12/03`）：两人动车补齐 5 条 `[M]`、3 对成对实验、3 次生产策略完整巡检；拍板 `T1-A2` 误放行/`T5-N3` 清晰度阈值收口；更新报告/PPT/录像包；`12/06` 赛场建图重标 [checklist_venue.yaml](../data/checklist_venue.yaml)。
