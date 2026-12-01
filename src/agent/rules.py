@@ -57,7 +57,7 @@ def normal_label(label, item, scene_graph=None):
         return True
     # SimRobotClaw labels use the exact target prefix, not arbitrary substring matches.
     if target and label in (target.lower() + "_normal", target.lower() + "_clear"):
-        return (scene_graph or {}).get("status") in ("normal", "clear")
+        return (scene_graph or {}).get("status") in (None, "normal", "clear")
     if target == "front_door" and label == "door_closed":
         return (scene_graph or {}).get("door_state") == "closed_and_locked"
     if target == "fallen_cup" and label in ("cup_dry", "cup_empty"):

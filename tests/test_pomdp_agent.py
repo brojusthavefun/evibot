@@ -7,7 +7,7 @@ import pytest
 import yaml
 
 from src.agent.agent import EvidenceAgent
-from src.agent import nbv
+from src.agent import nbv, rules
 from src.robotclaw.interface import (
     AskHumanResult,
     DetectionItem,
@@ -15,6 +15,7 @@ from src.robotclaw.interface import (
     IotResult,
     ObserveResult,
     Pose2D,
+    ZoomResult,
 )
 from src.robotclaw.mock_claw import MockRobotClaw
 
@@ -254,3 +255,28 @@ def test_visual_abnormal_entity_clue_without_premature_l1_veto():
     rec_t4 = EvidenceAgent(claw_t4, {"inspection_strategy": "belief_pomdp"}, [t4]).run()[0]
     assert rec_t4.level == EvidenceLevel.L3_UNCONFIRMED
     assert rec_t4.details["abnormal_clues"] == []
+
+
+def test_t5_corridor_clear_zoom_in_confirms_l1_without_false_conflict():
+    """ZoomResult has no scene_graph; `<target>_clear` must still satisfy zoom_normal."""
+    dorm = {item["id"]: item for item in _load_checklist("checklist_dorm.yaml")}
+    t5 = dict(dorm["T5"])
+    t5["alt_views"] = []
+    assert rules.normal_label("corridor_passage_clear", t5, None) is True
+    assert rules.normal_label("corridor_passage_clear", t5, {"status": "clear"}) is True
+    assert rules.normal_label("corridor_passage_clear", t5, {"status": "anomaly_detected"}) is False
+
+    claw = MockRobotClaw()
+    claw.preset_observes["corridor_passage"] = ObserveResult(
+        [DetectionItem("corridor_passage_clear", 0.9014, [0.0, 0.0, 1.0, 1.0])],
+        {"target": "corridor_passage", "status": "clear"},
+        0.0473,
+    )
+    claw.preset_zooms["0.00_0.00"] = ZoomResult(
+        0.3736,
+        [DetectionItem("corridor_passage_clear", 0.8512, [0.0, 0.0, 1.0, 1.0])],
+    )
+    rec = EvidenceAgent(claw, {"inspection_strategy": "belief_pomdp"}, [t5]).run()[0]
+    assert rec.level == EvidenceLevel.L1_APPROACH
+    assert rec.details["abnormal_clues"] == []
+    assert rec.details["reason_codes"] == []

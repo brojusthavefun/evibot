@@ -172,7 +172,7 @@ class EvidenceAgent:
                   for obs in self._visuals if rules.observation_normal(obs, item)]
         values.extend(min(det.confidence for det in zoom.detections)
                       for zoom in self._zooms if rules.zoom_normal(zoom, item))
-        return min(values) if values else None
+        return max(values) if values else None
 
     def _visual_conflict(self, item):
         return any(
