@@ -95,7 +95,7 @@ journalctl --user -u evibot-bringup -u evibot-demo --since "-2min" | tail -40
 
 2026-11-30 的三次实测记录见 [evidence/cold_start_20261130.md](evidence/cold_start_20261130.md)：
 41–44s 到页面待命（含语音），三次均 `task_auto_started: false`；但那三次**不是断网状态**，
-断网冷启动仍需另做。
+断网冷启动仍需另做——操作单见 [evidence/offline_cold_start_sop.md](evidence/offline_cold_start_sop.md)。
 
 ## 七、回滚
 
@@ -112,3 +112,5 @@ bash scripts/start_demo_robot.sh -- --model-path results/yolo_runs/stage2_v6/sta
 2. 语音服务的重试已改成 `on-failure/10s`，但第一次失败仍要等约 10s 才重试；设备（`/dev/astra_s`、`/dev/wheeltec_mic`）就绪慢时，从开机到 `voice_ready=true` 可能到 60–90s。含语音的完整巡检不要在上电后 1 分钟内开跑。
 3. 地图/航点仍是宿舍图，`data/checklist_venue.yaml` 的 T1–T5 坐标还是 placeholder；到赛场 SLAM 后要改 `EVIBOT_MAP_PATH` 与清单路径，再重跑 `scripts/freeze_manifest.py` 出新清单。
 4. `wait_ros_ready.sh` 只证明图里有这几条话题和 action，不证明底盘真的能走；首轮巡检仍要守"一人操作、一人持手柄"。
+5. 车端 RTC 不保持：开机后前 ~25 s 的日志时间戳仍是上一轮的旧时间，**计时只能用 `/proc/uptime`**；`journalctl --list-boots` 用来区分"真重启"与"待机唤醒"（12/01 中午就遇到过一次误判）。
+6. 45 个目标级用例在宿舍图执行，赛场（12/06 当天才能进，客餐厅 + 卧室两区）只做现场重标与每项冒烟；记录表见 [evidence/target_cases_20261201.md](evidence/target_cases_20261201.md)。

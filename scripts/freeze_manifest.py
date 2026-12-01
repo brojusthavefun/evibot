@@ -307,7 +307,9 @@ def collect_open_items(model: Dict[str, Any]) -> List[str]:
     voice_hint = REPO_ROOT / "audio_debug/voice-controller-v11-tls-adef19bb"
     if not voice_hint.exists():
         items.append("离线 ASR/语音控制器（audio_debug/）不在仓库内，G5 离线语音需车端单独冻结")
-    items.append("整机开机自启未覆盖 ROS/底盘/Nav2/控制后端（车端重启后仅 evibot-voice.service 自启）")
+    autostart_units = ("evibot-bringup.service", "evibot-demo.service")
+    if not all((REPO_ROOT / "scripts/systemd" / name).is_file() for name in autostart_units):
+        items.append("整机开机自启未覆盖 ROS/底盘/Nav2/控制后端（缺 scripts/systemd 单元）")
     return items
 
 

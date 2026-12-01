@@ -47,14 +47,26 @@ demo 会话（`start_demo.py` 的审计目录）：
 
 ```bash
 ssh wheeltec@10.4.199.161
-uptime -s                       # 本轮 0 点
+uptime -s                       # 仅参考：RTC 不保持，校时前写下的日志会带上一轮的旧时间戳
+cut -d' ' -f1 /proc/uptime      # 可信：距离本次上电的秒数
+journalctl --list-boots         # 判定是否真的重启过（resume 不会新增条目）
 journalctl --user -u evibot-bringup -u evibot-demo -u evibot-voice \
   --no-pager -o short-iso --since "$(uptime -s)" \
   | grep -E "Started EviBot|ROS 图就绪|演示已待命|设备就绪|Failed"
 curl -s --noproxy '*' http://127.0.0.1:8088/api/health
 ```
 
-## 四、这三次**不算**什么（别扩大解释）
+## 四、12/01 的补充观察（不计入正式轮次）
+
+- 12/01 中午发现车端处于一次**无人值守启动**后的待命状态：三个单元 `active`、`health` 三项 ready、
+  `bringup=1 / chassis=1`，全程没有人敲过启动命令。
+- 从日志内部相对时间看：单元起到 `演示已待命` 约 **25 s**、bringup `ROS 图就绪（16s）`。
+- **但绝对时刻不可信**：该机 RTC 不保持，开机后前 ~25 s 的日志时间戳仍停在前一晚（`23:34:59`），
+  NTP 校时后才跳回真实时间（`12:24:32`）。因此这一轮只作为"无人值守也能自启"的旁证，
+  **不写成第 4 次冷启动**，也不参与 60 s 判据。
+- 结论：以后所有计时只用 `/proc/uptime`，并用 `journalctl --list-boots` 区分"真重启"与"待机唤醒"。
+
+## 五、这三次**不算**什么（别扩大解释）
 
 1. **不是断网冷启动**：三次都在校园网可用的状态下做的。语音仍走云端 ASR，
    真正断网时 `voice_ready` 虽为 true、但问询会失败并如实落 L3——G5 要求的"断网冷启动"
