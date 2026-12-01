@@ -1,17 +1,17 @@
 # EviBot 决赛候选版冻结清单 `20261130`
 
-> 生成时间：2026-12-01T19:51:57+08:00　生成脚本：`scripts/freeze_manifest.py`
+> 生成时间：2026-12-01T20:11:28+08:00　生成脚本：`scripts/freeze_manifest.py`
 > 用途：`results/` 不进 git，模型与真机证据以本清单的 SHA256 冻结（分工清单 G5「冻结代码、模型、阈值、地图、清单和依赖」）。
 
 ## 一、代码基线
 
 | 项 | 值 |
 | --- | --- |
-| 提交 | `8b17667819fba3ac2c73eea4cc741693ea2d7f9e` |
+| 提交 | `c7f424a2c59c3e6c2eb531259c75220d80570fdc` |
 | 分支 | `main` |
-| 提交标题 | docs,ops(evidence): paired experiment sheet, run summarizer, finals summary, and voice drop-in check |
+| 提交标题 | feat(ops): add zero-motion static agent mode to verify_g3_static.py |
 | 已跟踪文件改动 | 无，工作树干净 |
-| `origin/main`（生成时本地记录） | `293c889` |
+| `origin/main`（生成时本地记录） | `32bd3a7` |
 
 ## 二、冻结件 SHA256
 
