@@ -1,19 +1,16 @@
 {
   "schema_version": "evibot_freeze_manifest_v1",
   "tag": "20261130",
-  "generated_at": "2026-12-01T13:02:10+08:00",
+  "generated_at": "2026-12-01T19:35:05+08:00",
   "generator": "scripts/freeze_manifest.py",
   "git": {
-    "commit": "77c456c9396ff5689306538f5b6074977c4cc723",
-    "short": "77c456c",
+    "commit": "3fd316748a461e5f94854f016c9ddbd67fdcf9a8",
+    "short": "3fd3167",
     "branch": "main",
-    "subject": "docs(evidence): 45-case record sheet, offline cold-start SOP, timing caveats",
-    "dirty_tracked": true,
-    "dirty_tracked_files": [
-      "M docs/freeze/freeze_manifest_20261130.json",
-      " M docs/freeze/freeze_manifest_20261130.md"
-    ],
-    "remote_origin_main": "2a39bea",
+    "subject": "feat(evidence): align visual abnormal clues and render abnormal_clues separately in UI/HTML",
+    "dirty_tracked": false,
+    "dirty_tracked_files": [],
+    "remote_origin_main": "707ab71",
     "commits_ahead_of_origin": 1
   },
   "host": {
