@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>EviBot — 证据驱动的家庭主动巡检机器人 (2026 HEC 实物组初赛技术报告)</title>
+<title>EviBot — 证据驱动的家庭主动巡检机器人 (2026 HEC 实物组总决赛技术报告)</title>
 
 <!-- KaTeX for Math Rendering -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
@@ -257,8 +257,8 @@ li {
 
 <div class="content-wrapper">
 <div class="chapter-container cover-page">
-<h1 id="2026-hec-">2026 华为嵌入式软件大赛（HEC）-实物组初赛</h1>
-<h1 id="_1">实物作品文档说明</h1>
+<h1 id="2026-hec-">2026 华为嵌入式软件大赛（HEC）- 实物组总决赛</h1>
+<h1 id="_1">实物作品完整技术方案报告（决赛真机落地版）</h1>
 <table style="width: 100%; border-collapse: collapse; font-size: 9.5pt; margin-top: 15px; margin-bottom: 15px;">
   <tr>
     <td style="width: 12%; font-weight: bold; text-align: center; background-color: #fafbfc; border: 1px solid #333; padding: 8px;">队伍名称</td>
@@ -269,9 +269,14 @@ li {
     <td colspan="8" style="text-align: center; font-weight: bold; font-size: 11.5pt; border: 1px solid #333; padding: 8px;">EviBot — 证据驱动的家庭主动巡检机器人</td>
   </tr>
   <tr>
-    <td style="font-weight: bold; text-align: center; background-color: #fafbfc; border: 1px solid #333; padding: 10px;">课题描述</td>
+    <td style="font-weight: bold; text-align: center; background-color: #fafbfc; border: 1px solid #333; padding: 8px;">真机平台</td>
+    <td colspan="8" style="text-align: center; font-size: 10pt; border: 1px solid #333; padding: 8px;">轮趣 Wheeltec S100 Plus（Embedfire LubanCat-4 RK3588S / Ubuntu 22.04 / ROS 2 Humble / Orbbec Astra S / N10P / 讯飞 M260C）</td>
+  </tr>
+  <tr>
+    <td style="font-weight: bold; text-align: center; background-color: #fafbfc; border: 1px solid #333; padding: 10px;">课题与决赛交付概述</td>
     <td colspan="8" style="text-align: justify; line-height: 1.6; border: 1px solid #333; padding: 10px;">
-      针对传统家庭巡检机器人“固定路线抓拍 + 未报错即默认安全”导致视线遮挡漏检被伪装成正常的核心痛点，本项目提出“把确认作为一等公民”的证据驱动主动巡检系统 <strong>EviBot</strong>。系统构建 <strong>L0 掠过、L1 主动抵近/变焦、L2 多源交叉（IoT 遥测 + 双向语音）、L3 显式未确认</strong> 四级证据链与有界状态机，将评价标准从单一识别率升级为结论可信度与“未确认项显性化率”。通过设计统一 <code>RobotClaw</code> 六原语工具层与声明式 <code>Capability Profile</code> 硬件能力档案，实现认知决策与底盘硬件解耦，支持从 ROS/Gazebo 三房间物理仿真向轮趣 S100（RK3588）真机平滑迁移，输出全链路可复核的结构化证据清单。
+      针对传统家庭巡检机器人“固定路线抓拍 + 未报错即默认安全”导致遮挡漏检被伪装为正常的核心痛点，本项目提出<strong>“把确认（Confirmation）作为一等公民”</strong>的证据驱动主动巡检系统 <strong>EviBot</strong>。系统构建 <strong>L0 掠过、L1 主动抵近/差速对中变焦、L2 多源交叉（模拟 IoT + M260C 语音）、L3 显式未确认（正交 <code>abnormal_clues</code> 异常线索）</strong> 四级有界证据链与在线 POMDP 决策引擎，并通过 <code>RobotClaw</code> 六原语抽象层与声明式 <code>Capability Profile</code> 实现认知决策层与底层硬件的严格解耦。<br/>
+      在决赛真机落地阶段，团队在保持上层决策核心兼容的前提下，完成从初赛 ROS 1 Noetic + Gazebo 向真机 <strong>轮趣 S100 Plus（RK3588S + ROS 2 Humble + Nav2 MPPI）</strong> 的跨代迁移：自训 8 类 YOLOv8n 并采用 <code>hybrid_head_int8_fp16_tail</code> 混合量化部署至 6 TOPS RK3588S NPU（纯推理 <code>27.8–29.4 ms</code>，端到端 <code>45.7–49.5 ms</code>）；接入 Astra S D2C 深度前向安全防撞与无云台差速对中重拍；落地非阻塞控制后端（<code>0.1291 s</code> 急停锁存）、纯本地离线 UI 与单文件 HTML 报告；并完成 G0–G4 分阶段真机实测、<code>40/40</code> 目标级静态实机验收及 <code>3/3</code> 断网冷启动验证（<code>37.3–37.7 s</code> 就绪）。
     </td>
   </tr>
   <tr style="background-color: #fafbfc; font-weight: bold; text-align: center;">
@@ -320,7 +325,7 @@ li {
   </tr>
   <tr>
     <td colspan="9" style="border: 1px solid #333; padding: 6px 10px; font-size: 9pt; color: #555;">
-      <em>备注：以上各项信息请与大赛平台报名组队成员保持一致。</em>
+      <em>版本说明：本报告在初赛理论与仿真基线（第 1–6 章，保留初赛参数预估语境）的基础上，新增第 7–8 章完整记录轮趣 S100 Plus（RK3588S）决赛真机硬件标定、ROS 2 / NPU 部署、G0–G5 实测验收与诚实交付边界（当前日期：2026-12-02，基线提交：<code>1d60fc9</code>）。</em>
     </td>
   </tr>
 </table>
@@ -329,70 +334,68 @@ li {
 <div style="page-break-before: always;"></div>
 
 <h2 id="table-of-contents">全书目录导航（Table of Contents）</h2>
+<blockquote class="alert-note">
+<p><strong>篇章衔接导读</strong>：第 1–6 章阐述 EviBot 的核心问题立论、四层解耦架构、L0–L3 证据状态机/NBV 理论模型以及初赛 Gazebo 三房间物理仿真基线（其中初赛阶段针对假定型号 <code>wheeltec_s100.yaml</code> 的 <code>0.30 m</code> 相机高度与 <code>4</code> 麦阵列预估，在真机到货后已统一由第 7 章实测 <code>profiles/wheeltec_s100_plus.yaml</code> 的 <code>0.2144 m</code> 与 M260C 6 麦标定替换并落地）。第 7–8 章完整呈现决赛真机工程实现与可溯源实测数据。</p>
+</blockquote>
 <ul>
-<li><span style="color:#0969da;font-weight:600;">封面与课题申报表</span></li>
 <li><span style="color:#0969da;font-weight:600;">第 1 章 课题概述与方案立论</span><ul>
-<li>1.1 行业失效模式分析：家庭巡检的真正痛点</li>
-<li>1.2 核心立论：把“确认”变成一等公民</li>
-<li>1.3 核心解法：L0–L3 四级证据链模型</li>
+<li>1.1 背景与行业痛点：被伪装的家庭安全</li>
+<li>1.2 核心立论：把“确认”升级为一等公民</li>
+<li>1.3 项目总体目标</li>
 <li>1.4 三大核心创新点</li>
-<li>1.5 方案对比分析</li>
+<li>1.5 与现有技术方案横向对比</li>
 </ul>
 </li>
 <li><span style="color:#0969da;font-weight:600;">第 2 章 家庭巡检场景建模与可验证需求定义</span><ul>
-<li>2.1 典型家庭非结构化环境与感知挑战</li>
-<li>2.2 12 条可验证巡检项的严格定义</li>
-<li>2.3 物理不可确认项的伦理与安全边界（D3 专项立论）</li>
-<li>2.4 室内拓扑路线与空间覆盖约束</li>
+<li>2.1 家庭非结构化环境的感知挑战与六大风险域</li>
+<li>2.2 12 条可验证家庭巡检项规范表</li>
+<li>2.3 关键需求设计逻辑说明（L1 最低门槛与 D3 专项立论）</li>
+<li>2.4 基于空间拓扑聚类的单向无折返巡检动线</li>
 </ul>
 </li>
 <li><span style="color:#0969da;font-weight:600;">第 3 章 系统总体架构设计</span><ul>
-<li>3.1 四层解耦架构设计原则</li>
-<li>3.2 核心模块交互与数据流图</li>
-<li>3.3 典型巡检任务端到端调用时序</li>
-<li>3.4 状态机与底层执行器的容错边界</li>
+<li>3.1 四层解耦架构概览</li>
+<li>3.2 各层核心职责与边界划分</li>
+<li>3.3 一次完整主动巡检的交互时序图</li>
 </ul>
 </li>
 <li><span style="color:#0969da;font-weight:600;">第 4 章 RobotClaw 工具层组件与能力抽象设计</span><ul>
-<li>4.1 六大工具原语语义规范</li>
-<li>4.2 工具输入输出强类型 JSON Schema 定义</li>
-<li>4.3 硬件能力档案（Capability Profile）驱动机制</li>
-<li>4.4 仿真环境与真机环境的能力映射对照</li>
+<li>4.1 RobotClaw 设计哲学与六大核心工具原语</li>
+<li>4.3 工具层 JSON Schema 与数据结构定义</li>
+<li>4.4 Capability Profile 硬件能力声明与跨平台解耦机制</li>
+<li>4.5 工具选择策略与防呆安全机制</li>
 </ul>
 </li>
 <li><span style="color:#0969da;font-weight:600;">第 5 章 算法设计：证据驱动的主动巡检与视点决策</span><ul>
-<li>5.1 视点质量评估与 Next-Best-View (NBV) 效用函数</li>
+<li>5.1 Next-Best-View (NBV) 视点信息增益与可见性模型</li>
 <li>5.2 四级证据链状态机与严格判据契约</li>
-<li>5.3 跨模态证据融合与冲突消解机制</li>
-<li>5.4 算法执行有界性收敛证明</li>
-<li>5.5 状态机主循环伪代码实现</li>
-<li>5.6 两个典型场景的算法机制理论推演</li>
+<li>5.3 多模态交叉验证规则与冲突消解机制</li>
+<li>5.4 形式化终止条件与有界性证明</li>
 </ul>
 </li>
-<li><span style="color:#0969da;font-weight:600;">第 6 章 系统实现与虚实实验验证</span><ul>
-<li>6.1 Gazebo 仿真环境与 12 实体巡检靶标构建</li>
-<li>6.2 移动底盘门洞拓扑导航与避障控制实现</li>
-<li>6.3 实验评估体系与四维可量化评价指标</li>
+<li><span style="color:#0969da;font-weight:600;">第 6 章 初赛仿真系统实现与对比验证基线</span><ul>
+<li>6.1 Gazebo 三房间家庭仿真环境与真值靶标构建</li>
+<li>6.2 跨房间门洞拓扑导航与激光反应式避障实现</li>
+<li>6.3 四大核心量化评估指标定义</li>
 <li>6.4 固定路线基线 vs 主动取证策略成对实验对比</li>
-<li>6.5 12 项巡检任务定级明细与证据链审查</li>
+<li>6.5 全量 12 项巡检实测证据清单（仿真物理引擎输出）</li>
 <li>6.6 硬件参数敏感性扫描与边界案例分析</li>
 </ul>
 </li>
-<li><span style="color:#0969da;font-weight:600;">第 7 章 工程化设计与跨平台零改码迁移</span><ul>
-<li>7.1 Capability Profile 驱动的换机流程</li>
-<li>7.2 换机型适配工作量与成本估算表</li>
-<li>7.3 RK3588 嵌入式端侧实时性与算力/内存预算规划</li>
+<li><span style="color:#0969da;font-weight:600;"><strong>第 7 章 决赛真机硬件落地、ROS 2 迁移与 RK3588S NPU 系统实现</strong></span><ul>
+<li>7.1 轮趣 S100 Plus 真机实测标定与 Capability Profile 对齐</li>
+<li>7.2 跨代架构迁移：ROS 1 Noetic → ROS 2 Humble 与 Nav2 工程调优</li>
+<li>7.3 RK3588S NPU 端侧视觉感知与 <code>hybrid_head</code> INT8 混合量化</li>
+<li>7.4 无云台主动补盲、<code>belief_pomdp</code> 在线决策、正交线索与离线控制后端</li>
 </ul>
 </li>
-<li><span style="color:#0969da;font-weight:600;">第 8 章 诚实边界、核心能力演进方案与决赛执行计划</span><ul>
-<li>8.1 当前阶段的诚实边界与局限性</li>
-<li>8.2 面向总决赛真机的三大核心能力演进与升级方案</li>
-<li>8.3 晋级总决赛后 3 周真机落地执行计划</li>
-</ul>
-</li>
-<li><span style="color:#0969da;font-weight:600;">附录：代码工程目录结构与运行环境说明</span><ul>
-<li>A.1 仓库目录结构</li>
-<li>A.2 基础仿真环境与外部组件说明</li>
+<li><span style="color:#0969da;font-weight:600;"><strong>第 8 章 决赛真机分级验收（G0–G5）、40 例实测评估与诚实交付边界</strong></span><ul>
+<li>8.1 G0–G4 分阶段真机安全与功能验收结果总览</li>
+<li>8.2 决赛靶标（T1–T5）40/40 静态真机目标级实测分析</li>
+<li>8.3 3 次独立断网冷启动与故障恢复实测验证</li>
+<li>8.4 初赛工程预估 vs 决赛真机实测闭环对照</li>
+<li>8.5 已知诚实边界、待补动态实验与决赛现场 30 分钟快速部署方案</li>
+<li>附录：决赛真机工程目录结构与冻结基线清单</li>
 </ul>
 </li>
 </ul>
@@ -1770,407 +1773,512 @@ stateDiagram-v2
 </ol>
 </div>
 <div class="chapter-container">
-<h1 id="7-8">第 7 章 工程化可迁移性与资源预算 &amp; 第 8 章 局限与决赛计划</h1>
+<h1 id="7-ros-2-rk3588s-npu">第 7 章 决赛真机硬件落地、ROS 2 迁移与 RK3588S NPU 系统实现</h1>
+<p>在初赛理论框架（第 1–5 章）与 Gazebo 三房间物理仿真基线（第 6 章）之上，团队在总决赛阶段完成了向物理真机 <strong>轮趣 Wheeltec S100 Plus（Embedfire LubanCat-4 RK3588S）</strong> 的完整工程迁移与全栈落地。本章重点阐述实机硬件约束标定、ROS 1 到 ROS 2 Humble 的跨代适配、Nav2 导航避障联合调优、RK3588S NPU 混合量化视觉引擎，以及无云台主动补盲与非阻塞控制后台实现。</p>
 <hr />
-<h2 id="7">第 7 章 工程化设计与跨平台零改码迁移</h2>
-<h3 id="71-capability-profile">7.1 Capability Profile 驱动的“零改码”换机流程</h3>
-<p>EviBot 在架构设计之初即严格区分了<strong>“平台无关的认知策略（Policy）”</strong>与<strong>“平台相关的物理参数（Mechanism）”</strong>。EviBot 通过 <code>RobotClaw</code> 抽象接口和 <code>Capability Profile</code> 分离高层决策与底层设备接入。当晋级总决赛收到主办方寄送的 <strong>轮趣 Wheeltec S100 (RK3588)</strong> 真机时，真机迁移的核心目标是复用上层决策主循环和通用判据规则，上层 <code>src/agent/</code> 目录下的核心算法策略代码以保持<strong>零行修改</strong>为设计目标；换机适配主要集中于底层设备适配器的对接、物理参数标定与感知话题绑定：</p>
-<div class="mermaid">
-flowchart LR
-    Step1["Step 1: 实机几何与参数标定<br/>(初步估算约 0.5 天)<br/>实测 S100 相机高度/FOV/雷达基准<br/>回填 profiles/wheeltec_s100.yaml"] --> Step2["Step 2: 绑定 RealRobotClaw 适配器<br/>(初步估算约 2 天)<br/>对接底层 ROS 话题与 Astra/RKNN 句柄<br/>继承 RobotClawInterface"]
-    Step2 --> Step3["Step 3: 契约测试与全量回归<br/>(初步估算约 0.5 天)<br/>运行 tests/test_contract.py<br/>与全量 217 项自动化测试"]
-</div>
-<h3 id="72">7.2 换机型适配工作量与成本估算表</h3>
-<blockquote class="alert-note">
-<p>表中工作量与工时为团队基于工程经验给出的初步估算，上层策略复用程度与实际适配耗时将以决赛现场实机适配记录为准。现有 mock 契约与决策测试可用作回归基线，真机适配器仍需独立执行接口字段、失败返回、导航和实际感知验收。</p>
-</blockquote>
+<h2 id="71-s100-plus-capability-profile">7.1 轮趣 S100 Plus 真机实测标定与 Capability Profile 对齐</h2>
+<p>初赛报告中面向假定机型 <code>wheeltec_s100.yaml</code> 给出了 <code>0.30 m</code> 相机安装高度与 <code>4</code> 麦阵列的理论预估；决赛真机到货后，团队结合实物拆检、卷尺实测与厂商 CAD 网格（<code>S100_diff_robot</code> STL/URDF）重新标定并落盘为生产硬件档案 <code>profiles/wheeltec_s100_plus.yaml</code>（<code>robot_id: wheeltec-s100plus-rk3588</code>）。</p>
+<h3 id="711">7.1.1 实测硬件基准与关键物理约束</h3>
 <table>
 <thead>
 <tr>
-<th style="text-align: left;">系统模块</th>
-<th style="text-align: left;">代码路径</th>
-<th style="text-align: center;">跨平台迁移目标</th>
-<th style="text-align: left;">适配方式与初步工程量估算</th>
+<th style="text-align: left;">子系统</th>
+<th style="text-align: left;">真机实测与核验配置</th>
+<th style="text-align: left;">与初赛预估差异</th>
+<th style="text-align: left;">对软件与策略的硬性约束</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td style="text-align: left;"><strong>证据决策主循环</strong></td>
-<td style="text-align: left;"><code>src/agent/agent.py</code></td>
-<td style="text-align: center;"><strong>0 行修改 (复用目标)</strong></td>
-<td style="text-align: left;">100% 纯 Python 标准库实现，完全硬件无关的高层认知逻辑</td>
+<td style="text-align: left;"><strong>主控与算力</strong></td>
+<td style="text-align: left;"><strong>Embedfire LubanCat-4（RK3588S）</strong>：4×Cortex-A76 + 4×Cortex-A55、8 GB LPDDR4X、<strong>6.0 TOPS INT8 NPU</strong>；Ubuntu 22.04 + <strong>ROS 2 Humble</strong>；RKNPU 驱动 <code>0.9.8</code>、<code>rknn-toolkit-lite2==2.3.2</code>、<code>/usr/lib/librknnrt.so</code> <code>2.3.2</code></td>
+<td style="text-align: left;">操作系统由 ROS 1 Noetic 升级为 ROS 2 Humble，锁定 <code>numpy==1.21.5</code> 系统兼容性</td>
+<td style="text-align: left;">端侧 NPU 承载全量 8 类 YOLOv8n 实时检测；底层执行层由 <code>Ros2RobotClaw</code> 独立承接</td>
 </tr>
 <tr>
-<td style="text-align: left;"><strong>四级证据判据规则</strong></td>
-<td style="text-align: left;"><code>src/agent/rules.py</code></td>
-<td style="text-align: center;"><strong>0 行修改 (复用目标)</strong></td>
-<td style="text-align: left;">业务阈值与多模态证据判据独立于具体传感器通信协议</td>
+<td style="text-align: left;"><strong>差速底盘与几何</strong></td>
+<td style="text-align: left;">轮趣 <strong>S100 Plus</strong>（WheelBoard C50C + ICM20948 九轴 IMU，4096 线编码器）；CAD 包络 <strong><code>0.417 × 0.327 × 0.290 m</code></strong>，轮距 <code>0.2302 m</code>，轮径 <code>0.1299 m</code>；非对称轴心距前缘 <code>0.0745 m</code>、<strong>距后缘 <code>0.3425 m</code></strong>（安全足迹 <code>[-0.36, 0.09] × [-0.18, 0.18]</code>）</td>
+<td style="text-align: left;">实机为非对称后悬布局（后摆明显大于前探），原厂 <code>yaw_goal_tolerance=1.75 rad</code> 过宽</td>
+<td style="text-align: left;">严格 <code>mobility: differential</code>（<code>vy = 0</code>）；巡检限速 <code>0.40 m/s</code>，<code>CAREFUL</code> 抵近 <code>0.25 m/s</code>；后摆半径按 <code>0.35 m</code> 校验；Nav2 强制 <code>consider_footprint: true</code>；<strong>PS2 无线手柄直连电控板拥有最高硬件抢占权</strong>（禁用触摸屏 <code>/dev/input/js0</code>）</td>
 </tr>
 <tr>
-<td style="text-align: left;"><strong>契约测试与回归套件</strong></td>
-<td style="text-align: left;"><code>tests/</code></td>
-<td style="text-align: center;"><strong>0 行修改 (回归基线)</strong></td>
-<td style="text-align: left;">原样运行契约测试与决策回归基线；目前主线测试套件包含全量 <strong>217 项</strong> 自动化测试（覆盖接口契约、状态机逻辑与仿真闭环）；真机需在此基础上独立执行实机感知/导航验收</td>
+<td style="text-align: left;"><strong>2D 激光雷达</strong></td>
+<td style="text-align: left;">雷神 <strong>N10P</strong>（<code>lsn10p.yaml</code> 确认为 <code>N10_P</code>，<code>12 Hz</code>，<code>0.22°</code>，<code>20,000 点/s</code>，量程 <code>10 m @10% / 25 m @70%</code>）；安装高 <strong><code>0.1461 m</code></strong>，偏移 <code>[0.0255, 0.0] m</code>；<code>0°</code> 朝正前，后向立柱裁剪盲区 <code>110°–250°</code></td>
+<td style="text-align: left;">修正厂商 URDF 误标的 <code>yaw=π</code> 旋转，补齐后向支架盲区过滤</td>
+<td style="text-align: left;"><strong>单线雷达无法感知低于或高于 <code>0.146 m</code> 的低矮障碍与悬挑桌面</strong>，近距抵近必须由 Astra S 深度图完成 3D 补盲</td>
 </tr>
 <tr>
-<td style="text-align: left;"><strong>硬件能力档案</strong></td>
-<td style="text-align: left;"><code>profiles/wheeltec_s100.yaml</code></td>
-<td style="text-align: center;">仅改 YAML 数值</td>
-<td style="text-align: left;">实机到货后用工具实测相机离地高度 <code>mount_height_m</code>、视场角及雷达位置，初步预估约 <strong>15 分钟</strong></td>
+<td style="text-align: left;"><strong>深度相机与云台</strong></td>
+<td style="text-align: left;"><strong>Orbbec Astra S</strong>（<code>/dev/astra_s</code>，<code>640×480 @ 30fps</code>，标称 FOV <code>58.4° × 45.5°</code>）；安装高 <strong><code>0.2144 m</code></strong>，偏移 <code>[0.0375, 0.0001] m</code>；<strong><code>pan_tilt: none</code></strong>；运行时强制 <code>depth_align: true</code></td>
+<td style="text-align: left;">实际安装高度低于初赛假定 <code>0.30 m</code>，且为 <code>/dev/astra_s</code> 单进程独占设备</td>
+<td style="text-align: left;">无俯仰云台，垂直视野靠前后调距解决，水平偏移由 <code>edge_recenter.py</code> 差速原地自转补偿；相机由 <code>evibot-voice</code> 以 <code>--camera-on-demand --share-camera</code> 持有，bringup 固定 <code>launch_camera:=false</code> 防双节点抢设备</td>
 </tr>
 <tr>
-<td style="text-align: left;"><strong>巡检点位清单</strong></td>
-<td style="text-align: left;"><code>data/checklist_12.yaml</code></td>
-<td style="text-align: center;">仅更新地图坐标</td>
-<td style="text-align: left;">在决赛场地建图（Gmapping/Cartographer）后，标定 12 个目标点位与备用视点坐标，初步预估约 <strong>1 小时</strong></td>
+<td style="text-align: left;"><strong>语音与外放</strong></td>
+<td style="text-align: left;">讯飞 <strong>M260C</strong> 环形 <strong>6 麦</strong>免驱声卡（<code>plughw:4,0</code>）+ C-Media USB 外放（<code>plughw:3,0</code>），10 m 拾音、360° DOA ±10°</td>
+<td style="text-align: left;">由初赛预估 4 麦升级为实装 6 麦环形阵列</td>
+<td style="text-align: left;">采用纯音频本地 socket IPC（<code>@evibot.voice.inquiry.1000</code>），严禁启动厂商语音导航/跟随运动控制节点</td>
 </tr>
 <tr>
-<td style="text-align: left;"><strong>底层执行适配器</strong></td>
-<td style="text-align: left;"><code>src/robotclaw/real_claw.py</code></td>
-<td style="text-align: center;">新增适配子类</td>
-<td style="text-align: left;">继承 <code>RobotClawInterface</code>，复用 <code>move_base</code> / <code>/scan</code> / <code>/odom</code> 基础逻辑，重点将 <code>observe</code>/<code>zoom_in</code> 绑定至 Orbbec Astra RGB-D 图像话题与 RK3588 NPU 推理句柄，初步预估约 <strong>2 人·天</strong></td>
+<td style="text-align: left;"><strong>电源与回充</strong></td>
+<td style="text-align: left;"><code>24V 6000mAh 7S LiFePO4</code> 电池；充电器 <code>SJT-999-255280</code>；<strong>无自动回充模块（<code>auto_charge: false</code>）</strong></td>
+<td style="text-align: left;">明确 Plus 版无自动回充底座</td>
+<td style="text-align: left;">界面与控制后端仅据实展示 <code>/PowerVoltage</code> 实时电压，不虚构电量百分比 SOC%；实测 <code>22.2–22.6 V</code> 区间电控底层锁止底盘</td>
 </tr>
 </tbody>
 </table>
+<div class="mermaid">
+flowchart TB
+    subgraph L4 ["L4 任务编排、控制后台与离线报告层"]
+        Control["src/control/ (HTTP/JSON + 无CDN本地UI)"]
+        Report["单文件离线 HTML/JSON 证据报告"]
+    end
+
+    subgraph L3 ["L3 证据决策与在线 POMDP 层 (零 ROS 依赖)"]
+        Agent["EvidenceAgent (agent.py) + 规则引擎 (rules.py)"]
+        POMDP["在线 POMDP / VoI 剪枝 + DS/规则融合 (fusion.py)"]
+    end
+
+    subgraph L2 ["L2 RobotClaw 具身工具与硬件能力档案层"]
+        Profile["profiles/wheeltec_s100_plus.yaml"]
+        ROS2Claw["Ros2RobotClaw (ros2_claw.py)"]
+        Recenter["差速对中重拍 (edge_recenter.py)"]
+        DepthEst["DepthSafetyEstimator (backends.py)"]
+        VoiceIPC["VoiceInquiryAudioBackend (voice_inquiry_ipc.py)"]
+    end
+
+    subgraph L1 ["L1 轮趣 S100 Plus 真机执行层 (Ubuntu 22.04 + ROS 2 Humble)"]
+        NPU["RK3588S 6 TOPS NPU (RknnVisionBackend, INT8)"]
+        Nav2["Nav2 (Navfn + MPPI 0.24m膨胀) + AMCL + EKF + ZUPT"]
+        Astra["Orbbec Astra S (evibot-voice独占 D2C对齐)"]
+        Mic["讯飞 M260C 6麦 (@evibot.voice.inquiry.1000)"]
+    end
+
+    L4 --> L3 --> L2 --> L1
+</div>
 <hr />
-<h3 id="73-rk3588">7.3 RK3588 嵌入式端侧实时性与算力/内存预算规划（工程估算与待测目标）</h3>
-<p>本节为面向决赛实机部署的端侧计算资源架构规划与理论预算。目标真机搭载 <strong>Rockchip RK3588 SoC</strong>（4×Cortex-A76 @ 2.4GHz + 4×Cortex-A55 @ 1.8GHz，内置 <strong>6.0 TOPS INT8 NPU</strong>，8GB LPDDR4X）。硬件配置以实际到货与厂商资料为准。由于 EviBot 采用<strong>“按需触发（On-Demand）工具链 + 轻量级状态机决策”</strong>，端侧主要计算负载（如 NPU 推理）仅在底盘停稳观测时按需唤醒。</p>
-<p>下表列出系统的设计预估指标及决赛实机验收方案；表中单次耗时、算力占用、功耗与休眠比例等均为<strong>工程设计目标与待测估算</strong>，不作为初赛已完成的实机测量记录，实际指标将由决赛部署实测并记录：</p>
+<h2 id="72-ros-1-noetic-ros-2-humble-nav2">7.2 跨代架构迁移：ROS 1 Noetic → ROS 2 Humble 与 Nav2 工程调优</h2>
+<p>严格遵守<strong>“决策层不直接依赖 <code>rclpy</code>/<code>rospy</code>”</strong>的架构红线，<code>src/agent/</code> 核心状态机主循环、<code>rules.py</code> 及 <code>fusion.py</code> 在跨代迁移过程中保持原契约完整兼容。全部底层驱动差异均收敛至新增的 <code>Ros2RobotClaw</code>、<code>RclpyNav2Transport</code> 与启动配置中：</p>
+<ol>
+<li><strong>EKF 融合里程计与 ZUPT 零偏抑制（<code>scripts/imu_bias_filter.py</code>）</strong>：<ul>
+<li>真机实测对比原始 <code>/odom</code>（360° 原地旋转漂移至 <code>383.04°</code>）与 EKF 滤波里程计 <code>/odom_combined</code>（<code>363.62°</code>，净误差 <code>&lt; 1%</code>），确认控制层强制订阅 <code>/odom_combined</code>；</li>
+<li>针对静止时 IMU 陀螺仪存在的 <code>-0.00319 rad/s</code> 零偏飘移，在底盘静止窗口注入 ZUPT（Zero-Velocity Update）滤波节点，实测将静止角速度漂移归零（<code>dyaw = 0.00000</code>）。</li>
+</ul>
+</li>
+<li><strong>Nav2 MPPI 差速运动学与膨胀半径联合调优（<code>config/s100_plus_nav2_params.yaml</code>）</strong>：<ul>
+<li><strong>修正出厂参数隐患</strong>：将原厂 <code>yaw_goal_tolerance = 1.75 rad (100°)</code> 收紧至 <code>0.25 rad (~14°)</code> 以满足 <code>58.4°</code> 相机正对取证需求；规划器由适用阿克曼底盘的 <code>DUBIN</code> 替换为支持差速原地自转的 <code>NavfnPlanner (A*)</code> 与 <code>MPPIController</code>；开启 <code>consider_footprint: true</code> 覆盖 <code>0.3425 m</code> 后悬；补充 <code>velocity_smoother</code> 锁定线速度上限 <code>0.40 m/s</code>、<code>vy = 0.0</code>、<code>wz = 1.0 rad/s</code>。</li>
+<li><strong>消除室内绕障“易停难绕”问题（提交 <code>8b94e81</code>）</strong>：分析现场多次中途刹停的真实日志后发现，原有局部/全局代价地图 <code>inflation_radius = 0.32 / 0.30 m</code> 叠加保守的代价权重，导致室内过道稍有偏移余量即被判阻塞。在保留内切圆半径 <code>0.18 m</code> 与非对称真实足迹的前提下，将双层 <code>inflation_radius</code> 统一下调至 <strong><code>0.24 m</code></strong>，同步提升 <code>cost_scaling_factor</code>（<code>3.5 → 5.5</code>，<code>ObstaclesCritic</code> 调至 <code>6.0</code>），并将 <code>collision_margin_distance</code> 由 <code>0.12</code> 收紧为 <code>0.08</code>、<code>critical_weight</code> 由 <code>35.0</code> 调至 <code>22.0</code>、<code>PathAlignCritic.cost_weight</code> 由 <code>20.0</code> 调至 <code>14.0</code>，鼓励 MPPI 在安全净空内主动平滑转向绕过低矮或边缘障碍。</li>
+</ul>
+</li>
+<li><strong>开机自启与双相机抢占隔离（<code>scripts/systemd/</code>）</strong>：<ul>
+<li>建立三个 user 级 systemd 服务（<code>Linger=yes</code>）：<code>evibot-voice.service</code>（音频 IPC 与 <code>/dev/astra_s</code> 相机发布）、<code>evibot-bringup.service</code>（底盘 + N10P + EKF + Nav2，<code>launch_camera:=false</code>）以及 <code>evibot-demo.service</code>（等待 ROS 2 图就绪后拉起控制后端，只待命、<code>task_auto_started: false</code>）。</li>
+<li>加入重复拉起互斥守卫、<code>KillSignal=SIGINT</code> / <code>KillMode=mixed</code>（保证停机先向后端发出 <code>/api/stop</code> 锁存确认）以及语音掉线 <code>Restart=on-failure</code> 自动重试策略（<code>evibot-voice-restart.conf</code>）。</li>
+</ul>
+</li>
+</ol>
+<hr />
+<h2 id="73-rk3588s-npu-inlinecode120-int8">7.3 RK3588S NPU 端侧视觉感知与 <code>hybrid_head</code> INT8 混合量化</h2>
+<p>围绕赛题真实环境低机位目标（<code>config/yolo_classes.yaml</code>），团队采集并构建了纯真机 D2C 对齐 RGB-D 数据集，完成训练、混合量化排雷与 S100 Plus 实机 NPU 部署。</p>
+<h3 id="731-rtx-4050-inlinecode122">7.3.1 防泄漏数据集构建与 RTX 4050 全量训练（<code>stage2_v6</code>）</h3>
+<ul>
+<li><strong>严格按组划分防泄漏（<code>scripts/prepare_yolo_dataset.py</code>）</strong>：累计 S100 Plus 实采 <strong>46 组 222 帧</strong>，严格按 <code>(scene, target, condition, group)</code> 整组切分（<code>seed=1</code>，校验 <strong><code>zero_group_leakage = True</code></strong>），保证相邻视频帧永不跨集泄漏：<code>train = 118</code>（含 50 张校准候选源）、<code>val = 56</code>（含 10 张空背景）、<code>test = 48</code>（含 5 张空背景）。</li>
+<li><strong>8 个输出类别契约</strong>：<code>0: cup_dry</code>、<code>1: fallen_cup</code>、<code>2: water_spill</code>、<code>3: floor_obstacle</code>、<code>4: power_off</code>、<code>5: power_on</code>、<code>6: person_lying</code>、<code>7: passage_blocked</code>。</li>
+<li><strong>训练结果（<code>results/yolo_runs/stage2_v6/model_manifest.json</code>）</strong>：在 NVIDIA RTX 4050 上以 <code>640×640 RGB letterbox</code>（<code>pad=114</code>）训练 YOLOv8n <code>160 epochs</code>（耗时 <code>502.74 s</code>）：<ul>
+<li><strong><code>ultralytics_val</code>（56 张）</strong>：<code>mAP50 = 0.9129</code>、<code>mAP50-95 = 0.6277</code>、<code>P = 0.9096</code>、<code>R = 0.8422</code>（其中 <code>cup_dry=0.995</code>、<code>water_spill=0.995</code>、<code>power_off=0.995</code>、<code>power_on=0.995</code>、<code>person_lying=0.995</code>、<code>floor_obstacle=0.8626</code>、<code>fallen_cup=0.553</code>）。</li>
+<li><strong><code>ultralytics_test</code>（48 张）</strong>：<code>mAP50 = 0.7829</code>、<code>mAP50-95 = 0.5107</code>、<code>P = 0.8068</code>、<code>R = 0.7797</code>（<code>cup_dry=0.995</code>、<code>fallen_cup=0.995</code>、<code>water_spill=0.995</code>、<code>person_lying=0.995</code>、<code>floor_obstacle=0.6711</code>、<code>power_off=0.3317</code>、<code>power_on=0.4975</code>，<code>passage_blocked</code> 在独立测试集 GT 为 <code>0</code> 框）。</li>
+</ul>
+</li>
+</ul>
+<h3 id="732-yolov8-int8-s100-plus-npu">7.3.2 解决 YOLOv8 纯 INT8 坍缩与 S100 Plus 实机 NPU 测速对齐</h3>
+<ul>
+<li><strong>混合量化策略（<code>hybrid_head_int8_fp16_tail</code>，<code>scripts/export_rknn_stage1.py</code>）</strong>：
+  在早期试验中发现，若对 YOLOv8n 整网启用纯 INT8 量化，检测头将 <code>[0..640]</code> 像素坐标与 <code>[0..1]</code> 类别概率合并在同一张量尺度下（<code>scale=2.99</code>），导致类别概率直接坍缩归零。团队通过 Ubuntu 22.04 <code>rknn-toolkit2 2.3.2</code> 对接 50 张<strong>仅来自 <code>train</code> 集</strong>的校准图（<code>train_only_verified: true</code>），采用主干/Neck <code>asymmetric_quantized-8</code> + 将 <code>/model.22</code> 检测头及特征拼接共 <strong>38 个尾层张量保留 <code>float16</code></strong> 的混合量化方案，导出 <strong><code>stage2_v6_rk3588_int8.rknn</code></strong>（<code>5,018,819 B</code>，SHA256 <code>34d5e395...</code>）。</li>
+<li><strong>真机 NPU 与车端 ONNX 冻结输入同源比对（<code>scripts/compare_onnx_rknn.py</code>，<code>conf=0.45</code>, <code>warmup=5</code>）</strong>：</li>
+</ul>
 <table>
 <thead>
 <tr>
-<th style="text-align: left;">模块 / 待测对象</th>
-<th style="text-align: left;">规划部署核 / 硬件加速单元</th>
-<th style="text-align: center;">触发机制</th>
-<th style="text-align: center;">设计预估指标 (待测目标)</th>
-<th style="text-align: center;">内存预估 (RAM)</th>
-<th style="text-align: left;">决赛实机验收与测量方式</th>
+<th style="text-align: left;">评测环境与数据集</th>
+<th style="text-align: center;">Top-1 一致率</th>
+<th style="text-align: center;">语义状态一致率</th>
+<th style="text-align: center;">匹配框数 / Mean IoU</th>
+<th style="text-align: center;">Mean Abs Conf Diff</th>
+<th style="text-align: center;">模型纯推理耗时 (<code>p50 / p95 / mean</code>)</th>
+<th style="text-align: center;">端到端链路耗时 (<code>p50 / p95 / mean</code>)</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td style="text-align: left;"><strong>底盘里程计与激光反应式避障</strong></td>
-<td style="text-align: left;">Cortex-A55 (ROS 节点)</td>
-<td style="text-align: center;">持续 <code>10 Hz</code></td>
-<td style="text-align: center;">单次 <code>&lt; 2 ms</code>，CPU <code>~6%</code></td>
-<td style="text-align: center;"><code>~45 MB</code></td>
-<td style="text-align: left;">ROS 话题频率与回调耗时监控，记录底盘行驶过程中的 CPU 占用</td>
+<td style="text-align: left;">VM 模拟器 <code>val</code>（56 张）</td>
+<td style="text-align: center;"><code>53/56 (94.64%)</code></td>
+<td style="text-align: center;"><code>55/56 (98.21%)</code></td>
+<td style="text-align: center;"><code>76</code> / <code>0.9758</code></td>
+<td style="text-align: center;"><code>0.0212</code></td>
+<td style="text-align: center;"><code>928.17 / 941.03 / 926.54 ms</code></td>
+<td style="text-align: center;"><code>964.63 / 978.47 / 962.48 ms</code></td>
 </tr>
 <tr>
-<td style="text-align: left;"><strong>SLAM 定位与局部路径规划</strong></td>
-<td style="text-align: left;">Cortex-A76 (<code>amcl</code> + <code>move_base</code>)</td>
-<td style="text-align: center;">持续 <code>10 Hz</code></td>
-<td style="text-align: center;">单次 <code>~12 ms</code>，CPU <code>~18%</code></td>
-<td style="text-align: center;"><code>~180 MB</code></td>
-<td style="text-align: left;">实际建图与导航过程通过 <code>top</code> 与 ROS 节点统计监控，区分规划与移动耗时</td>
+<td style="text-align: left;">VM 模拟器 <code>test</code>（48 张）</td>
+<td style="text-align: center;"><code>44/48 (91.67%)</code></td>
+<td style="text-align: center;"><code>45/48 (93.75%)</code></td>
+<td style="text-align: center;"><code>59</code> / <code>0.9793</code></td>
+<td style="text-align: center;"><code>0.0291</code></td>
+<td style="text-align: center;"><code>904.52 / 928.15 / 905.50 ms</code></td>
+<td style="text-align: center;"><code>938.55 / 962.63 / 940.08 ms</code></td>
 </tr>
 <tr>
-<td style="text-align: left;"><strong><code>observe</code> 广角目标检测 (YOLOv8n-RKNN)</strong></td>
-<td style="text-align: left;"><strong>RK3588 NPU Core 0 (INT8)</strong></td>
-<td style="text-align: center;">按需（到达视点停稳后触发）</td>
-<td style="text-align: center;">单次推理 <strong><code>~18 ms</code></strong>，峰值 <code>~1.2 TOPS</code></td>
-<td style="text-align: center;"><code>~120 MB</code></td>
-<td style="text-align: left;">固定模型/输入尺寸与精度模式，统计 P50/P95 推理时延，区分模型推理与图像预处理耗时</td>
+<td style="text-align: left;"><strong>S100 Plus 实机 NPU <code>val</code>（56 张）</strong></td>
+<td style="text-align: center;"><code>51/56 (91.07%)</code></td>
+<td style="text-align: center;"><strong><code>53/56 (94.64%)</code></strong></td>
+<td style="text-align: center;"><code>74</code> / <code>0.977</code> (min <code>0.9043</code>)</td>
+<td style="text-align: center;"><code>0.0194</code></td>
+<td style="text-align: center;"><strong><code>28.131 / 29.262 / 28.207 ms</code></strong></td>
+<td style="text-align: center;"><strong><code>48.155 / 50.455 / 48.241 ms</code></strong></td>
 </tr>
 <tr>
-<td style="text-align: left;"><strong><code>zoom_in</code> 高分辨裁剪重检测</strong></td>
-<td style="text-align: left;"><strong>RK3588 NPU Core 1 (INT8)</strong></td>
-<td style="text-align: center;">按需（仅 L1 疑似项触发）</td>
-<td style="text-align: center;">单次推理 <strong><code>~25 ms</code></strong>，峰值 <code>~1.5 TOPS</code></td>
-<td style="text-align: center;"><code>~95 MB</code></td>
-<td style="text-align: left;">测量裁剪区域 DMA-BUF 零拷贝传输与重检测推理耗时</td>
-</tr>
-<tr>
-<td style="text-align: left;"><strong><code>ask_human</code> 离线语音播报与识别</strong></td>
-<td style="text-align: left;">Cortex-A76 (Sherpa-ONNX 轻量语音)</td>
-<td style="text-align: center;">按需（仅 D 类需要时触发）</td>
-<td style="text-align: center;">单次响应 <code>~60 ms</code>，CPU <code>~10%</code></td>
-<td style="text-align: center;"><code>~150 MB</code></td>
-<td style="text-align: left;">记录语音模型初始化与端到端关键词识别返回耗时</td>
-</tr>
-<tr>
-<td style="text-align: left;"><strong><code>EvidenceAgent</code> 证据决策与落盘</strong></td>
-<td style="text-align: left;">Cortex-A55 (纯 Python 状态机)</td>
-<td style="text-align: center;">每步工具返回后触发</td>
-<td style="text-align: center;">单步决策 <strong><code>&lt; 0.5 ms</code></strong>，CPU <code>&lt; 1%</code></td>
-<td style="text-align: center;"><code>~25 MB</code></td>
-<td style="text-align: left;">纯决策状态机推理耗时（工具返回后至下一调度的时间，严格排除工具内部等待）</td>
-</tr>
-<tr>
-<td style="text-align: left;"><strong>全系统总计（峰值并发规划）</strong></td>
-<td style="text-align: left;"><strong>RK3588 异构协同</strong></td>
+<td style="text-align: left;">车端 CPU ONNX 对照 <code>val</code></td>
 <td style="text-align: center;">—</td>
-<td style="text-align: center;"><strong>端到端响应目标 <code>&lt; 50 ms</code></strong>，NPU <code>&lt; 2.7 / 6.0 TOPS</code></td>
-<td style="text-align: center;"><strong><code>~615 MB / 8 GB (7.7%)</code></strong></td>
-<td style="text-align: left;">分别报告推理、工具等待和整轮巡检耗时；通过采样监控统计 NPU 实际利用率与峰值内存</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;"><code>80.593 / 125.507 / 81.573 ms</code></td>
+<td style="text-align: center;"><code>131.401 / 183.255 / 130.255 ms</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>S100 Plus 实机 NPU <code>test</code>（48 张）</strong></td>
+<td style="text-align: center;"><code>41/48 (85.42%)</code></td>
+<td style="text-align: center;"><strong><code>43/48 (89.58%)</code></strong></td>
+<td style="text-align: center;"><code>57</code> / <code>0.9802</code> (min <code>0.882</code>)</td>
+<td style="text-align: center;"><code>0.0296</code></td>
+<td style="text-align: center;"><strong><code>27.769 / 29.250 / 27.878 ms</code></strong></td>
+<td style="text-align: center;"><strong><code>45.655 / 47.156 / 45.496 ms</code></strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">车端 CPU ONNX 对照 <code>test</code></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;"><code>72.608 / 113.542 / 74.071 ms</code></td>
+<td style="text-align: center;"><code>117.046 / 172.734 / 121.399 ms</code></td>
 </tr>
 </tbody>
 </table>
-<blockquote class="alert-tip">
-<p><strong>设计中的端侧能效特性</strong>：在底盘巡航移动的大部分时间窗口内，设计为 NPU 处于零计算休眠状态；仅在底盘停稳执行 <code>observe</code> 或 <code>zoom_in</code> 的窗口内按需唤醒推理。这不仅规避了机动颠簸对视觉识别的干扰，而且预期可将 RK3588 整机端侧运行功耗控制在良好区间（设计目标 <code>5W ~ 8W</code>）。实际功耗曲线与占空比将在决赛实物部署时通过外接功耗分析仪采样确认。</p>
+<blockquote>
+<p>注：在 <code>8b94e81</code> 提交接入新清晰度标定后复测 <code>stage2_v6_rk3588_int8.rknn</code>（warmup 3 + 20 帧），NPU 内核延迟 <strong><code>p50 = 29.35 ms / p95 = 30.14 ms</code></strong>，含预处理与后处理完整 <code>detect</code> 耗时 <strong><code>p50 = 49.52 ms / p95 = 61.60 ms</code></strong>，较车端 CPU ONNX 加速 <strong>2.4–2.9 倍</strong>。</p>
 </blockquote>
 <hr />
-<h2 id="8">第 8 章 诚实边界、核心能力演进方案与决赛执行计划</h2>
-<h3 id="81">8.1 当前阶段的诚实边界与局限性</h3>
-<p>本着严谨求实的工程态度，我们在初赛阶段明确界定当前系统的边界：
-1. <strong>无云台底盘的垂直视场物理盲区</strong>：Wheeltec S100 与 TurtleBot3 Waffle Pi 均无独立俯仰云台（<code>pan_tilt: none</code>）。对于高于 <code>1.8 m</code> 的高空目标（如厨房顶棚烟雾 <code>C3</code>）或距离 <code>&lt; 0.5 m</code> 的贴地盲区，单靠相机无法在近距直接平视成像，必须依赖远距退后取景或 IoT 传感器（烟感/温感）交叉补盲。
-2. <strong>仿真环境中的感知与信源代理</strong>：初赛阶段由于尚未发放物理真机与真实智能家居设备，仿真中的 <code>observe</code> 采用 Gazebo 底盘运动闭环与几何质量近似（基于目标与机器人相对水平位置及分段质量模型），未映射目标与部分状态标签采用脚本规则，尚未实现完整 3D 障碍物视线求交、垂直视场建模或图像真实特征识别；IoT 与语音为标准契约模拟输入，变焦检测器返回不可用。实验核心用于检验运动闭环、工具调度、证据推演和降级策略，不作为真实图像识别率或实际物理危险检出率的证明。
-3. <strong>静态候选视点配置</strong>：当前每个巡检项的备选抵近视点（<code>alt_views</code>）由先验室内地图几何标定给出，尚未在完全未知的动态家具摆放场景下实现在线连续体素 NBV 采样。</p>
-<hr />
-<h3 id="82">8.2 面向总决赛真机的三大核心能力演进与升级方案</h3>
-<p>初赛阶段，EviBot 已完成了 <strong>L0–L3 四级规则核验闭环</strong>（<code>src/agent/agent.py</code>）、<strong>预设备用视点调度</strong>、<strong>硬件能力抽象</strong>以及独立的 <strong>NBV 视点熵减择优</strong>（<code>src/agent/nbv.py</code>）与 <strong>Dempster-Shafer (D-S) 证据理论多源融合</strong>（<code>src/agent/fusion.py</code>）数学模块。</p>
-<blockquote class="alert-note">
-<p><strong>工程分阶段演进说明（初赛规则基线 $\to$ 决赛在线概率融合）</strong>：
-在初赛阶段，NBV 熵减评分（<code>nbv.py</code>）与贝叶斯/D-S 证据融合（<code>fusion.py</code>）已完成独立模块实现与单元测试验证；同时，考虑到初赛仿真中的观测与 IoT 为几何质量与脚本信源、尚未具备真实物理传感器的概率分布标定，初赛串行仿真主循环（<code>agent.py</code>）稳健采用先验有序视点遍历（<code>alt_views</code>）与确定性物理区间合取规则（<code>rules.py</code>），输出置信度保留有效正常视觉证据的下界（因此初赛日志不直接作为在线连续 NBV 采样或 D-S 融合的运行证明）。进入总决赛接入 <strong>Wheeltec S100 (RK3588 + Orbbec Astra RGB-D)</strong> 真实多模态传感器并完成质量标定后，系统将在保持 <code>RobotClaw</code> 6 原语契约不变的前提下，全面激活在线动态 NBV 与 D-S 概率质量融合，并推进以下三大维度的深度升级：</p>
-</blockquote>
-<div class="mermaid">
-flowchart TD
-    subgraph Dim1 ["维度一：检测与结论准确性升级"]
-        A1["多帧时序滑动窗口滤波<br/>(dwell_ms 窗口内时序权重加权)"]
-        A2["Astra RGB-D 3D 点云几何先验<br/>(RANSAC 地面分割 + 门扇法向量夹角)"]
-        A3["逆光/高光过曝自动评估<br/>(高光掩膜惩罚 + 背光视点重调度)"]
-    end
-
-    subgraph Dim2 ["维度二：报告生成与巡检实时性升级"]
-        B1["机动-感知异步预取流水线<br/>(move_to 途中并发预取 IoT 遥测)"]
-        B2["主通道顺路动态预筛<br/>(减速接近窗口提前放行高置信正常项)"]
-        B3["RK3588 双核 NPU 常驻绑定<br/>(Core 0 广角 + Core 1 裁剪零切换)"]
-    end
-
-    subgraph Dim3 ["维度三：场景与硬件可扩展能力升级"]
-        C1["SLAM 栅格地图拓扑门洞自动提取<br/>(Voronoi 骨架分析免手工标定过渡点)"]
-        C2["在线圆周 NBV 候选视点生成器<br/>(结合局部 Costmap 动态采样无碰撞视点)"]
-        C3["插件化多模态信源注册表<br/>(iot_rules.yaml 声明式接入新传感器)"]
-    end
-
-    A1 & A2 & A3 --> Engine["EvidenceAgent & 融合核心<br/>(src/agent/ 零破坏平滑演进)"]
-    B1 & B2 & B3 --> Engine
-    C1 & C2 & C3 --> Engine
+<h2 id="74-inlinecode233">7.4 无云台主动补盲、<code>belief_pomdp</code> 在线决策、正交线索与离线控制后端</h2>
+<ol>
+<li><strong>Astra S 有效深度域与前向安全走廊校验（<code>src/robotclaw/backends.py</code> &amp; <code>ros2_claw.py</code>）</strong>：<ul>
+<li>基于 13 组实采 16-bit 深度图标定，发现大于 <code>2.2 m</code> 场景出现大量远距拖尾像素，故将 <code>DepthSafetyEstimator</code> 有效测距严格限定在 <strong><code>[0.40, 2.00] m</code></strong>，超域帧仅保留 RGB 识别并显式标为深度不可用。</li>
+<li>针对真机 <strong>18/23 次导航途中误刹停</strong>的根因诊断（Astra S 距地仅 <code>0.2144 m</code>、半垂直视场 <code>22.75°</code>，地面下沿与相机视锥几何交点恰好落在 <code>0.511 m</code>，加之侧边过道瞬时像素引发全帧最小值触发 <code>&lt; 0.50 m</code>），新增 <strong><code>assess_navigation_clearance(depth, min_clearance_m)</code></strong>：导航巡航与避障阶段仅检查图像<strong>前向安全走廊 ROI（行 <code>15%–80%</code>、列 <code>22%–78%</code>）</strong>并要求聚集有效像素达到 <code>max(15, 0.8% × ROI像素)</code>，行车门限按速度自适应放宽至 <code>0.42 m (CAREFUL)</code> / <code>0.36 m (FAST)</code>；同时保留全帧 <code>near_blind_ratio &gt;= 0.35</code> 贴脸防遮挡，且 <code>observe()</code> 取证阶段仍维持完整深度质量评估。</li>
+</ul>
+</li>
+<li><strong>无云台差速对中重拍（<code>src/robotclaw/edge_recenter.py</code>）</strong>：<ul>
+<li>针对 S100 Plus 无云台特性，当目标边界框紧贴左右边缘（<code>edge_margin_ratio &lt;= 0.06</code>）且非横跨大目标时，基于 Astra S 水平视场角 <code>58.4°</code> 针孔模型反解偏转角（<code>3°–29.2°</code>），触发激光侧面净空检查后原地差速转向对中并停稳 <code>300 ms</code> 重拍。</li>
+</ul>
+</li>
+<li><strong>在线 <code>belief_pomdp</code> 与室内画质标定（<code>src/agent/rules.py</code> &amp; <code>rknn_vision.py</code>）</strong>：<ul>
+<li>在实机中启用 <code>belief_pomdp</code> 在线信度更新：对 <code>T4</code>（<code>visual_disambiguates: false</code>，<code>L0</code> 已看清人员平躺），在线信息价值（VoI）计算换视角视觉增益约为 <code>0</code>，自动剪枝无效绕路并直接推进 <code>ask_human</code>；</li>
+<li>修复实机 <code>T5</code> 联调发现的两项缺陷（提交 <code>9165644</code>）：① 允许 <code>ZoomResult</code>（<code>scene_graph=None</code>）匹配 <code>&lt;target&gt;_clear/_normal</code>，消除 <code>zoom_in</code> 清晰结论在 <code>fusion.py</code> 被反向记成高危冲突的问题；② <code>_normal_visual_confidence()</code> 由 <code>min</code> 改为取最佳正常视图 <code>max</code>，避免无深度上限 <code>0.87</code> 的变焦帧锁死 <code>0.90</code> 的 L1 门槛；</li>
+<li>根据实机 <code>T5-N3</code> 低纹理门板/地面场景实测数据，在 <code>rknn_vision.py</code> 中将 <code>assess_visual_frame_quality()</code> 的室内模糊底线由 <code>0.35</code> 标定至 <strong><code>0.24</code></strong>（同时严格保留无深度帧最高 <code>&lt; 0.87</code> 上限，不放行模糊/贴近遮挡帧）。</li>
+</ul>
+</li>
+<li><strong><code>L3_未确认</code> 与 <code>abnormal_clues</code> 正交解耦（提交 <code>953ddbe</code>）</strong>：<ul>
+<li>明确 <strong><code>L3_未确认 = “未能确认正常 → 升级人工”</code></strong>，而“是否观测到危险线索”由独立正交字段 <code>details.abnormal_clues</code>（集合包含 <code>human_requests_help</code>、<code>human_reports_abnormal</code>、<code>visual_conflict</code>、<code>visual_abnormal_detected</code>）在控制 UI 与 HTML 报告的「异常线索」独立区块展示，防止“带着明确求助或局部异常线索收敛 L3”被误解为漏检或无异样。</li>
+</ul>
+</li>
+<li><strong>非阻塞任务控制后端与纯本地离线 UI（<code>src/control/</code>）</strong>：<ul>
+<li><code>EvidenceAgent</code> 运行于独立后台线程，禁用反向 DNS 阻塞后服务端冷启动耗时 <strong><code>0.206 s</code></strong>；巡检中触发 <code>POST /api/stop</code> 后 <strong><code>0.1291 s</code></strong> 取消 Nav2 目标并锁存 <code>stopped</code> 状态（<code>reset()</code> 后回 <code>idle</code> 绝不自动续跑）；集成零外网 CDN 静态控制台与支持内嵌 <code>data:image/png;base64,...</code> 现场原图的单文件离线 HTML 报告导出引擎（<code>report_html.py</code>）。</li>
+</ul>
+</li>
+</ol>
 </div>
-<h4 id="821-accuracy">8.2.1 检测与结论准确性提升（Accuracy）</h4>
-<p>在初赛已完成单元验证的 NBV 熵减模型（<code>nbv.py</code>）与 D-S 证据冲突检测（<code>fusion.py</code>，冲突度上限 <code>DS_CONFLICT_LIMIT = 0.35</code>）基础上，针对真实物理家庭环境的机械抖动、金属/瓷砖镜面高光及单目透视歧义，实施三项升级：</p>
-<ol>
-<li><strong><code>dwell_ms</code> 驻留窗口内的多帧时序滑动窗口滤波（Temporal Consensus Filtering）</strong><ul>
-<li><strong>痛点</strong>：真机底盘急停瞬间存在机械俯仰微颤，且室内灯光频闪或相机自动曝光（AE）收敛易导致首帧检测框抖动。</li>
-<li><strong>升级方案</strong>：充分利用 <code>profiles/wheeltec_s100.yaml</code> 中规划的停稳驻留机制，在底盘停稳后采集有效帧送入 RK3588 NPU 执行时序一致性滤波。采用非负权重且权重和大于零的归一化加权公式：
- $$\bar{p}_c = \frac{\sum_{k=1}^{N} w_k p_{c,k}}{\sum_{k=1}^{N} w_k}, \quad w_k \ge 0, \quad \sum_{k=1}^{N} w_k &gt; 0$$
- 400 ms 窗口、15 Hz 采样和 5 帧中至少 3 帧达到检测阈值可作为候选实验配置，最终参数需实测曝光收敛、采集抖动和延迟后确定。采集不足、质量无效或帧间冲突时明确保留未确认状态（L1 或 L3）。该方法旨在大幅减少单帧瞬态误检与运动残影，实际滤波收益将通过对照实验验证，不盲目承诺完全消除误报。</li>
-</ul>
-</li>
-<li><strong>Orbbec Astra RGB-D 深度几何先验融合（Depth-Assisted 3D Verification）</strong><ul>
-<li><strong>痛点</strong>：纯 2D RGB 图像易受光照阴影和地面花纹干扰，或在大倾角下难以精确分辨门缝微开与完全闭合。</li>
-<li><strong>升级方案</strong>：直接融合 S100 标配的 Orbbec Astra 结构光深度图（有效量程 <code>0.6 m ~ 8.0 m</code>）作为独立几何证据源输入融合模块：<ul>
-<li><strong>通道异物 3D 点云分割（<code>C1/C2</code>）</strong>：对 ROI 区域内的深度点云执行 RANSAC 地面平面拟合，仅当非地面簇点云的真实物理高度 $\Delta z &gt; 2.0\text{ cm}$ 且体积包络达标时，才赋予异常基本概率分配（BPA），旨在最大限度抑制地面反光与花纹干扰，将误检降至最低。若深度数据无效或超出量程，严格保留 Unknown/未确认状态，不强行判别。</li>
-<li><strong>门扇-门框 3D 法向量夹角校验（<code>A1</code>）</strong>：在门缝两侧分别提取门扇平面与门框墙面的 3D 点云法向量 $\vec{n}_{\text{door}}, \vec{n}_{\text{frame}}$，直接计算二面角 $\Delta\theta_{\text{3D}} = \arccos(\vec{n}_{\text{door}} \cdot \vec{n}_{\text{frame}})$ 与深度阶跃 $\Delta d$，消除 2D 透视畸变引起的阈值漂移。</li>
-</ul>
-</li>
-</ul>
-</li>
-<li><strong>逆光/高光过曝自动评估与背光视点重调度（Glare-Aware NBV Re-scoring）</strong><ul>
-<li><strong>痛点</strong>：厨房不锈钢灶台（<code>B1</code>）与阳台落地窗（<code>A2</code>）在日间强光下易出现局部像素饱和。</li>
-<li><strong>升级方案</strong>：在 <code>observe</code> 算子内实时计算目标检测框内的饱和像素占比 $\rho_{\text{glare}} = \frac{|\{x \in \text{ROI} \mid I(x) &gt; 245\}|}{|\text{ROI}|}$。当 $\rho_{\text{glare}} &gt; 15\%$ 时，通过标定的质量函数对该分支赋予适当惩罚并调整融合权重，并在 <code>nbv.py::score_views</code> 中为背离强光入射方向的侧向候选视点附加光照增益项，引导底盘优先绕行至背光侧复核。注意将图像质量分与独立物理信源严格区分，不把单一图像的派生质量当作独立的第二信源。</li>
-</ul>
-</li>
-</ol>
-<h4 id="822-real-time-performance">8.2.2 报告生成与巡检执行实时性提升（Real-Time Performance）</h4>
-<p>在初赛已实现的纯 Python 状态机推理、单遍房间拓扑排序巡检（本轮单组串行巡检总耗时 196.72 s）以及本地证据落盘基线上，面向决赛实机进一步将“移动—观测—核验—出报告”串行链路改造为<strong>异步并发流水线</strong>（逐项流式推送与时间收益比例列为决赛拟验证能力）：</p>
-<table>
-<thead>
-<tr>
-<th style="text-align: left;">优化环节</th>
-<th style="text-align: left;">初赛当前基线（同步串行）</th>
-<th style="text-align: left;">决赛升级方案（异步流水线）</th>
-<th style="text-align: center;">单轮 12 项预计节省耗时 (待测目标)</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align: left;"><strong>IoT 遥测采集</strong></td>
-<td style="text-align: left;">底盘停稳后串行发起 <code>query_iot</code> 阻塞等待（约 <code>0.8 s/次</code>）</td>
-<td style="text-align: left;"><strong>机动-感知异步预取（Async IoT Prefetching）</strong>：底盘在前往目标房间行驶途中，后台异步拉取该房间 IoT 遥测并写入带 TTL（<code>3.0 s</code>）的本地缓存；L2 核验时优先检查缓存时间戳与有效性，命中且未过期时零等待读取，若缓存过期或失败则回退重新查询或保留 L3</td>
-<td style="text-align: center;"><strong><code>~4.5 s</code></strong></td>
-</tr>
-<tr>
-<td style="text-align: left;"><strong>L0 广角初筛</strong></td>
-<td style="text-align: left;">必须完全停稳在 <code>primary_view</code> 后才触发首帧检测</td>
-<td style="text-align: left;"><strong>主通道顺路动态预筛（On-the-Fly L0 Pre-screening）</strong>：底盘沿主通道减速接近目标视点（距离 <code>&lt; 1.8 m</code>、线速度 <code>&lt; 0.15 m/s</code>）时利用 NPU 空闲算力预筛；若连续多帧高置信判定为正常且无遮挡，顺路放行减少急停次数</td>
-<td style="text-align: center;"><strong><code>~15.0 s ~ 22.0 s</code></strong></td>
-</tr>
-<tr>
-<td style="text-align: left;"><strong>L1 局部重检</strong></td>
-<td style="text-align: left;"><code>observe</code> 与 <code>zoom_in</code> 按需串行加载</td>
-<td style="text-align: left;"><strong>RK3588 双核 NPU 算子常驻绑定</strong>：Core 0 常驻广角检测，Core 1 常驻局部裁剪分类，利用 DMA-BUF 零拷贝流转，切换延迟降至毫秒级</td>
-<td style="text-align: center;"><strong><code>~1.5 s</code></strong></td>
-</tr>
-<tr>
-<td style="text-align: left;"><strong>流式看板推送</strong></td>
-<td style="text-align: left;">每完成一项追加写入本地 <code>.jsonl</code>，巡检结束后导出汇总 JSON</td>
-<td style="text-align: left;"><strong>双通道增量状态广播</strong>：每完成一个房间的局部巡检或触发 L3 告警，立即通过 WebSocket / MQTT 增量广播子报告与裁剪证据，实现用户端“边走边看、异常秒级告警”</td>
-<td style="text-align: center;"><strong>首条结论交付延迟预期显著降低</strong></td>
-</tr>
-</tbody>
-</table>
-<p>同时，针对各项升级能力的前置条件与失败处理，团队制定了严谨的验收规范：</p>
-<table>
-<thead>
-<tr>
-<th style="text-align: left;">拟升级能力</th>
-<th style="text-align: left;">前置条件</th>
-<th style="text-align: left;">建议验收方式与失败处理</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align: left;"><strong>RGB-D 几何复核</strong></td>
-<td style="text-align: left;">深度标定、量程内有效 ROI、已对齐 RGB/深度</td>
-<td style="text-align: left;">分开统计阴影、反光与小障碍案例；无效深度严格保留 Unknown / 未确认</td>
-</tr>
-<tr>
-<td style="text-align: left;"><strong>高光质量降权</strong></td>
-<td style="text-align: left;">ROI 真实像素采样、质量分到证据映射标定</td>
-<td style="text-align: left;">对照比较降权前后误确认与额外 L3 率；不将 RGB 派生质量当作独立信源</td>
-</tr>
-<tr>
-<td style="text-align: left;"><strong>IoT 异步预取</strong></td>
-<td style="text-align: left;">设备时间戳校验、TTL、缓存失效与并发控制</td>
-<td style="text-align: left;">缓存命中时严格检查新鲜度；失效/超时回退同步查询或保留 L3；记录实际命中率与时延</td>
-</tr>
-<tr>
-<td style="text-align: left;"><strong>在线动态 NBV</strong></td>
-<td style="text-align: left;">安全候选生成、代价/信息增益模型及位姿预测</td>
-<td style="text-align: left;">保存每轮候选评分、实际选择与执行反馈；无可靠输入时明确降级使用配置视点</td>
-</tr>
-<tr>
-<td style="text-align: left;"><strong>流式报告推送</strong></td>
-<td style="text-align: left;">每项本地持久化、发布确认机制、断线恢复</td>
-<td style="text-align: left;">测量首条证据及异常告警可见延迟；网络传输失败不影响本地审计落盘</td>
-</tr>
-<tr>
-<td style="text-align: left;"><strong>声明式信源注册</strong></td>
-<td style="text-align: left;">有限且可校验的声明式规则、物理单位与标定基准</td>
-<td style="text-align: left;">未知或格式错误规则拒绝参与结案，详实记录配置缺失原因并报告 L3</td>
-</tr>
-</tbody>
-</table>
-<h4 id="823-scalability">8.2.3 场景与硬件可扩展能力提升（Scalability）</h4>
-<p>在初赛已实现的 <code>profiles/*.yaml</code> 硬件解耦与 <code>checklist_12.yaml</code> 数据驱动配置基础上，进一步消除新户型部署时的人工坐标标定与新增传感器的代码修改成本：</p>
-<ol>
-<li><strong>基于 SLAM 占据栅格地图的拓扑门洞自动提取（Auto-Topological Portal Extraction）</strong><ul>
-<li><strong>痛点</strong>：当前更换新比赛场地后，需人工在地图上量取门洞内外两侧的安全过渡点（<code>_room_transition_waypoints</code>）以防穿门擦碰。</li>
-<li><strong>升级方案</strong>：在 Cartographer / Gmapping 生成 2D 占据栅格地图（Occupancy Grid）后，运行基于<strong>欧氏距离变换（EDT）与 Voronoi 拓扑骨架</strong>的自动分析脚本：自动识别距离变换局部极小值对应的狭窄通道（宽度 <code>0.7 m ~ 1.2 m</code> 即为门洞），沿门洞中心线法向两侧各自动外推 <code>0.45 m</code> 生成标准过渡路点对，并基于房间连通图利用 TSP 启发式算法自动输出低折返的巡检序列，设计目标是将新场地部署标定时间显著压缩（规划目标至 5 分钟以内）。</li>
-</ul>
-</li>
-<li><strong>以目标为中心的在线圆周 NBV 候选视点生成器（Online Safe-Ring Viewpoint Generator）</strong><ul>
-<li><strong>痛点</strong>：当前 <code>checklist_12.yaml</code> 中的备选视点 <code>alt_views</code> 需人工预先配置坐标，若决赛现场临时移动了椅子或纸箱，预设 <code>alt_views</code> 可能恰好被占据。</li>
-<li><strong>升级方案</strong>：只需在配置中声明待检目标的 3D 坐标 $(x_t, y_t, z_t)$ 与期望观测距离区间 $[r_{\min}, r_{\max}]$。当触发 L1 抵近复核时，系统围绕 $(x_t, y_t)$ 在半径 $r \in [0.8\text{ m}, 1.4\text{ m}]$ 圆弧上按 $\Delta\phi = 30^\circ$ 自动生成候选视点环，实时查询 ROS 局部代价地图（Local Costmap）剔除处于障碍物膨胀区或视线被遮挡的候选点，再将其余安全视点直接送入现有的 <code>nbv.py::score_views</code> 计算信息增益/代价并择优导航。若在线生成失败或无安全候选，稳健回退至配置中的静态视点。</li>
-</ul>
-</li>
-<li><strong>声明式多模态信源注册表（Declarative Sensor Fusion Registry）</strong><ul>
-<li><strong>痛点</strong>：若决赛新增传感器品类（如厨房水浸传感器、卧室毫米波跌倒雷达、二氧化碳传感器），当前需在 <code>rules.py</code> 中编写对应的 <code>if/elif</code> 分支。</li>
-<li><strong>升级方案</strong>：将传感器判据抽离为声明式配置文件 <code>data/iot_rules.yaml</code>，统一定义各传感器的 <code>metric_name</code>、安全阈值区间 $[v_{\text{safe\_min}}, v_{\text{safe\_max}}]$、高危阈值 $v_{\text{danger}}$ 以及映射至 <code>fusion.py</code> 的 D-S 基本概率分配函数（BPA 映射曲线）。接入全新智能家居设备时，仅需在 YAML 中追加声明即可自动参与多源交叉核验与冲突消解，未通过校验或缺失的规则将被严格拒绝参与结案并记录审计原因。</li>
-</ul>
-</li>
-</ol>
+<div class="chapter-container">
+<h1 id="8-g0g540">第 8 章 决赛真机分级验收（G0–G5）、40 例实测评估与诚实交付边界</h1>
+<p>本章汇总轮趣 S100 Plus（RK3588S）真机从安全门槛（G0）到系统级冻结（G5）的完整实测数据、40/45 静态目标级用例统计、3 次独立断网冷启动验证、与初赛预估目标的闭环对照，以及严谨的诚实边界披露与决赛赛场 30 分钟快速部署流程。</p>
 <hr />
-<h3 id="83-3">8.3 晋级总决赛后 3 周真机落地执行计划</h3>
-<p>收到主办方寄送的 <strong>Wheeltec S100 (RK3588)</strong> 真机后，团队将以“<strong>每周确保保底基线、按依赖关系递进扩展</strong>”为核心原则，按以下 3 周（21 天）里程碑推进实物落地与现场演示准备：</p>
+<h2 id="81-g0g4">8.1 G0–G4 分阶段真机安全与功能验收结果总览</h2>
+<p>依据 <code>docs/分工清单.md</code> 定义的阶段门槛，团队按“先安全制动、后单项导航、再 NPU 视觉、最后多源联调与统一控制”的顺序完成全部 G0–G4 真机验收：</p>
 <table>
 <thead>
 <tr>
-<th style="text-align: center;">阶段</th>
-<th style="text-align: center;">时间周期</th>
-<th style="text-align: left;">核心工程任务</th>
-<th style="text-align: left;"><strong>保底验收里程碑 (必达)</strong></th>
-<th style="text-align: left;">递进扩展任务 (按进度推进)</th>
+<th style="text-align: left;">阶段门槛</th>
+<th style="text-align: left;">核心验收内容</th>
+<th style="text-align: left;">真机实测量化证据与通过结论</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td style="text-align: center;"><strong>第一周：驱动打通、接口验收与基线导航</strong></td>
-<td style="text-align: center;">Day 1 – Day 7</td>
-<td style="text-align: left;">1. 开箱实测 S100 底盘尺寸、相机/雷达安装高度，回填 <code>profiles/wheeltec_s100.yaml</code><br/>2. 跑通 S100 底盘 STM32 串口驱动、TOF 2D 激光雷达建图与 <code>move_base</code> 导航<br/>3. 编写 <code>RealRobotClaw</code> 适配器并对接真实底盘运动与传感器接口</td>
-<td style="text-align: left;"><strong>完成接口与驱动验收</strong>：真机可在现场实际场地内通过人工标定路点稳定走完 12 个点位，底层接口字段、异常超时处理通过契约测试验证</td>
-<td style="text-align: left;">研发基于 Occupancy Grid 的拓扑门洞自动提取与 Voronoi 骨架分析辅助脚本</td>
+<td style="text-align: left;"><strong>G0 运动与传感安全</strong></td>
+<td style="text-align: left;">里程计精度；全速制动滑行；360° 原地转角；手柄硬件抢占；5 类传感失效闭锁；Nav2 超时取消</td>
+<td style="text-align: left;">• <code>0.25 m/s</code> 地面实测位移 <code>0.4790 m</code> vs <code>/odom_combined 0.4735 m</code>（误差 <code>&lt; 1%</code>）<br/>• <code>0.40 m/s</code> 停稳滑行 <code>7.9–9.3 cm / 0.559 s</code>；<code>360°</code> 原地转 <code>/odom_combined = 363.62°</code>（滑行 <code>3.51°</code>）<br/>• PS2 无线手柄 <code>&lt; 0.25 s</code> 抢占反转，松手速度锁死 <code>0.000 m/s</code><br/>• <code>lidar_front_blocked:0.24m</code>、<code>depth_all_zero_or_blind</code>、<code>depth_frame_stale</code>、<code>lidar_scan_stale</code>、<code>lidar_scan_unavailable</code> <strong>5 类失效全部原地拒发车</strong><br/>• Nav2 <code>0.25 m/s</code> 超时取消（<code>3.062 s</code>）无崩溃，滑行 <code>5.66 cm / 0.574 s</code> 归零</td>
 </tr>
 <tr>
-<td style="text-align: center;"><strong>第二周：真实观测闭环、深度点云与多模态接入</strong></td>
-<td style="text-align: center;">Day 8 – Day 14</td>
-<td style="text-align: left;">1. 将视觉检测模型转换为 RK3588 <code>.rknn</code> INT8 格式并在 NPU 上完成推理验证<br/>2. 接入 Orbbec Astra RGB-D 深度图与真实 Zigbee/Wi-Fi 传感器（燃气/温感/插座），标定数据时效 TTL 与有效量程<br/>3. 在真实传感器驱动下打通四级证据决策主循环</td>
-<td style="text-align: left;"><strong>打通真实感知与多模态闭环</strong>：在真实环境下完成全量 12 项巡检主线闭环，重点验证 <code>B1</code>（反光灶台+燃气探头）与 <code>D3</code>（静止人员+语音交互）实物闭环</td>
-<td style="text-align: left;">部署 <code>dwell_ms</code> 动态多帧滤波、深度点云平面拟合与异步 IoT 预取流水线</td>
+<td style="text-align: left;"><strong>G1 单项闭环与标定</strong></td>
+<td style="text-align: left;">场地 SLAM 建图；ZUPT 陀螺零偏消除；AMCL 到点精确度；未标定预检守卫</td>
+<td style="text-align: left;">• 构建 <code>maps/dorm_map.yaml</code>（<code>122×95 @ 0.05 m/pix</code>）<br/>• ZUPT 消除 <code>-0.00319 rad/s</code> 静止零偏（静止 <code>dyaw = 0.00000</code>）<br/>• <code>T2</code> 自主抵达耗时 <code>5.182 s</code>（航向偏差 <code>1.6°</code>，<code>rgbd_skew_s = 0.045 s</code>）<br/>• 对未标定 <code>checklist_venue.yaml</code> 发车请求返回 HTTP <code>400 (uncalibrated_item_pose)</code></td>
 </tr>
 <tr>
-<td style="text-align: center;"><strong>第三周：重复运行、鲁棒性压测与现场演练</strong></td>
-<td style="text-align: center;">Day 15 – Day 21</td>
-<td style="text-align: left;">1. 开展多轮次全流程重复运行实验，记录导航成功率、工具调用次数与端到端耗时，如遇局部阻挡执行有限重试并由 L3 稳健兜底<br/>2. 针对决赛现场场地尺寸开展快速建图与点位标定实操演练<br/>3. 录制真机一镜到底实测对比视频，准备答辩现场 Live Demo 备选预案</td>
-<td style="text-align: left;"><strong>达成稳定巡检与演示交付</strong>：实现全流程自主巡检与实时证据 JSONL/看板流式输出，统计并如实报告实际运行轮数、耗时及偶发失败案例</td>
-<td style="text-align: left;">验证在线圆周 NBV 视点生成器在临时障碍物场景下的动态避障重观测</td>
+<td style="text-align: left;"><strong>G2 视觉与 NPU 加速</strong></td>
+<td style="text-align: left;">官方样例 &amp; 自训 <code>stage2_v6</code> INT8 NPU；Astra S 有效域；上下文防干扰</td>
+<td style="text-align: left;">• 官方 <code>resnet18</code> <code>p50=4.22 ms / p95=4.85 ms</code>；自训 <code>stage2_v6</code> NPU 纯推理 <strong><code>p50=27.77–29.35 ms</code></strong>、端到端 <strong><code>45.66–49.52 ms</code></strong><br/>• 实测标定 <code>[0.40, 2.00] m</code> 深度有效域（超域仅用 RGB 识别）<br/>• 非当前目标检测框隔离至 <code>context_detections</code>，消除跨类别 NMS 与背景误触发</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>G3 多源交叉与主动取证</strong></td>
+<td style="text-align: left;">静态 <code>T3 IoT</code> / <code>T4 voice</code>；动态 Step 2B（<code>T1/T2/T3/T5</code>）；无云台差速对中重拍；低盲区悬空物刹停</td>
+<td style="text-align: left;">• <code>verify_g3_static</code> <code>T3: PASS=12, FAIL=0, SKIP=1</code>；<code>T4: PASS=2, FAIL=0, SKIP=1</code>（<code>scene_verified=True</code>）<br/>• 动态实车 <code>T1</code> L0 早停（<code>0.9045</code>）、<code>T2</code> 沿 <code>cup_side_right</code> 换位后置信度由 <code>0.8560</code> 升至 <strong><code>0.9233</code> 达成 <code>L1_抵近</code></strong>、<code>T3</code> IoT 正常但视觉冲突触发 <code>visual_conflict</code> 一票否决收敛 <code>L3</code>、<code>T5</code> 退至备选视点达成 <strong><code>L1_抵近</code>（<code>0.916</code>）</strong><br/>• <code>edge_recenter</code> 实车触发 <code>T1</code> 左转 <code>+19.51°</code>、<code>T2</code> 右转 <code>-24.21°</code>（置信度 <code>0.4587 → 0.6597</code>）<br/>• 面对低于 <code>N10P</code> 扫描面（<code>0.146 m</code>）的悬垂衣物（<code>0.443 m</code>）与白拖鞋（<code>0.50 m</code>），触发 <code>safety_aborted:depth_obstacle_too_close</code> 实车刹停</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>G4 统一控制与离线 UI</strong></td>
+<td style="text-align: left;">非阻塞控制后端；运行中急停锁存；多目标串联实车闭环与单文件 HTML 导出</td>
+<td style="text-align: left;">• 禁用反向 DNS 后服务冷启动 <strong><code>0.206 s</code></strong><br/>• 行驶中调用 <code>POST /api/stop</code> <strong><code>0.1291 s</code></strong> 退出 Nav2 并锁存 <code>stopped</code>，<code>reset()</code> 回 <code>idle</code> 不自动续跑<br/>• 多项串联真机巡检 <code>run_20261129_195127_b1d493</code> 总耗时 <strong><code>91.657 s</code></strong>，导出零外网单文件 HTML <strong><code>3,730,342 B</code></strong>（内嵌 <code>7</code> 张现场 PNG）</td>
 </tr>
 </tbody>
 </table>
-<blockquote class="alert-note">
-<p><strong>风险控制与兜底机制</strong>：三周开发严格遵循主线优先原则。若第一周自动拓扑模块开发不及预期，立即回退至经过初赛检验的人工标定路网，不阻塞第二周核心感知闭环；若深度点云或动态 NBV 在复杂现场发生退化，系统自动降级使用预设视点与规则级判定，确保现场演示具备确定性的保底完赛能力。</p>
+<hr />
+<h2 id="82-t1t54040">8.2 决赛靶标（T1–T5）40/40 静态真机目标级实测分析</h2>
+<p>按照 <code>5 项 × 3 条件（正常 / 异常 / 遮挡）× 3 回合 = 45 例</code> 的严格验收方案，团队在 <code>docs/evidence/target_cases_20261201.md</code> 完成了全部 <strong>40/40 静态 <code>[S]</code> 真机实测</strong>（保留余下 5 例须底盘真实位移的 <code>[M]</code> 用例待双人动车窗口执行），并通过 <code>scripts/summarize_evidence_runs.py</code> 对 40 份规范 <code>report.json</code> 自动汇总（总耗时 <code>159.035 s</code>，单轮均值 <code>3.976 s</code>，<code>iot_simulated_count=9</code>，<code>voice_inquiry_count=9</code>）：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">巡检靶标（<code>target_id</code> / 最低要求）</th>
+<th style="text-align: center;">已测 / 计划</th>
+<th style="text-align: center;">结论分布 (<code>L0 / L1 / L2 / L3</code>)</th>
+<th style="text-align: center;">异常线索 (<code>abnormal_clues</code>)</th>
+<th style="text-align: center;">错误确认正常</th>
+<th style="text-align: left;">关键工程现象与严谨核查</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong><code>T1</code> 地面散落物</strong>（<code>floor_obstacles</code>, <code>L0</code>）</td>
+<td style="text-align: center;"><code>9 / 9</code></td>
+<td style="text-align: center;"><code>4 / 0 / 0 / 5</code></td>
+<td style="text-align: center;"><code>visual_conflict</code>×2、<code>visual_abnormal_detected</code>×1</td>
+<td style="text-align: center;"><strong><code>1</code> (<code>T1-A2</code>)</strong></td>
+<td style="text-align: left;">正常地面 <code>3/3 L0</code>（<code>100%</code>）；遮挡 <code>3/3</code> 全守 <code>L3</code>；<strong><code>T1-A2</code> 如实记 1 例漏检</strong>（<code>~2 m</code> 远距白拖鞋紧贴白踢脚线，子阈值响应仅 <code>0.0181</code>，因缺乏同类低对比远距训练样本被 <code>absence_verified</code> 放行）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong><code>T2</code> 倾倒一次性水杯</strong>（<code>fallen_cup</code>, <code>L1</code>）</td>
+<td style="text-align: center;"><code>7 / 9</code></td>
+<td style="text-align: center;"><code>0 / 3 / 0 / 4</code></td>
+<td style="text-align: center;"><code>visual_abnormal_detected</code>×1</td>
+<td style="text-align: center;"><code>0</code></td>
+<td style="text-align: left;">正常直立干杯 <code>3/3 L1</code>（<code>100%</code>）；倒地与过曝逆光 <code>4/4 L3</code> 零误放行（<code>T2-O1/O2 [M]</code> 椅腿遮挡换位待动车）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong><code>T3</code> 便携电器功耗交叉</strong>（<code>heater_appliance</code>, <code>L2</code>）</td>
+<td style="text-align: center;"><code>9 / 9</code></td>
+<td style="text-align: center;"><code>0 / 0 / 0 / 9</code></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;"><code>0</code></td>
+<td style="text-align: left;">在 <code>power_off</code> 测试集 <code>AP50=0.332</code> 漏检约束下，即使注入 <code>--iot-scenario normal</code>，安全护栏严格禁止仅凭 IoT 结案，9 例全部诚实收敛 <code>L3_未确认</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong><code>T4</code> 卧床人员卧姿核查</strong>（<code>person_lying</code>, <code>L2</code>, <code>belief_pomdp</code>）</td>
+<td style="text-align: center;"><strong><code>9 / 9</code></strong></td>
+<td style="text-align: center;"><code>0 / 0 / 3 / 6</code></td>
+<td style="text-align: center;"><code>human_requests_help</code>×3</td>
+<td style="text-align: center;"><strong><code>0</code></strong></td>
+<td style="text-align: left;"><strong>全量 100% 达标</strong>：清醒拒绝帮助（<code>&quot;不需要。&quot;</code>）<code>3/3 L2_交叉 (conf=0.927)</code>；求助 <code>3/3 L3 + human_requests_help</code>；30s 静默/被子遮盖/背对沉默 <code>3/3 L3 + human_no_response</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong><code>T5</code> 通道净空与悬空阻断</strong>（<code>corridor_passage</code>, <code>L1</code>）</td>
+<td style="text-align: center;"><code>6 / 9</code></td>
+<td style="text-align: center;"><code>0 / 2 / 0 / 4</code></td>
+<td style="text-align: center;"><code>visual_abnormal_detected</code>×2</td>
+<td style="text-align: center;"><code>0</code></td>
+<td style="text-align: left;">修复 <code>ZoomResult</code> <code>scene_graph=None</code> 规则 bug（<code>9165644</code>）后 <code>T5-N1/N2</code> 过 <code>L1</code>（<code>0.987 / 0.989</code>）；<code>T5-N3</code> 实测因低纹理地面 <code>sharpness=0.2585</code> 保守停 <code>L3</code>（在 <code>8b94e81</code> 室内清晰度标定回放中已提升至 <code>0.9087</code>）；<code>O1–O3</code> 守在 <code>L3</code>（另据实记 <code>T5-O1</code> 首轮 <code>0.9 m</code> 露出地面墙面曾过 <code>L1</code>，<code>A1–A3 [M]</code> 待动车）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>静态验收小计</strong></td>
+<td style="text-align: center;"><strong><code>40 / 45</code></strong></td>
+<td style="text-align: center;"><strong><code>4 / 5 / 3 / 28</code></strong></td>
+<td style="text-align: center;"><strong><code>9</code> 项带明确线索</strong></td>
+<td style="text-align: center;"><strong><code>1 / 40</code></strong></td>
+<td style="text-align: left;">除如实保留 <code>T1-A2</code> 极端低对比边界外，其余 39 例未出现任何无证据虚假安全结案</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="83-3">8.3 3 次独立断网冷启动与故障恢复实测验证</h2>
+<p>为严格满足 <strong>G5 离线启动门槛（<code>&lt;= 60 s</code> 待命且零外网依赖）</strong>，在未插 24V 充电器（<code>/PowerVoltage = 24.084 V</code>）且通过 <code>sudo nmcli radio wifi off</code> 彻底断网（<code>ip route</code> 无默认网关、<code>curl_rc = 6</code>）条件下执行 <strong>3 次连续冷重启</strong>，并以车机 <code>journalctl --user -b &lt;n&gt; -o short-monotonic</code> 内核单调时钟核对里程碑耗时（详见 <code>docs/evidence/offline_cold_start_sop.md</code>）：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: center;">断网冷启动轮次</th>
+<th style="text-align: left;">系统内核 <code>boot_id</code> / 会话 ID</th>
+<th style="text-align: center;">ROS 2 图就绪</th>
+<th style="text-align: center;">语音本地 VAD/IPC 就绪</th>
+<th style="text-align: center;">控制后端与 UI 待命</th>
+<th style="text-align: center;"><code>bringup</code> / <code>wheeltec_robot_node</code> 进程数</th>
+<th style="text-align: center;"><code>task_auto_started</code></th>
+<th style="text-align: left;">断网异常检验结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: center;"><strong>第 1 次</strong></td>
+<td style="text-align: left;"><code>49730237...</code> / <code>20261201-230822-a0c21681</code></td>
+<td style="text-align: center;"><code>32.4 s</code></td>
+<td style="text-align: center;"><code>34.1 s</code></td>
+<td style="text-align: center;"><strong><code>37.6 s</code></strong></td>
+<td style="text-align: center;"><code>1 / 1</code></td>
+<td style="text-align: center;"><code>false</code></td>
+<td style="text-align: left;">同步执行断网 <code>T4</code> 问询，ASR 无网后安全收口 <strong><code>L3_未确认</code></strong>（<code>human_unavailable</code>，<code>0</code> 误判正常）</td>
+</tr>
+<tr>
+<td style="text-align: center;"><strong>第 2 次</strong></td>
+<td style="text-align: left;"><code>650ee1fc...</code> / <code>20261201-231227-c204bc48</code></td>
+<td style="text-align: center;"><code>32.6 s</code></td>
+<td style="text-align: center;"><code>34.5 s</code></td>
+<td style="text-align: center;"><strong><code>37.7 s</code></strong></td>
+<td style="text-align: center;"><code>1 / 1</code></td>
+<td style="text-align: center;"><code>false</code></td>
+<td style="text-align: left;">三项单元 <code>active</code>，<code>ipc_ready</code> 待命</td>
+</tr>
+<tr>
+<td style="text-align: center;"><strong>第 3 次</strong></td>
+<td style="text-align: left;"><code>52d810f7...</code> / <code>20261201-231555-1f930859</code></td>
+<td style="text-align: center;"><code>32.7 s</code></td>
+<td style="text-align: center;"><code>36.6 s</code></td>
+<td style="text-align: center;"><strong><code>37.3 s</code></strong></td>
+<td style="text-align: center;"><code>1 / 1</code></td>
+<td style="text-align: center;"><code>false</code></td>
+<td style="text-align: left;">三项单元 <code>active</code>，<code>ipc_ready</code> 待命</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>注：早期 <code>11/30</code> 联网冷启动曾暴露 <code>evibot-voice</code> Drop-in <code>Restart=no</code> 导致单次异常退出后需人工拉起的问题；修复入库 <code>evibot-voice-restart.conf</code>（<code>Restart=on-failure, RestartSec=10</code>）后，连续 3 次真断网冷启动均一次通过（稳定 <strong><code>37.3–37.7 s</code></strong> 就绪），并同时保留离线模式下语音安全降级 <code>L3</code>、决赛现场连手机热点开启实时 ASR 识别的双模运行策略。</p>
 </blockquote>
 <hr />
-<h2 id="_1">附录：代码工程目录结构与运行环境说明</h2>
-<h3 id="a1">A.1 仓库目录结构</h3>
+<h2 id="84-vs">8.4 初赛工程预估 vs 决赛真机实测闭环对照</h2>
+<p>将初赛报告（第 7 章规划阶段）各项预估指标与决赛真机实测结果进行逐一核对：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">对比维度</th>
+<th style="text-align: left;">初赛报告预估 / 基线</th>
+<th style="text-align: left;">决赛真机实测结果（S100 Plus / <code>1d60fc9</code>）</th>
+<th style="text-align: left;">达成评估</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>上层决策层跨平台修改</strong></td>
+<td style="text-align: left;">保持 <code>src/agent/</code> 核心策略解耦兼容</td>
+<td style="text-align: left;"><code>EvidenceAgent</code> 全程未引入任何 <code>rclpy</code>/<code>rospy</code> 依赖，新增 <code>Ros2RobotClaw</code> 与 <code>belief_pomdp</code>/<code>edge_recenter</code> 扩展适配</td>
+<td style="text-align: left;"><strong>架构解耦完全兑现</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>S100 Plus 物理档案对齐</strong></td>
+<td style="text-align: left;">假定 <code>0.30 m</code> 相机高度、<code>4</code> 麦阵列</td>
+<td style="text-align: left;">CAD + 卷尺实测对齐 <code>wheeltec_s100_plus.yaml</code>（<code>0.2144 m</code> 高度、<code>0.3425 m</code> 后悬、<code>M260C 6 麦</code>、<code>N10P 0.1461 m</code>）</td>
+<td style="text-align: left;"><strong>完成实物几何标定</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>RK3588 NPU 单帧推理耗时</strong></td>
+<td style="text-align: left;">估算 <code>~18–25 ms</code>、端到端 <code>&lt; 50 ms</code></td>
+<td style="text-align: left;"><code>stage2_v6</code> INT8 混合量化实测纯推理 <strong><code>27.77–29.35 ms</code></strong>，端到端 <strong><code>45.66–49.52 ms</code></strong></td>
+<td style="text-align: left;"><strong>端到端达 <code>&lt; 50 ms</code> 目标</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>全自动回归测试覆盖</strong></td>
+<td style="text-align: left;">初赛主线 <code>217</code> 项</td>
+<td style="text-align: left;">扩展至 PC <code>385+14+5</code> 项；S100 Plus 实机 <strong><code>398 passed, 4 skipped</code></strong>（含 Nav2、RKNN、IPC、UI、冷启动自启与冻结校验）</td>
+<td style="text-align: left;"><strong>规模提升 <code>+83%</code> 且双端全绿</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>整机上电可用性</strong></td>
+<td style="text-align: left;">未规划无登录系统级自启</td>
+<td style="text-align: left;">实现 3 单元 systemd 离线自启，3 次断网冷启动 <strong><code>37.3–37.7 s</code></strong> 待命、<code>task_auto_started=false</code></td>
+<td style="text-align: left;"><strong>超越 G5 <code>60 s</code> 目标</strong></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="85-30">8.5 已知诚实边界、待补动态实验与决赛现场 30 分钟快速部署方案</h2>
+<p>本着嵌入式工程实事求是的原则，在提交冻结清单（<code>docs/freeze/freeze_manifest_20261130.md</code>）与本报告中如实披露当前未决项与现场预案：</p>
+<h3 id="851">8.5.1 当前诚实边界与剩余待补项</h3>
+<ol>
+<li><strong>视觉模型边界</strong>：① <code>T1-A2</code>（<code>~2 m</code> 远距白拖鞋贴纯白踢脚线低对比度漏检 <code>subthreshold=0.0181</code>）保留为 <code>stage2_v6</code> 已知能力边界，现场演示优先使用对比明确的标准测试道具并由 <code>L1</code> 抵近兜底；② <code>power_off (AP50=0.332)</code>、<code>power_on (AP50=0.497)</code> 远距指示灯弱类及 <code>passage_blocked (test GT=0)</code> 依赖 <code>L1</code> 抵近、深度防撞与 <code>rule_cross</code> 护栏保障零误报正常。</li>
+<li><strong>硬件档案待补标定项</strong>：<code>wheeltec_s100_plus.yaml</code> 中 <code>calibration_status</code> 保持 <code>pending_hardware</code>（全速域外参复核与 <code>7S LiFePO4</code> <code>low_voltage_warn_v</code> 负载放电阈值待系统性标定，目前控制台严格展示实时 <code>/PowerVoltage</code> 且 <code>&gt;= 23.5 V</code> 方可发车）。</li>
+<li><strong>动态验收余项（待双人动车窗口执行）</strong>：① 目标级 45 例中剩余 5 例 <code>[M]</code>（<code>T2-O1/O2</code> 餐椅腿遮挡、<code>T5-A1/A2/A3</code> 门口纸箱与悬空椅背）；② <code>paired_experiments_20261201.md</code> 规范下的 <strong>3 对（6 次）<code>fixed_glance</code> vs <code>belief_pomdp</code> 成对对照实验</strong>与 <strong>3 次生产策略完整巡检</strong>；③ 已合入 <code>8b94e81</code> 的 <code>0.24 m</code> Nav2 膨胀半径与前向深度走廊校验在实车多障碍绕行中的连续压测。</li>
+<li><strong>语音线上/离线边界</strong>：纯离线本地声学已具备 VAD+IPC 断网自启能力（<code>34.1–36.6 s</code> 就绪），但高精度 ASR 仍调用外部云端接口（纯断网下安全触发 <code>human_unavailable → L3_未确认</code>）；决赛现场若需展示 <code>T4</code> 语音交互闭环（<code>L2_交叉</code>），将通过连接手机热点确保实时 ASR 可用。</li>
+</ol>
+<h3 id="852-inlinecode27630">8.5.2 决赛赛场（<code>12/06</code>）30 分钟现场快速部署规程</h3>
+<p>针对赛场仅允许比赛当天入场（实景分区为<strong>客餐厅 + 卧室</strong>）的约束，现场不重新训练模型，严格按以下 5 步完成 30 分钟内可跑通闭环：</p>
+<ol>
+<li><strong>SLAM 建图与原点十字线锁定（10 min）</strong>：停用自启服务后运行 2D SLAM 导出赛场地图（如 <code>maps/venue_map.yaml</code>），<strong>在地面用胶带标出建图原点 <code>(0, 0, 0)</code></strong>（匹配 <code>amcl</code> <code>set_initial_pose: True</code>）。</li>
+<li><strong>更新 <code>data/checklist_venue.yaml</code> 与校验预检字段（10 min）</strong>：手推或遥控车至 <code>T1–T5</code> 观测点与 <code>alt_views</code>，读取 <code>/amcl_pose</code> 填入坐标（确保距墙 <code>&gt;= 0.45 m</code>、无云台目标 <code>1.5–2.0 m</code> 居中偏左），并将全部条目的 <code>coord_status</code> 由 <code>placeholder_pending_slam_map</code> 改为 <strong><code>amcl_calibrated</code></strong>（否则 <code>src/control/preflight.py</code> 将拒发车），保持语义契约字段零修改。</li>
+<li><strong>切换环境变量与重启自启栈（3 min）</strong>：通过 <code>EVIBOT_MAP_PATH</code> 与 <code>EVIBOT_CHECKLIST_PATH</code> 指向赛场地图与清单后重启 <code>evibot-bringup</code> 与 <code>evibot-demo</code>，确认 <code>/api/preflight</code> 三灯全绿。</li>
+<li><strong>手机热点连接与电压安全核对（2 min）</strong>：核对拔掉充电器后电压 <code>&gt;= 23.5 V</code>；接入手机热点并以单句语音验证 <code>T4</code> 通路。</li>
+<li><strong>双人护航单轮冒烟与哈希锁定（5 min）</strong>：持 PS2 手柄护航跑通 1 轮现场 <code>T1–T5</code>（含导出单文件 HTML 报告），随后执行 <code>python3 scripts/freeze_manifest.py --tag 20261206</code> 刷新现场地图与清单 SHA256 指纹供答辩查验。</li>
+</ol>
+<hr />
+<h2 id="_1">附录：决赛真机工程目录结构与运行环境清单</h2>
+<h3 id="a1">A.1 决赛核心模块与脚本总表</h3>
 <pre><code class="language-text">evibot/
+├── config/
+│   ├── s100_plus_nav2_params.yaml     # S100 Plus MPPI / Navfn / AMCL 参数（0.24 m 膨胀与足迹保护）
+│   ├── s100_plus_algorithm.yaml       # 在线 POMDP / NBV 与多源规则权重配置
+│   └── yolo_classes.yaml              # 8 类端侧检测契约与防泄漏分组规范
 ├── data/
-│   ├── checklist_12.yaml          # 12 项可验证家庭巡检清单（空间拓扑单向动线 + 备选视点 + 交叉信源）
-│   └── ground_truth.yaml          # 仿真评测基准真值定义（含本质不可确认项 D3 标记）
+│   ├── checklist_dorm.yaml            # 宿舍真机标定清单（40/40 静态验收地图基准）
+│   └── checklist_venue.yaml           # 决赛隔板场地清单模板（进场 SLAM 后仅改坐标与 coord_status）
 ├── profiles/
-│   ├── wheeltec_s100.yaml         # 决赛目标真机（轮趣 S100 / RK3588 + Orbbec Astra）硬件能力档案
-│   └── turtlebot3_waffle.yaml     # 初赛 Gazebo 仿真代理平台（TurtleBot3 Waffle Pi）硬件能力档案
+│   └── wheeltec_s100_plus.yaml        # S100 Plus 真机实测 Capability Profile（0.2144 m / M260C / N10P）
 ├── src/
-│   ├── agent/
-│   │   ├── agent.py               # EvidenceAgent 四级证据寻优有界状态机主循环
-│   │   ├── rules.py               # L0-L3 证据充分性判据、多模态安全区间与冲突一票否决规则
-│   │   ├── nbv.py                 # Next-Best-View 信息熵、信息增益与差速运动代价评估模块
-│   │   └── fusion.py              # 贝叶斯更新与 Dempster-Shafer (D-S) 证据冲突消解模块
+│   ├── agent/                         # 硬件无关核心：EvidenceAgent / rules.py / nbv.py / fusion.py
 │   ├── robotclaw/
-│   │   ├── interface.py           # RobotClaw 六大工具原语强类型契约与数据结构定义
-│   │   ├── mock_claw.py           # 纯 Python 剧本序列 Mock 适配器与审计日志包装器
-│   │   └── sim_claw.py            # ROS 1 Noetic + Gazebo 物理仿真适配器（门洞拓扑路网 + 激光避障）
-│   └── sim/
-│       ├── run_sim_inspection.py  # Gazebo 仿真巡检一键运行与成对对照实验主入口（含进程互斥锁）
-│       ├── launch/                # ROS 仿真启动文件
-│       └── worlds/                # Gazebo 三房间家庭环境与实体靶标世界文件 (evibot_house.world)
-├── analysis/
-│   ├── metrics.py                 # 四大核心指标计算引擎（深入覆盖率、未确认显性化率、过度挂起率、调用次数）
-│   ├── analyze_batch.py           # 多轮成对实验统计与自动化对比图表生成脚本
-│   └── check_experiments.py       # 实验材料完备性与配对一致性校验工具
-├── tests/                         # 全量 217 项自动化测试套件（契约测试、状态机流转、评测回归）
-├── results/                       # 仿真原始证据 JSON、审计轨迹与评测分析报告
-└── docs/                          # 初赛技术报告（第 1 章 ~ 第 8 章）与配套验证说明</code></pre>
-<h3 id="a2">A.2 基础仿真环境与外部组件说明</h3>
+│   │   ├── ros2_claw.py               # Ros2RobotClaw + VoiceInquiryAudioBackend
+│   │   ├── ros2_transport.py          # RclpyNav2Transport（/scan /odom_combined /amcl_pose /Nav2）
+│   │   ├── rknn_vision.py             # RK3588S NPU INT8 推理 + 室内清晰度底线（0.24）
+│   │   ├── edge_recenter.py           # 无云台差速原地对中重拍模块
+│   │   ├── backends.py                # DepthSafetyEstimator（[0.40, 2.00]m + 前向导航走廊校验）
+│   │   └── voice_inquiry*.py          # 讯飞 M260C 6麦纯音频问询契约与本地 IPC
+│   └── control/                       # 非阻塞任务调度后端、启动预检、离线静态 UI 与单文件 HTML 报告
+├── scripts/
+│   ├── systemd/                       # evibot-bringup / evibot-demo / evibot-voice-restart.conf
+│   ├── bringup_s100_plus.launch.py    # 真机底层启动（launch_camera:=false, ZUPT IMU 接入）
+│   ├── verify_g3_static.py            # 零轮动真机静态验收脚本（--mode agent / t3-iot / t4-voice）
+│   ├── summarize_evidence_runs.py     # 多轮次 report.json 指标统计汇总器
+│   └── freeze_manifest.py             # 双范围（PC 14 件 / 车端 12 件）SHA256 + 依赖版本冻结校验工具
+└── docs/
+    ├── evidence/                      # target_cases / paired_experiments / cold_start / offline_sop
+    └── freeze/                        # freeze_manifest_20261130.{md,json}</code></pre>
+<h3 id="a2">A.2 决赛真机软硬件基线版本</h3>
 <table>
 <thead>
 <tr>
 <th style="text-align: left;">组件类别</th>
-<th style="text-align: left;">采用方案与来源说明</th>
-<th style="text-align: left;">用途说明</th>
+<th style="text-align: left;">版本 / 型号记录</th>
+<th style="text-align: left;">用途与溯源说明</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td style="text-align: left;"><strong>核心决策与评测框架</strong> (<code>src/</code>, <code>analysis/</code>, <code>tests/</code>)</td>
-<td style="text-align: left;">参赛团队自主研发</td>
-<td style="text-align: left;">四级证据状态机、RobotClaw 接口层、仿真拓扑避障与跑批统计</td>
+<td style="text-align: left;"><strong>真机计算平台</strong></td>
+<td style="text-align: left;">Embedfire LubanCat-4（RK3588S, 8 GB RAM）</td>
+<td style="text-align: left;">运行 Ubuntu 22.04 + ROS 2 Humble + RKNPU Driver <code>0.9.8</code></td>
 </tr>
 <tr>
-<td style="text-align: left;"><strong>Gazebo 室内房屋基础结构</strong> (<code>evibot_house.world</code>)</td>
-<td style="text-align: left;">基于 ROS <code>turtlebot3_simulations</code> 基础房屋结构扩展搭建</td>
-<td style="text-align: left;">在门厅、客厅、卧室、厨房增设入户门缝、走廊障碍箱、燃气灶与卧床人员等 12 项巡检靶标</td>
+<td style="text-align: left;"><strong>端侧 NPU 引擎</strong></td>
+<td style="text-align: left;"><code>rknn-toolkit2==2.3.2</code>（PC/VM 导出） / <code>rknn-toolkit-lite2==2.3.2</code> / <code>librknnrt 2.3.2</code></td>
+<td style="text-align: left;">部署 <code>stage2_v6_rk3588_int8.rknn</code>（50 张训练集校准，38 尾部 FP16 层）</td>
 </tr>
 <tr>
-<td style="text-align: left;"><strong>仿真移动底盘模型</strong> (<code>turtlebot3_waffle_pi</code>)</td>
-<td style="text-align: left;">ROS <code>turtlebot3_description</code> 标准差速轮式模型</td>
-<td style="text-align: left;">作为初赛物理仿真运动学与激光雷达（<code>/scan</code>）、里程计（<code>/odom</code>）验证载体</td>
+<td style="text-align: left;"><strong>真机依赖环境</strong></td>
+<td style="text-align: left;">Python 3.10 + <code>numpy==1.21.5</code> + <code>173</code> 个已冻结车端 Pip 包</td>
+<td style="text-align: left;">记录于 <code>docs/freeze/freeze_manifest_20261130.json</code></td>
 </tr>
 <tr>
-<td style="text-align: left;"><strong>软件运行环境</strong></td>
-<td style="text-align: left;">Ubuntu 20.04 + ROS 1 Noetic + Gazebo 11 + Python 3.8</td>
-<td style="text-align: left;">支撑纯 Python 契约单测与 Gazebo 三房间物理闭环仿真</td>
+<td style="text-align: left;"><strong>真机回归验证</strong></td>
+<td style="text-align: left;"><code>python3 -m pytest -q</code>：<strong><code>398 passed, 4 skipped</code></strong>（基线 <code>1d60fc9</code>）</td>
+<td style="text-align: left;">与 PC 端回归（<code>385+14+5</code> 项）共同构成跨平台提交闸门</td>
 </tr>
 </tbody>
 </table>

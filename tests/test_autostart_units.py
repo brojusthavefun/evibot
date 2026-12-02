@@ -21,7 +21,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 SYSTEMD_DIR = REPO_ROOT / "scripts/systemd"
 ROBOT_PREFIX = "/home/wheeltec/evibot/"
 UNITS = ("evibot-bringup.service", "evibot-demo.service")
-SCRIPTS = ("start_bringup.sh", "start_demo_autostart.sh", "wait_ros_ready.sh", "install_autostart.sh")
+SCRIPTS = ("start_bringup.sh", "start_demo_autostart.sh", "wait_ros_ready.sh", "install_autostart.sh", "switch_map.sh")
 
 
 def _read_unit(name: str) -> configparser.ConfigParser:

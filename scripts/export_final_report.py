@@ -1,26 +1,30 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-EviBot 初赛技术方案报告总装与导出工具
-将 Chapter 0 (封面) 至 Chapter 8 (附录) 顺序合并，并生成 HTML 与 高清 PDF 文件。
+EviBot 决赛技术方案报告总装与导出工具
+将决赛版封面与第 1 章至第 8 章（含工程附录）顺序合并，并生成 HTML 与高清 PDF 文件。
 """
 
+import argparse
 import html
 import os
+from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import markdown
 
 CHAPTERS = [
-    ("docs/chapter0_cover.md", "封面与队伍申报表"),
+    ("docs/chapter0_finals_cover.md", "封面与全书目录导航（决赛真机落地版）"),
     ("docs/chapter1_overview.md", "第 1 章 课题概述与方案立论"),
     ("docs/chapter2_scenarios_and_requirements.md", "第 2 章 家庭巡检场景建模与可验证需求定义"),
     ("docs/chapter3_system_architecture.md", "第 3 章 系统总体架构设计"),
     ("docs/chapter4_robotclaw_components.md", "第 4 章 RobotClaw 工具层组件与能力抽象设计"),
     ("docs/chapter5_algorithm_design.md", "第 5 章 算法设计：证据驱动的主动巡检与视点决策"),
-    ("docs/chapter6_implementation_and_validation.md", "第 6 章 系统实现与虚实实验验证"),
-    ("docs/chapter7_8_engineering_and_plan.md", "第 7/8 章 工程化迁移、决赛演进与附录")
+    ("docs/chapter6_implementation_and_validation.md", "第 6 章 初赛仿真系统实现与对比验证基线"),
+    ("docs/chapter7_finals_hardware_and_adaptation.md", "第 7 章 决赛真机硬件落地、ROS 2 迁移与 RK3588S NPU 系统实现"),
+    ("docs/chapter8_finals_validation_and_delivery.md", "第 8 章 决赛真机分级验收（G0–G5）、40 例实测评估与诚实交付边界"),
 ]
 
 HTML_TEMPLATE = r"""<!DOCTYPE html>
@@ -28,7 +32,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>EviBot — 证据驱动的家庭主动巡检机器人 (2026 HEC 实物组初赛技术报告)</title>
+<title>__DOC_TITLE__</title>
 
 <!-- KaTeX for Math Rendering -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
@@ -313,11 +317,11 @@ document.addEventListener("DOMContentLoaded", function() {
 
 
 def convert_markdown_chapter(content: str, chapter_idx: int) -> str:
-    # 1. Strip local file:// links while keeping link text (except in cover TOC where we keep clean text/anchor)
+    # 1. Strip local file:// and internal relative doc/source links while preserving images (![...])
     if chapter_idx == 0:
-        content = re.sub(r'\[([^\]]+)\]\(file:///[^)]+\)', r'<span style="color:#0969da;font-weight:600;">\1</span>', content)
+        content = re.sub(r'(?<!\!)\[([^\]]+)\]\((?:file:///[^)]+|chapter[^)]+\.md)\)', r'<span style="color:#0969da;font-weight:600;">\1</span>', content)
     else:
-        content = re.sub(r'\[([^\]]+)\]\(file:///[^)]+\)', r'\1', content)
+        content = re.sub(r'(?<!\!)\[([^\]]+)\]\((?:file:///[^)]+|(?:\.\./|evidence/|freeze/|分工清单)[^)]*)\)', r'\1', content)
 
     # 2. Protect fenced code blocks (including ```mermaid) before math & alert extraction
     code_store = {}
@@ -409,19 +413,47 @@ def convert_markdown_chapter(content: str, chapter_idx: int) -> str:
     return rendered_html
 
 
-def main():
+def _find_headless_browser() -> str | None:
+    for name in ("google-chrome", "chromium", "chromium-browser", "chrome", "msedge"):
+        found = shutil.which(name)
+        if found:
+            return found
+    for win_path in (
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+    ):
+        if os.path.exists(win_path):
+            return win_path
+    return None
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="EviBot 决赛技术方案报告总装与导出工具")
+    parser.add_argument(
+        "--stem",
+        default="EviBot_完整技术方案报告_决赛版",
+        help="输出文件名前缀（默认：EviBot_完整技术方案报告_决赛版）",
+    )
+    args = parser.parse_args(argv)
+
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     docs_dir = os.path.join(repo_root, "docs")
-    
-    combined_md_path = os.path.join(docs_dir, "EviBot_完整技术方案报告_初版.md")
-    combined_html_path = os.path.join(docs_dir, "EviBot_完整技术方案报告_初版.html")
-    combined_pdf_path = os.path.join(docs_dir, "EviBot_完整技术方案报告_初版.pdf")
 
-    print("[1/4] 正在合并 8 大章节文档...")
+    chapters = CHAPTERS
+    stem = args.stem
+    doc_title = "EviBot — 证据驱动的家庭主动巡检机器人 (2026 HEC 实物组总决赛技术报告)"
+
+    combined_md_path = os.path.join(docs_dir, f"{stem}.md")
+    combined_html_path = os.path.join(docs_dir, f"{stem}.html")
+    combined_pdf_path = os.path.join(docs_dir, f"{stem}.pdf")
+
+    print(f"[1/4] 正在合并 {len(chapters)} 大章节文档...")
     full_md_text = ""
     html_sections = []
 
-    for idx, (rel_path, title) in enumerate(CHAPTERS):
+    for idx, (rel_path, title) in enumerate(chapters):
         full_path = os.path.join(repo_root, rel_path)
         if not os.path.exists(full_path):
             print(f"警告: 文件不存在 {full_path}")
@@ -439,38 +471,48 @@ def main():
         container_class = "chapter-container cover-page" if idx == 0 else "chapter-container"
         html_sections.append(f'<div class="{container_class}">\n{rendered_html}\n</div>')
 
-    with open(combined_md_path, "w", encoding="utf-8") as f:
+    with open(combined_md_path, "w", encoding="utf-8", newline="\n") as f:
         f.write(full_md_text)
     print(f"      已生成统一 Markdown: {combined_md_path}")
 
-    print("[2/4] 正在渲染排版 HTML 申报书...")
-    full_html = HTML_TEMPLATE.replace("__BODY_CONTENT__", "\n".join(html_sections))
-    with open(combined_html_path, "w", encoding="utf-8") as f:
+    print("[2/4] 正在渲染排版 HTML 报告...")
+    full_html = (
+        HTML_TEMPLATE
+        .replace("__DOC_TITLE__", doc_title)
+        .replace("__BODY_CONTENT__", "\n".join(html_sections))
+    )
+    with open(combined_html_path, "w", encoding="utf-8", newline="\n") as f:
         f.write(full_html)
     print(f"      已生成排版 HTML: {combined_html_path}")
 
-    print("[3/4] 正在调用 Chrome Headless 引擎导出高清矢量 PDF...")
+    print("[3/4] 正在调用浏览器 Headless 引擎导出高清矢量 PDF...")
+    browser_bin = _find_headless_browser()
+    if not browser_bin:
+        print("      跳过 PDF 导出: 未检测到 Chrome/Edge 可执行文件")
+        print("[4/4] 报告文本与 HTML 生成完成！")
+        return
+
     chrome_cmd = [
-        "google-chrome",
+        browser_bin,
         "--headless",
         "--disable-gpu",
         "--no-sandbox",
         "--no-pdf-header-footer",
         "--run-all-compositor-stages-before-draw",
-        "--virtual-time-budget=6000",
+        "--virtual-time-budget=8000",
         f"--print-to-pdf={combined_pdf_path}",
-        combined_html_path
+        Path(combined_html_path).resolve().as_uri(),
     ]
     
     try:
-        ret = subprocess.run(chrome_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=45)
+        ret = subprocess.run(chrome_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
         if ret.returncode == 0 and os.path.exists(combined_pdf_path):
             pdf_size = os.path.getsize(combined_pdf_path) / 1024
             print(f"      成功导出 PDF: {combined_pdf_path} ({pdf_size:.1f} KB)")
         else:
-            print(f"      导出 PDF 异常: {ret.stderr.decode('utf-8')}")
+            print(f"      导出 PDF 异常: {ret.stderr.decode('utf-8', errors='replace')}")
     except Exception as e:
-        print(f"      调用 Chrome 导出失败: {e}")
+        print(f"      调用浏览器导出失败: {e}")
 
     print("[4/4] 全流程完成！")
 
