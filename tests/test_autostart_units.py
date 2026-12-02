@@ -98,6 +98,13 @@ def test_demo_pins_current_model_strategy_and_model_class_order():
         assert wrapper_classes == model_classes, "自启单元的类别顺序与 rknn_manifest 不一致"
 
 
+def test_robot_launcher_binds_lan_host_by_default():
+    """真机入口须默认监听 0.0.0.0，确保同热点手机/电脑可直接访问 8088。"""
+    launcher = (REPO_ROOT / "scripts/start_demo_robot.sh").read_text(encoding="utf-8")
+    assert '--host "${EVIBOT_DEMO_HOST:-0.0.0.0}"' in launcher
+    assert launcher.index("--host") < launcher.index('"$@"')
+
+
 def test_installer_enables_without_starting():
     script = (SYSTEMD_DIR / "install_autostart.sh").read_text(encoding="utf-8")
     commands = [
