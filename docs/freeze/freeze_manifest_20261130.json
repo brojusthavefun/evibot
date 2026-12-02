@@ -1,16 +1,16 @@
 {
   "schema_version": "evibot_freeze_manifest_v1",
   "tag": "20261130",
-  "generated_at": "2026-12-02T20:33:13+08:00",
+  "generated_at": "2026-12-02T21:04:53+08:00",
   "generator": "scripts/freeze_manifest.py",
   "git": {
-    "commit": "0072dc193b4715be328a701d309b6b0f043520ba",
-    "short": "0072dc1",
+    "commit": "650908c2ea7234ecbd10304b82198593b471070c",
+    "short": "650908c",
     "branch": "main",
-    "subject": "feat(ui): add 4-bar phone-style battery icon and voltage tier indicator",
+    "subject": "fix(robot): bind control UI to 0.0.0.0 by default in start_demo_robot.sh",
     "dirty_tracked": false,
     "dirty_tracked_files": [],
-    "remote_origin_main": "ef88825",
+    "remote_origin_main": "e3dbb4a",
     "commits_ahead_of_origin": 1
   },
   "host": {

@@ -1,17 +1,17 @@
 # EviBot 决赛候选版冻结清单 `20261130`
 
-> 生成时间：2026-12-02T20:33:13+08:00　生成脚本：`scripts/freeze_manifest.py`
+> 生成时间：2026-12-02T21:04:53+08:00　生成脚本：`scripts/freeze_manifest.py`
 > 用途：`results/` 不进 git，模型与真机证据以本清单的 SHA256 冻结（分工清单 G5「冻结代码、模型、阈值、地图、清单和依赖」）。
 
 ## 一、代码基线
 
 | 项 | 值 |
 | --- | --- |
-| 提交 | `0072dc193b4715be328a701d309b6b0f043520ba` |
+| 提交 | `650908c2ea7234ecbd10304b82198593b471070c` |
 | 分支 | `main` |
-| 提交标题 | feat(ui): add 4-bar phone-style battery icon and voltage tier indicator |
+| 提交标题 | fix(robot): bind control UI to 0.0.0.0 by default in start_demo_robot.sh |
 | 已跟踪文件改动 | 无，工作树干净 |
-| `origin/main`（生成时本地记录） | `ef88825` |
+| `origin/main`（生成时本地记录） | `e3dbb4a` |
 
 ## 二、冻结件 SHA256
 
