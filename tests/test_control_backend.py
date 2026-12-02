@@ -381,6 +381,11 @@ def test_offline_ui_static_assets_have_zero_external_cdns_and_report_html_render
         assert "https://" not in text
 
     # Status must expose checklist previews and default_config without SOC fabrication
+    _, root_html = _dispatch_http(handler_cls, "GET", "/")
+    root_text = root_html.decode("utf-8")
+    assert 'id="battery-icon"' in root_text
+    assert 'id="battery-tier"' in root_text
+    assert 'id="battery-val"' in root_text
     _, st = _http_json(handler_cls, "GET", "/api/status")
     checklists = {c["name"]: c for c in st["available_checklists"]}
     assert "checklist_dorm.yaml" in checklists

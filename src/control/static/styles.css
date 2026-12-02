@@ -73,6 +73,81 @@ body {
 .pill .k { color: #94a3b8; font-size: 14px; }
 .pill .v { font-size: 14px; font-weight: 700; }
 .pill.warn { border-color: #f59e0b; background: #451a03; }
+.pill.danger { border-color: #ef4444; background: #450a0a; }
+.pill.chg { border-color: #38bdf8; }
+
+.bat-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bat-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 30px;
+  height: 15px;
+  padding: 2px;
+  border: 1.5px solid #94a3b8;
+  border-radius: 3px;
+  background: #0f172a;
+  box-sizing: border-box;
+  margin-right: 3px;
+}
+
+.bat-icon::after {
+  content: "";
+  position: absolute;
+  right: -4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2.5px;
+  height: 7px;
+  border-radius: 0 2px 2px 0;
+  background: #94a3b8;
+}
+
+.bat-bars {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.5px;
+  width: 100%;
+  height: 100%;
+}
+
+.bat-bars i {
+  display: block;
+  border-radius: 1px;
+  background: #334155;
+}
+
+.bat-icon.bat-level-4 .bat-bars i:nth-child(-n+4),
+.bat-icon.bat-level-3 .bat-bars i:nth-child(-n+3) { background: #22c55e; }
+.bat-icon.bat-level-2 .bat-bars i:nth-child(-n+2) { background: #f59e0b; }
+.bat-icon.bat-level-1 .bat-bars i:nth-child(1) { background: #ef4444; }
+.bat-icon.bat-tier-chg { border-color: #38bdf8; }
+.bat-icon.bat-tier-chg::after { background: #38bdf8; }
+.bat-icon.bat-tier-ok { border-color: #4ade80; }
+.bat-icon.bat-tier-ok::after { background: #4ade80; }
+.bat-icon.bat-tier-warn { border-color: #fbbf24; }
+.bat-icon.bat-tier-warn::after { background: #fbbf24; }
+.bat-icon.bat-tier-low { border-color: #f87171; }
+.bat-icon.bat-tier-low::after { background: #f87171; }
+
+.bat-tier {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #334155;
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+.bat-tier.tier-chg { background: #0369a1; color: #e0f2fe; }
+.bat-tier.tier-ok { background: #166534; color: #dcfce7; }
+.bat-tier.tier-warn { background: #92400e; color: #fef3c7; }
+.bat-tier.tier-low { background: #991b1b; color: #fee2e2; }
 
 .lights {
   flex-direction: row;

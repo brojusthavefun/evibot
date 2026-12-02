@@ -449,6 +449,53 @@
     }
   }
 
+  function classifyBattery(bat) {
+    const v = bat && typeof bat.voltage_v === "number" && Number.isFinite(bat.voltage_v) ? bat.voltage_v : null;
+    if (v === null) {
+      return { level: 0, tier: "unknown", label: "--", pillClass: "", aria: "电池电量未知" };
+    }
+    if (Boolean(bat && bat.low_voltage) || v < 22.8) {
+      return { level: 1, tier: "low", label: "低电告警", pillClass: "danger", aria: `低电告警 ${v.toFixed(2)} V` };
+    }
+    if (v < 23.5) {
+      return { level: 2, tier: "warn", label: "偏低(建议充电)", pillClass: "warn", aria: `电量偏低 ${v.toFixed(2)} V` };
+    }
+    if (v < 24.0) {
+      return { level: 3, tier: "ok", label: "充足", pillClass: "", aria: `电量充足 ${v.toFixed(2)} V` };
+    }
+    if (v >= 25.0) {
+      return { level: 4, tier: "chg", label: "满电(核查拔线)", pillClass: "chg", aria: `满电或充电中 ${v.toFixed(2)} V` };
+    }
+    return { level: 4, tier: "ok", label: "满电", pillClass: "", aria: `满电 ${v.toFixed(2)} V` };
+  }
+
+  function renderBattery(bat) {
+    const batVal = el("battery-val");
+    const batIcon = el("battery-icon");
+    const batTier = el("battery-tier");
+    const batPill = el("battery-pill") || (batVal ? batVal.closest(".pill") : null);
+    const hasVoltage = bat && typeof bat.voltage_v === "number" && Number.isFinite(bat.voltage_v);
+    if (batVal) {
+      batVal.textContent = hasVoltage
+        ? `${bat.voltage_v.toFixed(2)} V${declaredMode === "simulated" ? "（模拟）" : "（来源待核验）"}`
+        : "-- V";
+    }
+    const info = classifyBattery(bat);
+    if (batIcon) {
+      batIcon.className = `bat-icon bat-level-${info.level}${info.tier !== "unknown" ? ` bat-tier-${info.tier}` : ""}`;
+      batIcon.setAttribute("aria-label", info.aria);
+    }
+    if (batTier) {
+      batTier.textContent = info.label;
+      batTier.className = `bat-tier${info.tier !== "unknown" ? ` tier-${info.tier}` : ""}`;
+    }
+    if (batPill) {
+      batPill.classList.toggle("warn", info.pillClass === "warn");
+      batPill.classList.toggle("danger", info.pillClass === "danger");
+      batPill.classList.toggle("chg", info.pillClass === "chg");
+    }
+  }
+
   function renderStatus(st) {
     const active = st.active_run || null;
     state.activeRunId = active ? active.run_id : null;
@@ -468,10 +515,7 @@
 
     el("stop-latch-badge").classList.toggle("hidden", !st.stop_latched);
 
-    const bat = st.battery || {};
-    const batVal = el("battery-val");
-    batVal.textContent = typeof bat.voltage_v === "number" ? `${bat.voltage_v.toFixed(2)} V${declaredMode === "simulated" ? "（模拟）" : "（来源待核验）"}` : "-- V";
-    batVal.parentElement.classList.toggle("warn", Boolean(bat.low_voltage));
+    renderBattery(st.battery || {});
 
     if (active) {
       const cur = st.current_item_id ? ` · 当前 ${st.current_item_id}` : "";
@@ -547,6 +591,7 @@
       for (const id of ["light-transport", "light-vision", "light-voice"]) el(id).classList.remove("ready");
       el("state-badge").textContent = "状态未知";
       for (const id of ["battery-val", "progress-val", "pose-val", "scan-front", "scan-left", "scan-right"]) el(id).textContent = "--";
+      renderBattery(null);
       el("btn-start").disabled = true;
       el("btn-reset").disabled = true;
       renderLiveCapture(null);

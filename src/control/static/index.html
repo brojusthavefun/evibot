@@ -19,9 +19,13 @@
     </div>
 
     <div class="telemetry-pills">
-      <div class="pill">
-        <span class="k">电源电压</span>
-        <span id="battery-val" class="v mono">-- V</span>
+      <div id="battery-pill" class="pill">
+        <span class="k">电源状态</span>
+        <span class="bat-row">
+          <span id="battery-icon" class="bat-icon bat-level-0" role="img" aria-label="电池电量未知"><span class="bat-bars"><i></i><i></i><i></i><i></i></span></span>
+          <span id="battery-tier" class="bat-tier">--</span>
+          <span id="battery-val" class="v mono">-- V</span>
+        </span>
       </div>
       <div class="pill">
         <span class="k">当前巡检项</span>
