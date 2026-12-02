@@ -1,17 +1,17 @@
 # EviBot 决赛候选版冻结清单 `20261130`
 
-> 生成时间：2026-12-02T21:04:53+08:00　生成脚本：`scripts/freeze_manifest.py`
+> 生成时间：2026-12-02T23:03:09+08:00　生成脚本：`scripts/freeze_manifest.py`
 > 用途：`results/` 不进 git，模型与真机证据以本清单的 SHA256 冻结（分工清单 G5「冻结代码、模型、阈值、地图、清单和依赖」）。
 
 ## 一、代码基线
 
 | 项 | 值 |
 | --- | --- |
-| 提交 | `650908c2ea7234ecbd10304b82198593b471070c` |
+| 提交 | `7667abba8a69132368659e29b001e1fd1bf81a69` |
 | 分支 | `main` |
-| 提交标题 | fix(robot): bind control UI to 0.0.0.0 by default in start_demo_robot.sh |
+| 提交标题 | feat(nav2): add 3D depth obstacle scan projection for universal obstacle avoidance |
 | 已跟踪文件改动 | 无，工作树干净 |
-| `origin/main`（生成时本地记录） | `e3dbb4a` |
+| `origin/main`（生成时本地记录） | `6038fae` |
 
 ## 二、冻结件 SHA256
 
@@ -24,7 +24,7 @@
 | `results/yolo_runs/stage2_v6/model_manifest.json` | 训练与评测清单（val/test AP、ONNX 一致性） | 车端 + PC | 3703 | `ab388cfe55404837e6f9f541db7742d597eef18c1bcd3e4181466a102020e42e` |
 | `config/yolo_classes.yaml` | 类别与 target_id 契约 | 车端 + PC | 2193 | `bb5d39afb18e895436c50786ee41985e00313ce88728101f6838bce13a37e3a6` |
 | `config/s100_plus_algorithm.yaml` | 融合/NBV 算法配置（rule_cross + heuristic_pose_cost） | 车端 + PC | 1709 | `39598354a2d8c280d6ef171909a173fc37a2457e96ece4623efe41019dd76c6f` |
-| `config/s100_plus_nav2_params.yaml` | Nav2 参数（限速/控制器/代价地图） | 车端 + PC | 12022 | `49ad5189da117fbbe045856a5885df58789a788ad8e71117581c3cbe8e4886bb` |
+| `config/s100_plus_nav2_params.yaml` | Nav2 参数（限速/控制器/代价地图） | 车端 + PC | 13046 | `3d537088921f52d94aa8deb26b4399c18bf492d5da84ab2e4016b53abb850901` |
 | `config/s100_plus_ekf.yaml` | EKF 融合参数（/odom_combined 来源） | 车端 + PC | 5021 | `74744143116066e31cc4c4d54c9c2aed484aff2b2c880d004e3ae2b08d522e0e` |
 | `profiles/wheeltec_s100_plus.yaml` | Capability Profile（外参/限速/话题） | 车端 + PC | 7892 | `dc1fb99cdd6788969e69bd1951351c8c95e91c577015140fd724b43efcccb346` |
 | `data/checklist_venue.yaml` | 决赛场地巡检清单 T1–T5 | 车端 + PC | 3205 | `3e2294c249069d8742287c546b0cb3a16c244b4b97d7ddef93c12b2cc91bb73b` |

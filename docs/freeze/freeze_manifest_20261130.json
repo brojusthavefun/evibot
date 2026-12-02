@@ -1,16 +1,16 @@
 {
   "schema_version": "evibot_freeze_manifest_v1",
   "tag": "20261130",
-  "generated_at": "2026-12-02T21:04:53+08:00",
+  "generated_at": "2026-12-02T23:03:09+08:00",
   "generator": "scripts/freeze_manifest.py",
   "git": {
-    "commit": "650908c2ea7234ecbd10304b82198593b471070c",
-    "short": "650908c",
+    "commit": "7667abba8a69132368659e29b001e1fd1bf81a69",
+    "short": "7667abb",
     "branch": "main",
-    "subject": "fix(robot): bind control UI to 0.0.0.0 by default in start_demo_robot.sh",
+    "subject": "feat(nav2): add 3D depth obstacle scan projection for universal obstacle avoidance",
     "dirty_tracked": false,
     "dirty_tracked_files": [],
-    "remote_origin_main": "e3dbb4a",
+    "remote_origin_main": "6038fae",
     "commits_ahead_of_origin": 1
   },
   "host": {
@@ -95,8 +95,8 @@
       "tracked": true,
       "robot_scope": true,
       "status": "present",
-      "bytes": 12022,
-      "sha256": "49ad5189da117fbbe045856a5885df58789a788ad8e71117581c3cbe8e4886bb"
+      "bytes": 13046,
+      "sha256": "3d537088921f52d94aa8deb26b4399c18bf492d5da84ab2e4016b53abb850901"
     },
     {
       "path": "config/s100_plus_ekf.yaml",
