@@ -1,16 +1,16 @@
 {
   "schema_version": "evibot_freeze_manifest_v1",
   "tag": "20261130",
-  "generated_at": "2026-12-02T16:22:49+08:00",
+  "generated_at": "2026-12-02T20:33:13+08:00",
   "generator": "scripts/freeze_manifest.py",
   "git": {
-    "commit": "e275775774df5d1198393f087d0a9af75257dca5",
-    "short": "e275775",
+    "commit": "0072dc193b4715be328a701d309b6b0f043520ba",
+    "short": "0072dc1",
     "branch": "main",
-    "subject": "docs,ops: finals technical report, remove obsolete prelim docs, and add switch_map tool",
+    "subject": "feat(ui): add 4-bar phone-style battery icon and voltage tier indicator",
     "dirty_tracked": false,
     "dirty_tracked_files": [],
-    "remote_origin_main": "1d60fc9",
+    "remote_origin_main": "ef88825",
     "commits_ahead_of_origin": 1
   },
   "host": {
