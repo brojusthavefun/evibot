@@ -1,17 +1,17 @@
 {
   "schema_version": "evibot_freeze_manifest_v1",
   "tag": "20261130",
-  "generated_at": "2026-12-01T22:50:37+08:00",
+  "generated_at": "2026-12-02T15:23:48+08:00",
   "generator": "scripts/freeze_manifest.py",
   "git": {
-    "commit": "af5fb7bd0ce097bc74a5ba39b9a6034446f62014",
-    "short": "af5fb7b",
+    "commit": "8b94e818797191feef51f4f50278d3a69a97288a",
+    "short": "8b94e81",
     "branch": "main",
-    "subject": "docs(evidence): record 40/40 static S100 Plus acceptance results and judge overview",
+    "subject": "fix(nav,vision): relax Nav2 inflation/bypass depth corridor and calibrate indoor sharpness",
     "dirty_tracked": false,
     "dirty_tracked_files": [],
-    "remote_origin_main": "229fec1",
-    "commits_ahead_of_origin": 2
+    "remote_origin_main": "be7257c",
+    "commits_ahead_of_origin": 1
   },
   "host": {
     "platform": "Windows-11-10.0.26200-SP0",
@@ -96,7 +96,7 @@
       "robot_scope": true,
       "status": "present",
       "bytes": 12022,
-      "sha256": "6325f971e9535d494dd4b977815bc8488afd8a5fab4e90f6636dc32d2890726c"
+      "sha256": "49ad5189da117fbbe045856a5885df58789a788ad8e71117581c3cbe8e4886bb"
     },
     {
       "path": "config/s100_plus_ekf.yaml",
@@ -319,7 +319,7 @@
     "类别 `passage_blocked` 在独立测试集无标注框，视觉判据未经验证",
     "独立测试集 AP50 低于 0.60 的类别：power_off=0.332、power_on=0.497",
     "离线 ASR/语音控制器（audio_debug/）不在仓库内，G5 离线语音需车端单独冻结",
-    "本地提交领先 origin/main 2 个提交（尚未推送），远端暂无该基线备份"
+    "本地提交领先 origin/main 1 个提交（尚未推送），远端暂无该基线备份"
   ],
   "dependencies": {
     "status": "captured",

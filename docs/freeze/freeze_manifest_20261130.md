@@ -1,17 +1,17 @@
 # EviBot 决赛候选版冻结清单 `20261130`
 
-> 生成时间：2026-12-01T22:50:37+08:00　生成脚本：`scripts/freeze_manifest.py`
+> 生成时间：2026-12-02T15:23:48+08:00　生成脚本：`scripts/freeze_manifest.py`
 > 用途：`results/` 不进 git，模型与真机证据以本清单的 SHA256 冻结（分工清单 G5「冻结代码、模型、阈值、地图、清单和依赖」）。
 
 ## 一、代码基线
 
 | 项 | 值 |
 | --- | --- |
-| 提交 | `af5fb7bd0ce097bc74a5ba39b9a6034446f62014` |
+| 提交 | `8b94e818797191feef51f4f50278d3a69a97288a` |
 | 分支 | `main` |
-| 提交标题 | docs(evidence): record 40/40 static S100 Plus acceptance results and judge overview |
+| 提交标题 | fix(nav,vision): relax Nav2 inflation/bypass depth corridor and calibrate indoor sharpness |
 | 已跟踪文件改动 | 无，工作树干净 |
-| `origin/main`（生成时本地记录） | `229fec1` |
+| `origin/main`（生成时本地记录） | `be7257c` |
 
 ## 二、冻结件 SHA256
 
@@ -24,7 +24,7 @@
 | `results/yolo_runs/stage2_v6/model_manifest.json` | 训练与评测清单（val/test AP、ONNX 一致性） | 车端 + PC | 3703 | `ab388cfe55404837e6f9f541db7742d597eef18c1bcd3e4181466a102020e42e` |
 | `config/yolo_classes.yaml` | 类别与 target_id 契约 | 车端 + PC | 2193 | `bb5d39afb18e895436c50786ee41985e00313ce88728101f6838bce13a37e3a6` |
 | `config/s100_plus_algorithm.yaml` | 融合/NBV 算法配置（rule_cross + heuristic_pose_cost） | 车端 + PC | 1709 | `39598354a2d8c280d6ef171909a173fc37a2457e96ece4623efe41019dd76c6f` |
-| `config/s100_plus_nav2_params.yaml` | Nav2 参数（限速/控制器/代价地图） | 车端 + PC | 12022 | `6325f971e9535d494dd4b977815bc8488afd8a5fab4e90f6636dc32d2890726c` |
+| `config/s100_plus_nav2_params.yaml` | Nav2 参数（限速/控制器/代价地图） | 车端 + PC | 12022 | `49ad5189da117fbbe045856a5885df58789a788ad8e71117581c3cbe8e4886bb` |
 | `config/s100_plus_ekf.yaml` | EKF 融合参数（/odom_combined 来源） | 车端 + PC | 5021 | `74744143116066e31cc4c4d54c9c2aed484aff2b2c880d004e3ae2b08d522e0e` |
 | `profiles/wheeltec_s100_plus.yaml` | Capability Profile（外参/限速/话题） | 车端 + PC | 7892 | `dc1fb99cdd6788969e69bd1951351c8c95e91c577015140fd724b43efcccb346` |
 | `data/checklist_venue.yaml` | 决赛场地巡检清单 T1–T5 | 车端 + PC | 3205 | `3e2294c249069d8742287c546b0cb3a16c244b4b97d7ddef93c12b2cc91bb73b` |
@@ -78,7 +78,7 @@
 - 类别 `passage_blocked` 在独立测试集无标注框，视觉判据未经验证
 - 独立测试集 AP50 低于 0.60 的类别：power_off=0.332、power_on=0.497
 - 离线 ASR/语音控制器（audio_debug/）不在仓库内，G5 离线语音需车端单独冻结
-- 本地提交领先 origin/main 2 个提交（尚未推送），远端暂无该基线备份
+- 本地提交领先 origin/main 1 个提交（尚未推送），远端暂无该基线备份
 
 ## 七、依赖
 
