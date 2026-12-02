@@ -500,7 +500,7 @@ class Ros2RobotClaw(RobotClawInterface):
             return f"lidar_front_blocked:{front_min:.2f}m"
         return None
 
-    def _check_depth_clearance(self) -> Optional[str]:
+    def _check_depth_clearance(self, min_clearance_m: Optional[float] = None) -> Optional[str]:
         if self.limits.lidar_can_detect_3d:
             return None
         frame = self.transport.get_latest_rgbd()
@@ -516,7 +516,11 @@ class Ros2RobotClaw(RobotClawInterface):
             return "depth_frame_unavailable"
         if frame.timestamp_s <= 0.0 or (now - frame.timestamp_s) > self.max_frame_age_s:
             return "depth_frame_stale"
-        assessment = self.depth_estimator.assess(frame.depth)
+        assessment = (
+            self.depth_estimator.assess_navigation_clearance(frame.depth, min_clearance_m=min_clearance_m)
+            if hasattr(self.depth_estimator, "assess_navigation_clearance")
+            else self.depth_estimator.assess(frame.depth)
+        )
         if not assessment.safe_for_approach:
             return assessment.reason or "depth_obstacle_too_close"
         if assessment.min_distance_m is None:
@@ -528,7 +532,7 @@ class Ros2RobotClaw(RobotClawInterface):
         scan_err = self._check_scan_clearance(self.min_lidar_clearance_m)
         if scan_err is not None:
             return scan_err
-        return self._check_depth_clearance()
+        return self._check_depth_clearance(min_clearance_m=0.42)
 
     def _check_motion_safety(self, mode: NavigationMode) -> Optional[str]:
         """发车前及导航过程中持续执行的传感安全检查。"""
@@ -547,7 +551,11 @@ class Ros2RobotClaw(RobotClawInterface):
                 now = self._clock_fn()
                 depth_fresh = (now - (frame.depth_timestamp_s or frame.timestamp_s)) <= self.max_frame_age_s
                 if depth_fresh:
-                    assessment = self.depth_estimator.assess(frame.depth)
+                    assessment = (
+                        self.depth_estimator.assess_navigation_clearance(frame.depth, min_clearance_m=0.36)
+                        if hasattr(self.depth_estimator, "assess_navigation_clearance")
+                        else self.depth_estimator.assess(frame.depth)
+                    )
                     if not assessment.safe_for_approach:
                         return assessment.reason or "depth_obstacle_too_close"
         return None

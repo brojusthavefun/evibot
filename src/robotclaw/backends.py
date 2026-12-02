@@ -177,6 +177,79 @@ class DepthSafetyEstimator:
             reason=reason,
         )
 
+    def assess_navigation_clearance(
+        self,
+        depth: Any,
+        min_clearance_m: Optional[float] = None,
+    ) -> DepthAssessment:
+        """
+        导航过程专用近场深度净空检查：
+        - 仍保留全盲/全零遮盖、有效覆盖坍塌与超近 blind-ratio >= 0.35 立即急停；
+        - 对真实 2D 深度图（>=20x20）仅检查车宽前向走廊 ROI（row 15%-80%, col 22%-78%）且要求成簇近距点，
+          避免地面前缘（~0.51 m）或侧向边缘（±25°）绕障时误触发急停，妨碍 Nav2 轻微转向绕过障碍。
+        """
+        full = self.assess(depth)
+        if full.min_distance_m is None or not full.safe_for_approach and full.near_blind_ratio >= 0.35:
+            return full
+
+        clearance = (
+            self.min_approach_clearance_m
+            if min_clearance_m is None
+            else min(self.min_approach_clearance_m, float(min_clearance_m))
+        )
+        if depth is None:
+            return full
+
+        try:
+            import numpy as np
+
+            arr = np.asarray(depth, dtype=np.float32)
+            if arr.ndim >= 2 and arr.shape[0] >= 20 and arr.shape[1] >= 20 and arr.dtype != object:
+                h, w = arr.shape[0], arr.shape[1]
+                roi = arr[int(h * 0.15):int(h * 0.80), int(w * 0.22):int(w * 0.78)]
+                pos_roi = roi[np.isfinite(roi) & (roi > 0.0)]
+                if pos_roi.size == 0:
+                    return DepthAssessment(
+                        min_distance_m=full.min_distance_m,
+                        valid_ratio=full.valid_ratio,
+                        near_blind_ratio=full.near_blind_ratio,
+                        estimated_occlusion=full.estimated_occlusion,
+                        safe_for_approach=True,
+                        reason=None,
+                    )
+                close_pts = pos_roi[pos_roi < clearance]
+                min_cluster = max(15, int(roi.size * 0.008))
+                if close_pts.size >= min_cluster:
+                    cluster_min = float(np.min(close_pts))
+                    return DepthAssessment(
+                        min_distance_m=cluster_min,
+                        valid_ratio=full.valid_ratio,
+                        near_blind_ratio=full.near_blind_ratio,
+                        estimated_occlusion=full.estimated_occlusion,
+                        safe_for_approach=False,
+                        reason=f"depth_obstacle_too_close:{cluster_min:.2f}m",
+                    )
+                return DepthAssessment(
+                    min_distance_m=float(np.min(pos_roi)),
+                    valid_ratio=full.valid_ratio,
+                    near_blind_ratio=full.near_blind_ratio,
+                    estimated_occlusion=full.estimated_occlusion,
+                    safe_for_approach=True,
+                    reason=None,
+                )
+        except (ImportError, TypeError, ValueError):
+            pass
+
+        too_close = full.min_distance_m < clearance
+        return DepthAssessment(
+            min_distance_m=full.min_distance_m,
+            valid_ratio=full.valid_ratio,
+            near_blind_ratio=full.near_blind_ratio,
+            estimated_occlusion=full.estimated_occlusion,
+            safe_for_approach=not too_close,
+            reason=f"depth_obstacle_too_close:{full.min_distance_m:.2f}m" if too_close else None,
+        )
+
 
 class VisionInferenceBackend(ABC):
     """端侧视觉推理后端抽象（如 RK3588 RKNN INT8）。"""

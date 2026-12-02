@@ -151,14 +151,14 @@ controller_server:
       ObstaclesCritic:
         enabled: true
         cost_power: 1
-        repulsion_weight: 2.0
-        critical_weight: 35.0
+        repulsion_weight: 1.5
+        critical_weight: 22.0
         consider_footprint: true
         collision_cost: 10000.0
-        collision_margin_distance: 0.12
+        collision_margin_distance: 0.08
         near_goal_distance: 0.35
-        cost_scaling_factor: 5.0
-        inflation_radius: 0.30
+        cost_scaling_factor: 6.0
+        inflation_radius: 0.24
       PreferForwardCritic:
         enabled: true
         cost_power: 1
@@ -167,7 +167,7 @@ controller_server:
       PathAlignCritic:
         enabled: true
         cost_power: 1
-        cost_weight: 20.0
+        cost_weight: 14.0
         max_path_occupancy_ratio: 0.07
         trajectory_point_step: 4
         threshold_to_consider: 0.35
@@ -208,8 +208,8 @@ local_costmap:
       plugins: ["voxel_layer", "inflation_layer"]
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        cost_scaling_factor: 3.5
-        inflation_radius: 0.32
+        cost_scaling_factor: 5.5
+        inflation_radius: 0.24
       voxel_layer:
         plugin: "nav2_costmap_2d::VoxelLayer"
         enabled: True
@@ -269,8 +269,8 @@ global_costmap:
         map_subscribe_transient_local: True
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        cost_scaling_factor: 3.5
-        inflation_radius: 0.30
+        cost_scaling_factor: 5.5
+        inflation_radius: 0.24
       always_send_full_costmap: True
   global_costmap_client:
     ros__parameters:

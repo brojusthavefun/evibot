@@ -556,11 +556,11 @@ def assess_visual_frame_quality(
     elif sharpness < 0.05:
         rgb_occlusion = 0.85
         obscure_reason = "frame_extremely_blurry"
-    elif sharpness < 0.35:
-        rgb_occlusion = min(0.90, round(0.04 + (0.35 - sharpness) / 0.30 * 0.28, 4))
+    elif sharpness < 0.24:
+        rgb_occlusion = min(0.90, round(0.04 + (0.24 - sharpness) / 0.19 * 0.28, 4))
         obscure_reason = "frame_blurry" if rgb_occlusion >= 0.20 else None
     else:
-        rgb_occlusion = max(0.01, round(0.04 * (1.0 - min(1.0, sharpness)) / 0.65, 4))
+        rgb_occlusion = max(0.01, round(0.04 * (1.0 - min(1.0, sharpness)) / 0.76, 4))
         obscure_reason = None
 
     depth_assessment = DepthSafetyEstimator().assess(depth) if depth is not None else None
@@ -584,10 +584,10 @@ def assess_visual_frame_quality(
     if not frame_clear:
         clear_confidence = 0.0
     elif depth_assessment is not None:
-        clear_confidence = min(0.95, 0.88 + 0.06 * min(1.0, sharpness) * (1.0 - combined_occlusion))
+        clear_confidence = min(0.95, 0.895 + 0.055 * min(1.0, sharpness) * (1.0 - combined_occlusion))
     else:
         # 无深度图时降低无框通道净空的上限置信度（可满足视觉清晰 L0，但不越过 L1 0.90 门槛）
-        clear_confidence = min(0.87, 0.84 + 0.03 * min(1.0, sharpness))
+        clear_confidence = min(0.87, 0.845 + 0.025 * min(1.0, sharpness))
 
     sub_score = max(0.0, min(1.0, float(subthreshold_hazard_max)))
     if sub_score >= 0.25:

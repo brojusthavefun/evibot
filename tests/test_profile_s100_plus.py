@@ -109,6 +109,12 @@ def test_s100_plus_nav2_params_enforce_safety_and_kinematics():
     assert mppi["vy_max"] == 0.0
     assert mppi["wz_max"] <= 1.0
     assert mppi["ObstaclesCritic"]["consider_footprint"] is True
+    assert 0.18 <= mppi["ObstaclesCritic"]["inflation_radius"] <= 0.26
+
+    local_inf = data["local_costmap"]["local_costmap"]["ros__parameters"]["inflation_layer"]
+    global_inf = data["global_costmap"]["global_costmap"]["ros__parameters"]["inflation_layer"]
+    assert 0.18 <= local_inf["inflation_radius"] <= 0.26
+    assert 0.18 <= global_inf["inflation_radius"] <= 0.26
 
     footprint = yaml.safe_load(data["local_costmap"]["local_costmap"]["ros__parameters"]["footprint"])
     assert footprint == yaml.safe_load(data["global_costmap"]["global_costmap"]["ros__parameters"]["footprint"])

@@ -410,3 +410,45 @@ def test_stage1_v2_onnx_end_to_end_offline_validation():
     assert rec_t1_g19.details["observation"]["scene_graph"]["context_detections"][0]["label"] == "cup_dry"
 
 
+def test_navigation_depth_clearance_allows_side_bypass_and_stops_head_on():
+    estimator = DepthSafetyEstimator(min_range_m=0.40, max_range_m=2.00, min_approach_clearance_m=0.50)
+
+    # Peripheral side obstacles (left/right edges) & bottom floor edge at 0.45m should let Nav2 bypass
+    bypass_frame = np.full((100, 100), 1.60, dtype=np.float32)
+    bypass_frame[:, :15] = 0.45
+    bypass_frame[85:, :] = 0.48
+    assert estimator.assess_navigation_clearance(bypass_frame, min_clearance_m=0.42).safe_for_approach is True
+
+    # Real obstacle cluster inside forward chassis corridor must still stop immediately
+    blocked_frame = np.full((100, 100), 1.60, dtype=np.float32)
+    blocked_frame[30:60, 35:65] = 0.35
+    res_blocked = estimator.assess_navigation_clearance(blocked_frame, min_clearance_m=0.42)
+    assert res_blocked.safe_for_approach is False
+    assert res_blocked.reason == "depth_obstacle_too_close:0.35m"
+
+    # High near-blind coverage must always block regardless of ROI
+    covered = np.full((100, 100), 0.25, dtype=np.float32)
+    assert estimator.assess_navigation_clearance(covered, min_clearance_m=0.36).safe_for_approach is False
+
+
+def test_indoor_sharpness_calibration_allows_026_and_blocks_blurry():
+    from src.robotclaw.rknn_vision import assess_visual_frame_quality
+
+    # Build a synthetic textured indoor frame with clean features + uniform dark-ish background
+    base = np.full((120, 160, 3), 90, dtype=np.uint8)
+    for y in range(20, 100, 8):
+        base[y:y+2, 20:140] = 128
+    base[:, 140:] = 150
+    depth = np.full((120, 160), 1.40, dtype=np.float32)
+    q = assess_visual_frame_quality(base, depth)
+    assert q["frame_clear"] is True
+    assert q["clear_confidence"] >= 0.90
+
+    # Extremely blurred / uniform frame must still stay obscured
+    blurry = np.full((120, 160, 3), 90, dtype=np.uint8)
+    blurry[:, 80:] = 94
+    q_blur = assess_visual_frame_quality(blurry, depth)
+    assert q_blur["frame_clear"] is False
+    assert q_blur["clear_confidence"] == 0.0
+
+
