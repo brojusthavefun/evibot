@@ -139,10 +139,21 @@ def test_s100_plus_nav2_params_enforce_safety_and_kinematics():
     assert slam_params["map_frame"] == "map"
     assert slam_params["base_frame"] == "base_footprint"
 
+    local_cm = data["local_costmap"]["local_costmap"]["ros__parameters"]
+    assert "depth_scan" in local_cm["voxel_layer"]["observation_sources"]
+    assert local_cm["voxel_layer"]["depth_scan"]["topic"] == "/depth_scan"
+    assert local_cm["voxel_layer"]["depth_scan"]["inf_is_valid"] is True
+
+    global_cm = data["global_costmap"]["global_costmap"]["ros__parameters"]
+    assert "depth_obstacle_layer" in global_cm["plugins"]
+    assert global_cm["depth_obstacle_layer"]["depth_scan"]["topic"] == "/depth_scan"
+    assert global_cm["depth_obstacle_layer"]["depth_scan"]["inf_is_valid"] is True
+
 
 def test_bringup_launch_script_enforces_s100_tf_and_depth_align():
     repo_root = Path(__file__).resolve().parent.parent
     launch_src = (repo_root / "scripts" / "bringup_s100_plus.launch.py").read_text(encoding="utf-8")
+    assert "depth_obstacle_scan.py" in launch_src
     assert "S100_diff_robot.urdf" in launch_src
     assert 'params["depth_align"] = True' in launch_src
     assert 'arguments=["-0.1307", "0", "0.0277", "0", "0", "0", "base_footprint", "base_link"]' in launch_src

@@ -219,7 +219,7 @@ local_costmap:
         z_voxels: 16
         max_obstacle_height: 2.0
         mark_threshold: 0
-        observation_sources: scan
+        observation_sources: scan depth_scan
         scan:
           topic: /scan
           max_obstacle_height: 2.0
@@ -230,6 +230,19 @@ local_costmap:
           raytrace_min_range: 0.2
           obstacle_max_range: 3.0
           obstacle_min_range: 0.2
+        depth_scan:
+          topic: /depth_scan
+          max_obstacle_height: 0.9
+          min_obstacle_height: -0.2
+          clearing: True
+          marking: True
+          data_type: "LaserScan"
+          raytrace_max_range: 2.10
+          raytrace_min_range: 0.35
+          obstacle_max_range: 1.85
+          obstacle_min_range: 0.38
+          inf_is_valid: True
+          observation_persistence: 1.5
       always_send_full_costmap: True
   local_costmap_client:
     ros__parameters:
@@ -249,7 +262,7 @@ global_costmap:
       footprint: "[[-0.36, -0.18], [-0.36, 0.18], [0.09, 0.18], [0.09, -0.18]]"
       resolution: 0.05
       track_unknown_space: true
-      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
+      plugins: ["static_layer", "obstacle_layer", "depth_obstacle_layer", "inflation_layer"]
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
@@ -264,6 +277,24 @@ global_costmap:
           raytrace_min_range: 0.2
           obstacle_max_range: 3.0
           obstacle_min_range: 0.2
+      depth_obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: True
+        combination_method: 1
+        observation_sources: depth_scan
+        depth_scan:
+          topic: /depth_scan
+          max_obstacle_height: 0.9
+          min_obstacle_height: -0.2
+          clearing: True
+          marking: True
+          data_type: "LaserScan"
+          raytrace_max_range: 2.10
+          raytrace_min_range: 0.35
+          obstacle_max_range: 1.85
+          obstacle_min_range: 0.38
+          inf_is_valid: True
+          observation_persistence: 1.5
       static_layer:
         plugin: "nav2_costmap_2d::StaticLayer"
         map_subscribe_transient_local: True

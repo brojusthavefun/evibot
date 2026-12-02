@@ -26,6 +26,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_NAV2_PARAMS = str(REPO_ROOT / "config" / "s100_plus_nav2_params.yaml")
 DEFAULT_EKF_PARAMS = str(REPO_ROOT / "config" / "s100_plus_ekf.yaml")
 IMU_BIAS_FILTER_SCRIPT = str(REPO_ROOT / "scripts" / "imu_bias_filter.py")
+DEPTH_OBSTACLE_SCAN_SCRIPT = str(REPO_ROOT / "scripts" / "depth_obstacle_scan.py")
 
 
 def _load_astra_aligned_params(astra_dir: str) -> dict:
@@ -73,6 +74,10 @@ def generate_launch_description():
         ),
         ExecuteProcess(
             cmd=["python3", IMU_BIAS_FILTER_SCRIPT],
+            output="screen",
+        ),
+        ExecuteProcess(
+            cmd=["python3", DEPTH_OBSTACLE_SCAN_SCRIPT],
             output="screen",
         ),
         Node(
