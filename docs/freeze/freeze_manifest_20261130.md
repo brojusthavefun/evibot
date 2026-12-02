@@ -1,17 +1,17 @@
 # EviBot 决赛候选版冻结清单 `20261130`
 
-> 生成时间：2026-12-02T15:23:48+08:00　生成脚本：`scripts/freeze_manifest.py`
+> 生成时间：2026-12-02T16:22:49+08:00　生成脚本：`scripts/freeze_manifest.py`
 > 用途：`results/` 不进 git，模型与真机证据以本清单的 SHA256 冻结（分工清单 G5「冻结代码、模型、阈值、地图、清单和依赖」）。
 
 ## 一、代码基线
 
 | 项 | 值 |
 | --- | --- |
-| 提交 | `8b94e818797191feef51f4f50278d3a69a97288a` |
+| 提交 | `e275775774df5d1198393f087d0a9af75257dca5` |
 | 分支 | `main` |
-| 提交标题 | fix(nav,vision): relax Nav2 inflation/bypass depth corridor and calibrate indoor sharpness |
+| 提交标题 | docs,ops: finals technical report, remove obsolete prelim docs, and add switch_map tool |
 | 已跟踪文件改动 | 无，工作树干净 |
-| `origin/main`（生成时本地记录） | `be7257c` |
+| `origin/main`（生成时本地记录） | `1d60fc9` |
 
 ## 二、冻结件 SHA256
 

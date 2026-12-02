@@ -1,21 +1,21 @@
 {
   "schema_version": "evibot_freeze_manifest_v1",
   "tag": "20261130",
-  "generated_at": "2026-12-02T15:23:48+08:00",
+  "generated_at": "2026-12-02T16:22:49+08:00",
   "generator": "scripts/freeze_manifest.py",
   "git": {
-    "commit": "8b94e818797191feef51f4f50278d3a69a97288a",
-    "short": "8b94e81",
+    "commit": "e275775774df5d1198393f087d0a9af75257dca5",
+    "short": "e275775",
     "branch": "main",
-    "subject": "fix(nav,vision): relax Nav2 inflation/bypass depth corridor and calibrate indoor sharpness",
+    "subject": "docs,ops: finals technical report, remove obsolete prelim docs, and add switch_map tool",
     "dirty_tracked": false,
     "dirty_tracked_files": [],
-    "remote_origin_main": "be7257c",
+    "remote_origin_main": "1d60fc9",
     "commits_ahead_of_origin": 1
   },
   "host": {
-    "platform": "Windows-11-10.0.26200-SP0",
-    "python": "3.13.1"
+    "platform": "Windows-10-10.0.26200-SP0",
+    "python": "3.11.18"
   },
   "artifacts": [
     {
