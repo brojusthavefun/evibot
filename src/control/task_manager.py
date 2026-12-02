@@ -2,7 +2,11 @@
 
 from dataclasses import asdict, dataclass, field
 from enum import Enum
+import hashlib
 import json
+import math
+import os
+import re
 from pathlib import Path
 import threading
 import time
@@ -11,7 +15,7 @@ import uuid
 
 from src.agent.agent import EvidenceAgent, snapshot
 from src.robotclaw.backends import AudioInteractionBackend, IotBackend, UnavailableIotBackend
-from src.robotclaw.interface import EvidenceLevel, EvidenceRecord
+from src.robotclaw.interface import EvidenceLevel, EvidenceRecord, NavigationMode, Pose2D
 from src.robotclaw.ros2_claw import (
     Ros2RobotClaw,
     VoiceInquiryAudioBackend,
@@ -71,6 +75,27 @@ class ControlActionResult:
     ok: bool
     http_status: int
     payload: Dict[str, Any]
+
+
+def _local_ip() -> str:
+    try:
+        import socket
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            s.connect(("8.8.8.8", 80))
+            return s.getsockname()[0]
+        finally:
+            s.close()
+    except OSError:
+        return "127.0.0.1"
+
+
+def _hostname() -> str:
+    try:
+        import socket
+        return socket.gethostname()
+    except OSError:
+        return "unknown"
 
 
 def _serialize_record(record: EvidenceRecord) -> Dict[str, Any]:
@@ -149,6 +174,434 @@ class TaskController:
         self._active_run: Optional[Dict[str, Any]] = None
         self._active_item_start_idx: int = 0
         self._last_report: Optional[Dict[str, Any]] = None
+        self._voice_alert_lock = threading.Lock()
+        self._manual_nav: Dict[str, Any] = {"active": False}
+        self._schedule = self._load_schedule()
+        self._schedule_thread = threading.Thread(target=self._schedule_loop,
+                                                 name="schedule", daemon=True)
+        self._schedule_thread.start()
+
+    def _voice_alert_root(self) -> Path:
+        return self.base_config.workspace_root / "results" / "voice-alerts"
+
+    @staticmethod
+    def _voice_alert_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
+        allowed = {"event_id", "session_id", "request_id", "item_id", "transcript", "help_state", "scene"}
+        if not isinstance(payload, dict) or set(payload) - allowed:
+            raise ValueError("voice_alert_fields_invalid")
+        normalized = {}
+        for key, limit in (("event_id", 128), ("session_id", 128), ("request_id", 128),
+                           ("item_id", 128), ("transcript", 8000)):
+            value = payload.get(key, "")
+            if not isinstance(value, str) or len(value) > limit or any(ord(c) < 32 and not (key == "transcript" and c in "\n\t") for c in value):
+                raise ValueError("voice_alert_" + key + "_invalid")
+            if key in ("event_id", "transcript") and not value.strip():
+                raise ValueError("voice_alert_" + key + "_required")
+            try:
+                value.encode("utf-8")
+            except UnicodeError:
+                raise ValueError("voice_alert_" + key + "_invalid") from None
+            normalized[key] = value
+        if payload.get("help_state") != "needs_help":
+            raise ValueError("voice_alert_requires_explicit_help")
+        normalized["help_state"] = "needs_help"
+        scene = payload.get("scene")
+        if scene is not None:
+            if not isinstance(scene, dict) or set(scene) - {"capture_id", "image_sha256", "captured_at_s"}:
+                raise ValueError("voice_alert_scene_reference_invalid")
+            capture_id = scene.get("capture_id", "")
+            digest = scene.get("image_sha256", "")
+            captured = scene.get("captured_at_s")
+            if (not isinstance(capture_id, str) or not 0 < len(capture_id) <= 128
+                    or any(ord(c) < 32 for c in capture_id)
+                    or not isinstance(digest, str) or len(digest) != 64
+                    or any(c not in "0123456789abcdef" for c in digest)
+                    or type(captured) not in (int, float) or not math.isfinite(captured) or captured <= 0):
+                raise ValueError("voice_alert_scene_reference_invalid")
+            try:
+                capture_id.encode("utf-8")
+            except UnicodeError:
+                raise ValueError("voice_alert_scene_reference_invalid") from None
+            normalized["scene"] = {"capture_id": capture_id, "image_sha256": digest, "captured_at_s": captured}
+        else:
+            normalized["scene"] = None
+        return normalized
+
+    def _voice_alert_path(self, event_id: str) -> Path:
+        name = hashlib.sha256(event_id.encode("utf-8")).hexdigest() + ".json"
+        return self._voice_alert_root() / name
+
+    @staticmethod
+    def _sync_voice_alert_directory(directory: Path) -> None:
+        if os.name == "posix":
+            directory_fd = os.open(str(directory), os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+
+    @staticmethod
+    def _voice_alert_receipt(record: Dict[str, Any], duplicate: bool = False) -> Dict[str, Any]:
+        return {"ok": True, "status": "accepted", "accepted": True, "durable": True,
+                "event_id": record["event_id"], "alert_id": record["alert_id"],
+                "received_at_s": record["received_at_s"], "duplicate": duplicate,
+                "payload_sha256": record["payload_sha256"],
+                "meaning": "website_recorded_only",
+                "staff_acknowledged": bool(record.get("staff_acknowledged"))}
+
+    @classmethod
+    def _read_voice_alert(cls, path: Path) -> Dict[str, Any]:
+        if path.is_symlink() or path.stat().st_size > 65536:
+            raise ValueError("voice_alert_record_invalid")
+        record = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(record, dict) or record.get("schema_version") != "voice-help-alert-v1":
+            raise ValueError("voice_alert_record_invalid")
+        normalized = cls._voice_alert_payload({key: record.get(key) for key in (
+            "event_id", "session_id", "request_id", "item_id", "transcript", "help_state", "scene")})
+        digest = hashlib.sha256(json.dumps(normalized, ensure_ascii=False, sort_keys=True, allow_nan=False).encode("utf-8")).hexdigest()
+        if (record.get("payload_sha256") != digest or not isinstance(record.get("alert_id"), str)
+                or not record["alert_id"] or type(record.get("received_at_s")) not in (int, float)
+                or not math.isfinite(record["received_at_s"])):
+            raise ValueError("voice_alert_record_invalid")
+        return record
+
+    def accept_voice_alert(self, payload: Dict[str, Any]) -> ControlActionResult:
+        try:
+            normalized = self._voice_alert_payload(payload)
+        except ValueError as exc:
+            return ControlActionResult(False, 400, {"ok": False, "accepted": False, "durable": False, "error": str(exc)})
+        canonical = json.dumps(normalized, ensure_ascii=False, sort_keys=True, allow_nan=False).encode("utf-8")
+        payload_digest = hashlib.sha256(canonical).hexdigest()
+        with self._voice_alert_lock:
+            target = self._voice_alert_path(normalized["event_id"])
+            pending = target.with_name("." + target.name + "." + uuid.uuid4().hex + ".tmp")
+            try:
+                if target.exists():
+                    record = self._read_voice_alert(target)
+                    if record.get("payload_sha256") != payload_digest:
+                        return ControlActionResult(False, 409, {"ok": False, "accepted": False, "durable": False,
+                            "error": "voice_alert_event_id_conflict", "event_id": normalized["event_id"]})
+                    self._sync_voice_alert_directory(target.parent)
+                    return ControlActionResult(True, 200, self._voice_alert_receipt(record, duplicate=True))
+                target.parent.mkdir(parents=True, exist_ok=True)
+                record = {**normalized, "schema_version": "voice-help-alert-v1", "alert_id": uuid.uuid4().hex,
+                          "received_at_s": self._clock_fn(), "payload_sha256": payload_digest,
+                          "staff_acknowledged": False}
+                raw = json.dumps(record, ensure_ascii=False, allow_nan=False, indent=2).encode("utf-8")
+                with pending.open("xb") as stream:
+                    os.chmod(pending, 0o600)
+                    stream.write(raw)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.replace(pending, target)
+                self._sync_voice_alert_directory(target.parent)
+                return ControlActionResult(True, 201, self._voice_alert_receipt(record))
+            except (OSError, ValueError, KeyError, TypeError):
+                return ControlActionResult(False, 503, {"ok": False, "accepted": False, "durable": False,
+                    "event_id": normalized["event_id"], "error": "voice_alert_storage_unconfirmed"})
+            finally:
+                try:
+                    pending.unlink(missing_ok=True)
+                except OSError:
+                    pass
+
+    def get_voice_alert(self, event_id: str) -> Optional[Dict[str, Any]]:
+        if not isinstance(event_id, str) or not 0 < len(event_id) <= 128:
+            return None
+        with self._voice_alert_lock:
+            try:
+                record = self._read_voice_alert(self._voice_alert_path(event_id))
+                if record.get("event_id") != event_id:
+                    return None
+                self._sync_voice_alert_directory(self._voice_alert_root())
+                return self._voice_alert_receipt(record, duplicate=True)
+            except (OSError, ValueError, KeyError, TypeError):
+                return None
+
+    def list_voice_alerts(self, limit: int = 20) -> List[Dict[str, Any]]:
+        with self._voice_alert_lock:
+            records = []
+            maximum = max(1, min(int(limit), 100))
+            candidates = []
+            for file in self._voice_alert_root().glob("*.json"):
+                try:
+                    candidates.append((file.stat().st_mtime_ns, file))
+                except OSError:
+                    continue
+            # Status polling reads a bounded number of event bodies; old files remain auditable.
+            for _, file in sorted(candidates, key=lambda entry: entry[0], reverse=True)[:maximum * 2]:
+                try:
+                    records.append(self._read_voice_alert(file))
+                except (OSError, ValueError, TypeError):
+                    continue
+            records.sort(key=lambda r: r.get("received_at_s", 0), reverse=True)
+            return records[:maximum]
+
+    def acknowledge_voice_alert(self, event_id: str) -> ControlActionResult:
+        """Mark one stored alert as seen by staff. Idempotent."""
+        if not isinstance(event_id, str) or not 0 < len(event_id) <= 128:
+            return ControlActionResult(False, 400, {"ok": False, "error": "voice_alert_event_id_invalid"})
+        with self._voice_alert_lock:
+            target = self._voice_alert_path(event_id)
+            try:
+                if not target.exists():
+                    return ControlActionResult(False, 404, {"ok": False, "error": "voice_alert_not_found"})
+                record = self._read_voice_alert(target)
+                if record.get("event_id") != event_id:
+                    return ControlActionResult(False, 404, {"ok": False, "error": "voice_alert_not_found"})
+                if record.get("staff_acknowledged"):
+                    return ControlActionResult(True, 200, {**self._voice_alert_receipt(record, True),
+                                                           "already": True})
+                record["staff_acknowledged"] = True
+                record["acknowledged_at_s"] = self._clock_fn()
+                raw = json.dumps(record, ensure_ascii=False, allow_nan=False, indent=2).encode("utf-8")
+                pending = target.with_name("." + target.name + "." + uuid.uuid4().hex + ".tmp")
+                try:
+                    with pending.open("xb") as stream:
+                        os.chmod(pending, 0o600)
+                        stream.write(raw)
+                        stream.flush()
+                        os.fsync(stream.fileno())
+                    os.replace(pending, target)
+                    self._sync_voice_alert_directory(target.parent)
+                finally:
+                    try:
+                        pending.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+                return ControlActionResult(True, 200, self._voice_alert_receipt(record))
+            except (OSError, ValueError, KeyError, TypeError):
+                return ControlActionResult(False, 503, {"ok": False, "error": "voice_alert_storage_unconfirmed"})
+
+    def _auto_return_home(self) -> bool:
+        """巡检正常结束后自动回到窝点；未设置窝点则什么都不做。"""
+        home = self.get_home_pose().get("home")
+        if not home:
+            return False
+        try:
+            goal = Pose2D(float(home["x"]), float(home["y"]), float(home["theta"]))
+        except (KeyError, TypeError, ValueError):
+            return False
+        res = self._goto_pose(goal, "home", "窝点")
+        return bool(res.get("ok"))
+
+    def goto_home(self) -> Dict[str, Any]:
+        """Navigate back to the saved home pose."""
+        home = self.get_home_pose().get("home")
+        if not home:
+            return {"ok": False, "error": "home_not_set"}
+        return self._goto_pose(Pose2D(float(home["x"]), float(home["y"]), float(home["theta"])),
+                               "home", "窝点")
+
+    def _goto_pose(self, goal: Pose2D, item_id: str, name: str) -> Dict[str, Any]:
+        if self._manual_nav.get("active"):
+            return {"ok": False, "error": "manual_nav_busy"}
+        if self._state == TaskState.RUNNING or self._starting:
+            return {"ok": False, "error": "inspection_running"}
+        self._manual_nav = {"active": True, "item_id": item_id, "name": name,
+                            "target": {"x": goal.x, "y": goal.y, "theta": goal.theta},
+                            "started_at_s": self._clock_fn(), "result": None}
+
+        def worker():
+            try:
+                res = self.claw.move_to(goal, NavigationMode.CAREFUL)
+                self._manual_nav.update({
+                    "active": False, "reached": bool(getattr(res, "reached", False)),
+                    "error": getattr(res, "error_message", None),
+                    "final_pose": {"x": res.final_pose.x, "y": res.final_pose.y, "theta": res.final_pose.theta}
+                    if getattr(res, "final_pose", None) else None,
+                    "finished_at_s": self._clock_fn()})
+            except Exception as exc:  # noqa: BLE001
+                self._manual_nav.update({"active": False, "reached": False,
+                                         "error": "manual_nav_failed:%s" % type(exc).__name__,
+                                         "finished_at_s": self._clock_fn()})
+        threading.Thread(target=worker, name="manual-nav", daemon=True).start()
+        return {"ok": True, "item_id": item_id, "target": self._manual_nav["target"]}
+
+    def goto_item(self, item_id: Any) -> Dict[str, Any]:
+        """Manually navigate to one checklist item's pose (no evidence collection)."""
+        if self._manual_nav.get("active"):
+            return {"ok": False, "error": "manual_nav_busy"}
+        if self._state == TaskState.RUNNING or self._starting:
+            return {"ok": False, "error": "inspection_running"}
+        items, err = load_checklist_items(self.base_config.checklist_path)
+        if err:
+            return {"ok": False, "error": err}
+        target = next((it for it in items if it.get("id") == item_id), None)
+        if target is None:
+            return {"ok": False, "error": "item_not_found"}
+        pose = target.get("pose") or {}
+        try:
+            goal = Pose2D(float(pose["x"]), float(pose["y"]), float(pose["theta"]))
+        except (KeyError, TypeError, ValueError):
+            return {"ok": False, "error": "item_pose_invalid"}
+
+        return self._goto_pose(goal, item_id, target.get("name") or item_id)
+
+    def _schedule_path(self) -> Path:
+        return self.base_config.workspace_root / "results" / "schedule.json"
+
+    def _load_schedule(self) -> Dict[str, Any]:
+        default = {"enabled": False, "interval_minutes": 60, "next_run_at_s": None, "last_run": None}
+        try:
+            data = json.loads(self._schedule_path().read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return default
+        if not isinstance(data, dict):
+            return default
+        out = dict(default)
+        out.update({k: data[k] for k in ("enabled", "interval_minutes", "next_run_at_s", "last_run") if k in data})
+        return out
+
+    def _save_schedule(self) -> None:
+        try:
+            path = self._schedule_path()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            pending = path.with_name("." + path.name + ".tmp")
+            pending.write_text(json.dumps(self._schedule, ensure_ascii=False, indent=2), encoding="utf-8")
+            os.replace(pending, path)
+        except OSError:
+            pass
+
+    def get_schedule(self) -> Dict[str, Any]:
+        return {"ok": True, "schedule": dict(self._schedule)}
+
+    def set_schedule(self, enabled: Any, interval_minutes: Any) -> Dict[str, Any]:
+        try:
+            minutes = int(interval_minutes)
+        except (TypeError, ValueError):
+            return {"ok": False, "error": "interval_invalid"}
+        if minutes < 5 or minutes > 24 * 60:
+            return {"ok": False, "error": "interval_invalid"}
+        with self._voice_alert_lock:
+            self._schedule["interval_minutes"] = minutes
+            self._schedule["enabled"] = bool(enabled)
+            self._schedule["next_run_at_s"] = (self._clock_fn() + minutes * 60) if enabled else None
+            self._save_schedule()
+        return {"ok": True, "schedule": dict(self._schedule)}
+
+    def _schedule_loop(self) -> None:
+        while True:
+            time.sleep(5.0)
+            try:
+                self._schedule_tick()
+            except Exception:  # noqa: BLE001
+                pass
+
+    def _schedule_tick(self) -> None:
+        sch = self._schedule
+        if not sch.get("enabled"):
+            return
+        now = self._clock_fn()
+        nxt = sch.get("next_run_at_s")
+        if nxt is None:
+            sch["next_run_at_s"] = now + sch["interval_minutes"] * 60
+            self._save_schedule()
+            return
+        if now < nxt:
+            return
+        if self._state != TaskState.IDLE or self._manual_nav.get("active"):
+            # 忙：顺延一分钟再试，不叠加多轮
+            sch["next_run_at_s"] = now + 60
+            self._save_schedule()
+            return
+        payload = {
+            "checklist_path": str(self.base_config.checklist_path) if self.base_config.checklist_path else None,
+            "strategy": self.base_config.strategy,
+            "item_ids": list(self.base_config.item_ids) or None,
+            "iot_scenario": "none",
+            "voice_port": "none",
+        }
+        res = self.start({k: v for k, v in payload.items() if v is not None})
+        sch = self._schedule
+        sch["last_run"] = {
+            "at_s": now,
+            "ok": bool(getattr(res, "ok", False)),
+            "run_id": ((getattr(res, "payload", {}) or {}).get("run_id")),
+            "trigger": "schedule",
+        }
+        sch["next_run_at_s"] = now + sch["interval_minutes"] * 60
+        self._save_schedule()
+
+    def _home_pose_path(self) -> Path:
+        return self.base_config.workspace_root / "results" / "home_pose.json"
+
+    def get_home_pose(self) -> Dict[str, Any]:
+        path = self._home_pose_path()
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError
+        except (OSError, ValueError):
+            return {"ok": True, "home": None}
+        return {"ok": True, "home": data}
+
+    def set_home_pose(self, pose: Any) -> Dict[str, Any]:
+        if not isinstance(pose, dict):
+            return {"ok": False, "error": "pose_invalid"}
+        try:
+            values = [float(pose[k]) for k in ("x", "y", "theta")]
+        except (KeyError, TypeError, ValueError):
+            return {"ok": False, "error": "pose_invalid"}
+        if any(v != v or abs(v) > 1e4 for v in values):
+            return {"ok": False, "error": "pose_invalid"}
+        record = {"x": round(values[0], 3), "y": round(values[1], 3),
+                  "theta": round(values[2], 3), "saved_at_s": self._clock_fn()}
+        path = self._home_pose_path()
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            pending = path.with_name("." + path.name + ".tmp")
+            pending.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+            os.replace(pending, path)
+        except OSError:
+            return {"ok": False, "error": "home_storage_unconfirmed"}
+        return {"ok": True, "home": record}
+
+    RUN_ID_RE = re.compile(r"run_[0-9]{8}_[0-9]{6}_[0-9a-f]{6}")
+
+    def _run_dir(self, run_id: Any) -> Optional[Path]:
+        if not isinstance(run_id, str) or not self.RUN_ID_RE.fullmatch(run_id):
+            return None
+        root = self.base_config.workspace_root / "results" / "runs" / run_id
+        return root if root.is_dir() else None
+
+    def get_run_acks(self, run_id: Any) -> Dict[str, Any]:
+        run_dir = self._run_dir(run_id)
+        if run_dir is None:
+            return {"ok": False, "error": "run_not_found"}
+        path = run_dir / "item_acks.json"
+        try:
+            data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+        except (OSError, ValueError):
+            data = {}
+        return {"ok": True, "run_id": run_id, "acks": data if isinstance(data, dict) else {}}
+
+    def acknowledge_run_item(self, run_id: Any, item_id: Any) -> Dict[str, Any]:
+        run_dir = self._run_dir(run_id)
+        if run_dir is None:
+            return {"ok": False, "error": "run_not_found"}
+        if not isinstance(item_id, str) or not 0 < len(item_id) <= 32:
+            return {"ok": False, "error": "item_id_invalid"}
+        path = run_dir / "item_acks.json"
+        with self._voice_alert_lock:
+            try:
+                data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+                if not isinstance(data, dict):
+                    data = {}
+                if data.get(item_id):
+                    return {"ok": True, "run_id": run_id, "item_id": item_id,
+                            "already": True, "acked_at_s": data[item_id]}
+                data[item_id] = self._clock_fn()
+                raw = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
+                pending = path.with_name("." + path.name + ".tmp")
+                with pending.open("wb") as stream:
+                    stream.write(raw)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.replace(pending, path)
+                return {"ok": True, "run_id": run_id, "item_id": item_id, "acked_at_s": data[item_id]}
+            except (OSError, ValueError, TypeError):
+                return {"ok": False, "error": "ack_storage_unconfirmed"}
 
     def _resolve_workspace_path(self, raw_path: Optional[Any]) -> Optional[Path]:
         if raw_path is None or str(raw_path).strip() == "":
@@ -541,6 +994,9 @@ class TaskController:
             except OSError:
                 pass
 
+            if final_state == TaskState.COMPLETED and not stopped:
+                self._auto_return_home()
+
     def stop(self, reason: str = "operator_stop") -> ControlActionResult:
         """非阻塞急停：立刻取消 Nav2 目标并发送零速，停止后锁定为 STOPPED 直到显式复位。"""
         with self._lock:
@@ -674,6 +1130,9 @@ class TaskController:
             "pose": asdict(pose) if pose is not None else None,
             "scan_sectors": scan,
             "last_capture": dict(self.claw._last_capture_meta) if self.claw._last_capture_meta else None,
+            "manual_nav": dict(self._manual_nav),
+            "schedule": dict(self._schedule),
+            "host": {"ip": _local_ip(), "hostname": _hostname()},
             "default_config": {
                 "checklist_path": self._relative_or_str(self.base_config.checklist_path),
                 "map_path": self._relative_or_str(self.base_config.map_path),
@@ -684,6 +1143,7 @@ class TaskController:
             },
             "available_checklists": self._list_available_checklists(),
             "recent_runs": self.list_reports(limit=10),
+            "voice_alerts": self.list_voice_alerts(limit=5),
         }
 
     def get_status(self) -> Dict[str, Any]:

@@ -3,6 +3,8 @@
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import re
+import ipaddress
 import mimetypes
 from pathlib import Path
 import socketserver
@@ -15,6 +17,7 @@ from .task_manager import TaskController
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 STATIC_FILES: Dict[str, Tuple[str, str]] = {
+    "/static/user.html": ("user.html", "text/html; charset=utf-8"),
     "/static/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/static/app.js": ("app.js", "application/javascript; charset=utf-8"),
 }
@@ -125,7 +128,13 @@ def build_control_handler(
             parsed = urlparse(self.path)
             path = parsed.path
 
-            if path in ("/", "/index.html"):
+            if path == "/":
+                user_file = STATIC_DIR / "user.html"
+                page = user_file.read_text(encoding="utf-8") if user_file.is_file() else DEFAULT_MINIMAL_HTML
+                self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", page.encode("utf-8"))
+                return
+
+            if path == "/index.html":
                 if ui_html_provider is not None:
                     html = ui_html_provider()
                 else:
@@ -149,6 +158,23 @@ def build_control_handler(
 
             if path == "/api/status":
                 self._send_json(HTTPStatus.OK, controller.get_status())
+                return
+
+            if path == "/debug":
+                page = (Path(__file__).resolve().parent / "static" / "index.html").read_bytes()
+                self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", page)
+                return
+
+            if path == "/api/voice-alerts":
+                qs = parse_qs(parsed.query)
+                event_id = qs.get("event_id", [None])[0]
+                if event_id is not None:
+                    receipt = controller.get_voice_alert(event_id)
+                    self._send_json(HTTPStatus.OK if receipt is not None else HTTPStatus.NOT_FOUND,
+                                    receipt or {"ok": False, "accepted": False, "durable": False,
+                                                "event_id": event_id, "error": "voice_alert_not_found"})
+                else:
+                    self._send_json(HTTPStatus.OK, {"ok": True, "alerts": controller.list_voice_alerts()})
                 return
 
             if path == "/api/reports":
@@ -191,6 +217,40 @@ def build_control_handler(
                 self._send_json(HTTPStatus.OK, {"ok": True, "report": report})
                 return
 
+            if path == "/api/schedule":
+                self._send_json(HTTPStatus.OK, controller.get_schedule())
+                return
+
+            if path == "/api/home-pose":
+                self._send_json(HTTPStatus.OK, controller.get_home_pose())
+                return
+
+            if path == "/api/run-acks":
+                qs = parse_qs(parsed.query)
+                res = controller.get_run_acks((qs.get("run_id", [""])[0] or "").strip())
+                self._send_json(HTTPStatus.OK if res.get("ok") else HTTPStatus.NOT_FOUND, res)
+                return
+
+            if path == "/api/captures":
+                qs = parse_qs(parsed.query)
+                run_id = (qs.get("run_id", [""])[0] or "").strip()
+                if not re.fullmatch(r"run_[0-9]{8}_[0-9]{6}_[0-9a-f]{6}", run_id or ""):
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "run_id_invalid"})
+                    return
+                run_dir = results_dir / "runs" / run_id / "captures"
+                try:
+                    files = sorted(run_dir.glob("*_rgb.png"), key=lambda f: f.stat().st_mtime)
+                except OSError:
+                    files = []
+                if not files:
+                    self._send_json(HTTPStatus.OK, {"ok": True, "run_id": run_id, "count": 0, "latest": None})
+                    return
+                latest = files[-1]
+                self._send_json(HTTPStatus.OK, {"ok": True, "run_id": run_id,
+                                                "count": len(files), "latest": str(latest),
+                                                "mtime": latest.stat().st_mtime})
+                return
+
             if path == "/api/capture":
                 qs = parse_qs(parsed.query)
                 raw_target = qs.get("path", [""])[0]
@@ -207,14 +267,61 @@ def build_control_handler(
         def do_POST(self) -> None:
             parsed = urlparse(self.path)
             path = parsed.path
+            if path == "/api/voice-alerts":
+                # A robot-side backend writes these events; browser pages are read-only.
+                # Keep this additive endpoint narrower than the existing control routes.
+                try:
+                    local_writer = ipaddress.ip_address(self.client_address[0]).is_loopback
+                    request_host = urlparse("http://" + self.headers.get("Host", "")).hostname
+                except ValueError:
+                    local_writer, request_host = False, None
+                if (not local_writer or request_host not in {"localhost", "127.0.0.1", "::1"}
+                        or self.headers.get("Origin") is not None
+                        or self.headers.get("Sec-Fetch-Site") is not None):
+                    self.close_connection = True
+                    self._send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": "voice_alert_local_writer_required"})
+                    return
             body, err = self._read_json_body()
             if err is not None:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": err})
                 return
 
+            if path == "/api/schedule":
+                payload = body or {}
+                res = controller.set_schedule(payload.get("enabled"), payload.get("interval_minutes"))
+                self._send_json(HTTPStatus.OK if res.get("ok") else HTTPStatus.BAD_REQUEST, res)
+                return
+
+            if path == "/api/home-pose":
+                res = controller.set_home_pose((body or {}).get("pose"))
+                self._send_json(HTTPStatus.OK if res.get("ok") else HTTPStatus.BAD_REQUEST, res)
+                return
+
+            if path == "/api/run-acks":
+                body = body or {}
+                res = controller.acknowledge_run_item(body.get("run_id"), body.get("item_id"))
+                self._send_json(HTTPStatus.OK if res.get("ok") else HTTPStatus.BAD_REQUEST, res)
+                return
+
+            if path == "/api/voice-alerts/ack":
+                res = controller.acknowledge_voice_alert((body or {}).get("event_id"))
+                self._send_json(res.http_status, res.payload)
+                return
+
+            if path == "/api/voice-alerts":
+                res = controller.accept_voice_alert(body or {})
+                self._send_json(res.http_status, res.payload)
+                return
+
             if path == "/api/preflight":
                 res = controller.preflight(body)
                 self._send_json(res.http_status, res.payload)
+                return
+
+            if path == "/api/goto":
+                payload = body or {}
+                res = controller.goto_home() if payload.get("home") else controller.goto_item(payload.get("item_id"))
+                self._send_json(HTTPStatus.OK if res.get("ok") else HTTPStatus.CONFLICT, res)
                 return
 
             if path == "/api/start":
