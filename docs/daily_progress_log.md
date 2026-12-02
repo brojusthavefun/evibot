@@ -375,3 +375,33 @@
 ### 5. 回归测试与待收口项（`main@42f15f8`）
 - PC（`9165644` 代码后）：`E:\evibot_train\.venv\Scripts\python.exe -m pytest -q --ignore=tests/test_demo_launcher.py` → **`383 passed, 2 skipped, 62 subtests passed in 52.75s`**；PC `test_freeze_manifest.py`（`c9088e3`）→ **`5 passed in 5.21s`**；车端（`c9088e3`）`python3 -m pytest -q` → **`396 passed, 4 skipped in 13.00s`**；PC `full`（14 件）与车端 `robot`（12 件）冻结校验均通过。
 - 后续（`12/02–12/03`）：两人动车补齐 5 条 `[M]`、3 对成对实验、3 次生产策略完整巡检；拍板 `T1-A2` 误放行/`T5-N3` 清晰度阈值收口；更新报告/PPT/录像包；`12/06` 赛场建图重标 [checklist_venue.yaml](../data/checklist_venue.yaml)。
+
+---
+
+## Day 11（2026-12-02）：决赛技术报告与一键换图、热点 UI 修复、通用 3D 深度避障接入与真机巡检排障
+
+### 1. 窄走廊导航调优、决赛版完整技术报告与一键换图工具（`8b94e81` / `1d60fc9` / `e275775` / `ef88825`）
+- **窄走廊绕障走廊与视觉标定（`8b94e81`）**：将 [s100_plus_nav2_params.yaml](../config/s100_plus_nav2_params.yaml) `inflation_radius` 调至 `0.24 m`、`ObstaclesCritic.collision_margin_distance` 调至 `0.08 m`；在 [backends.py](../src/robotclaw/backends.py#L180-L230) 新增 `assess_navigation_clearance()`，聚焦前向走廊中心 ROI 且要求成簇近距点触发紧急防撞，避免绕障转弯时侧缘与远地面前缘误触发急停；同步调整 [rknn_vision.py](../src/robotclaw/rknn_vision.py) 室内清晰度标定。
+- **决赛版完整技术报告定稿与历史初版清理（`e275775`）**：新建 [chapter0_finals_cover.md](chapter0_finals_cover.md)、[chapter7_finals_hardware_and_adaptation.md](chapter7_finals_hardware_and_adaptation.md)、[chapter8_finals_validation_and_delivery.md](chapter8_finals_validation_and_delivery.md)；更新 [export_final_report.py](../scripts/export_final_report.py)（9 章决赛目录、`--stem`、无头 Chrome/Edge 导出），导出 [EviBot_完整技术方案报告_决赛版.md](EviBot_完整技术方案报告_决赛版.md) / `.html` / `.pdf`，删除初赛版报告与过时章节并更新 [README.md](../README.md)。
+- **赛场一键切图工具（`e275775`）**：新增 [switch_map.py](../scripts/switch_map.py)、[switch_map.sh](../scripts/systemd/switch_map.sh) 与 [test_switch_map.py](../tests/test_switch_map.py)，支持 `dorm / venue / custom / status / reset` 预设及 `placeholder_pending_slam_map` 拦截校验，写入 systemd drop-in 联动重启 `evibot-bringup` / `evibot-demo`。
+
+### 2. Web UI 电池分档图标与手机热点直连修复（`0072dc1` / `e3dbb4a` / `650908c` / `6038fae`）
+- **纯 CSS 手机式 4 格电池图标与实测分档（`0072dc1`）**：在 [index.html](../src/control/static/index.html)、[styles.css](../src/control/static/styles.css) 与 [app.js](../src/control/static/app.js) 新增零外链 4 格电池图标（`#battery-icon`）与状态标签（`#battery-tier`），保留真实 `/PowerVoltage` 数值且不虚构 SOC%。
+- **局域网与手机热点监听修复（`650908c`）**：排查手机无法访问 `8088` 原因为 `start_demo.py` 默认 `--host 127.0.0.1` 而自启包装脚本未透传 `--host 0.0.0.0`。在 [start_demo_robot.sh](../scripts/start_demo_robot.sh) 增加 `--host "${EVIBOT_DEMO_HOST:-0.0.0.0}"`（补齐 [test_autostart_units.py](../tests/test_autostart_units.py) 守护断言），切换 `oneplus12` 热点（`10.243.216.153`，mDNS `wheeltec.local`）实测手机浏览器与电脑均可直连。
+
+### 3. 通用 3D 深度避障投影接入 Nav2 双代价地图（`7667abb` / `d135e5f`）
+- **问题背景**：S100 Plus 单线雷达扫高 `0.1461 m`，走廊中低于雷达的水杯/拖鞋/排插或悬空障碍无法进图，此前只能触发 `0.36 m` 前向硬刹而不能提前绕行重规划。
+- **方案落地**：新增 [depth_obstacle_scan.py](../scripts/depth_obstacle_scan.py)（基于 Astra S D2C 深度图与 `base_footprint -> camera` 外参高 `0.2144 m` 做纯 3D 几何高度过滤：`z ∈ [max(0.035, 0.025 + 0.015·r), 0.70] m`、`r ∈ [0.42, 1.85] m`、`59` 束、`~8 Hz`，单分箱 `>=3` 点才标障，空通道发 `+inf` 清理、全零盲区发 `NaN` 不误擦除），挂入 [bringup_s100_plus.launch.py](../scripts/bringup_s100_plus.launch.py)；并在 [s100_plus_nav2_params.yaml](../config/s100_plus_nav2_params.yaml) 将 `/depth_scan` 同时接入 `local_costmap.voxel_layer`（`observation_persistence: 1.5`）与 `global_costmap` 独立 **`depth_obstacle_layer`**（防止 2D `/scan` 越顶清掉低矮障碍）。
+- **真机在线验证**：实测 `/depth_scan` 在 `base_footprint` 下稳定输出、`local_costmap` 与 `global_costmap` 双双订阅；正前方 `0.68 m` 处障碍由 2D 雷达（`0.668 m`）与 `/depth_scan`（`0.678–0.691 m`）同步标出，空区域 `43` 束 `+inf` 净空、近地零误报。
+
+### 4. 真机全流程实测与多起中止根因定位
+- **宿舍原点标定与 STM32 `Flag_Stop=0` 锁止排障**：实测激光匹配完成宿舍地面胶带起点标定；`22:09` 轮次（`run_20261202_220933_3a5882`）车轮不动经直读 `/dev/wheeltec_controller` 原始串口帧实锤 **`Flag_Stop=0`**（连续开机 `7h19m` 锁存，且 `23.13 V` 属 7S LiFePO4 拔线静置平台区并非软件锁电）；整机断电重启清锁后恢复手柄与 ROS 控制。
+- **全流程跑通记录（`run_20261202_223420_02f9aa`）**：5 点全自主导航 + NPU 推理 + 真机语音在 **`47.38 s`** 内完成（`23.13 V -> 23.08 V`）：`T1 L0_掠过 (0.9356)`、`T2 L3_未确认`（真实检出倒地纸杯 `0.8691 / visual_conflict`）、`T3 L3_未确认`（未开页面 `IoT` 场景且见 `power_on=0.749`）、`T4 L3_未确认`（POMDP 跳过绕路直调 `ask_human` 收到真实语音 **`"不需要。"`**，`9.80 s`，后验 `0.8227 < 0.92` 收口）、`T5 L1_抵近 (0.9889)`；手机端同步成功拉取全部 5 帧抓拍。
+- **后半夜多轮半途停止日志定位**：
+  - `run_20261202_231816_3c0567`（`23:18`）：`T1–T4` 正常走完、`T5` 刚发车 `6 s` 时被车上同频调试的 `systemctl --user` 重启 `evibot-demo`（`23:18:59` 自动触发 `POST /api/stop`）打断取消（`status=5`），非导航本身失效；
+  - `run_20261202_231206_0559d7` / `run_20261202_231520_f27403`：因前一站停靠过近（`lidar_front_blocked:0.26m` / `depth_obstacle_too_close:0.35m` `< 0.36 m`），后续点位发车前均被 [ros2_claw.py](../src/robotclaw/ros2_claw.py#L640) 前向安检一刀切拦停。
+
+### 5. 回归验证与明日（`12/03`）待办（`main@d135e5f`）
+- **PC 端测试**：`pytest -q --ignore=tests/test_demo_launcher.py` → **`396 passed, 2 skipped, 62 subtests passed`**；`test_demo_launcher.py` → **`14 passed, 1 skipped`**；`test_freeze_manifest.py` → **`5 passed`**；`freeze_manifest.py --check` 通过（`full` 14 件资产）。
+- **S100 Plus 端（`d135e5f`）**：`freeze_manifest.py --check ... --scope robot` 通过（12 件资产）；`test_depth_obstacle_scan.py` + `test_profile_s100_plus.py` → **`12 passed`**；全量 `pytest -q` → **`408 passed, 4 skipped, 1 failed`**（唯一失败为 `tests/test_control_backend.py` 首页 HTML 断言，系队友直接在车机工作区未提交的前端 `user.html` 试验改动覆盖了 `/` 路由所致，非避障回归）。
+- **明日继续**：① 与队友对齐错峰并清理/合入车机 `src/control/` 未提交前端改动；② 为 [ros2_claw.py](../src/robotclaw/ros2_claw.py) 评估增加“近障停稳后允许原地转身脱困离开”防锁死，以及按需补充页面“一键重置原点”与针对 `7S LiFePO4`（`~23.0 V`）回调电池 UI 分档阈值；③ 错峰完成随机障碍绕行实测、3 对成对实验与 3 次生产策略完整巡检后更新报告与答辩 PPT。
