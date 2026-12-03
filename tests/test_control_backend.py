@@ -118,17 +118,27 @@ class _InMemorySocket:
         pass
 
 
-def _dispatch_http(handler_cls, method: str, target: str, payload: Optional[Dict[str, Any]] = None) -> Tuple[int, bytes]:
+def _dispatch_http(
+    handler_cls,
+    method: str,
+    target: str,
+    payload: Optional[Dict[str, Any]] = None,
+    *,
+    client_ip: str = "127.0.0.1",
+    extra_headers: Optional[Dict[str, str]] = None,
+) -> Tuple[int, bytes]:
     body = b"" if payload is None else json.dumps(payload).encode("utf-8")
-    raw_req = (
-        f"{method} {target} HTTP/1.1\r\n"
-        f"Host: 127.0.0.1\r\n"
-        f"Content-Type: application/json\r\n"
-        f"Content-Length: {len(body)}\r\n"
-        f"\r\n"
-    ).encode("utf-8") + body
+    header_lines = [
+        f"{method} {target} HTTP/1.1",
+        "Host: 127.0.0.1",
+        "Content-Type: application/json",
+        f"Content-Length: {len(body)}",
+    ]
+    for key, val in (extra_headers or {}).items():
+        header_lines.append(f"{key}: {val}")
+    raw_req = ("\r\n".join(header_lines) + "\r\n\r\n").encode("utf-8") + body
     sock = _InMemorySocket(raw_req)
-    handler_cls(sock, ("127.0.0.1", 0), None)
+    handler_cls(sock, (client_ip, 0), None)
     raw_resp = sock.wfile.getvalue()
     head, _, resp_body = raw_resp.partition(b"\r\n\r\n")
     status_line = head.split(b"\r\n", 1)[0].decode("ascii")
@@ -373,19 +383,31 @@ def test_offline_ui_static_assets_have_zero_external_cdns_and_report_html_render
     ctrl = TaskController(claw, cfg)
     handler_cls = build_control_handler(ctrl, quiet=True)
 
-    for route in ("/", "/static/styles.css", "/static/app.js"):
+    for route in (
+        "/",
+        "/ui",
+        "/debug",
+        "/index.html",
+        "/screen",
+        "/static/user.html",
+        "/static/screen.html",
+        "/static/styles.css",
+        "/static/app.js",
+    ):
         code, body = _dispatch_http(handler_cls, "GET", route)
         assert code == 200
         text = body.decode("utf-8")
         assert "http://" not in text
         assert "https://" not in text
 
-    # Status must expose checklist previews and default_config without SOC fabrication
-    _, root_html = _dispatch_http(handler_cls, "GET", "/")
-    root_text = root_html.decode("utf-8")
-    assert 'id="battery-icon"' in root_text
-    assert 'id="battery-tier"' in root_text
-    assert 'id="battery-val"' in root_text
+    # Status must expose checklist previews and default_config without SOC fabrication,
+    # and the debug dashboard at /debug & /index.html keeps the 4-bar battery icon.
+    for debug_route in ("/debug", "/index.html"):
+        _, debug_html = _dispatch_http(handler_cls, "GET", debug_route)
+        debug_text = debug_html.decode("utf-8")
+        assert 'id="battery-icon"' in debug_text
+        assert 'id="battery-tier"' in debug_text
+        assert 'id="battery-val"' in debug_text
     _, st = _http_json(handler_cls, "GET", "/api/status")
     checklists = {c["name"]: c for c in st["available_checklists"]}
     assert "checklist_dorm.yaml" in checklists
@@ -461,3 +483,86 @@ def test_simulated_live_iot_remains_fresh_across_long_multi_item_runs():
     assert res_n.stale is False and res_n.error_message is None and res_n.value == 5.0
     assert res_a.stale is False and res_a.error_message is None and res_a.value == 850.0
     assert res_s.stale is True and res_s.error_message == "iot_reading_stale"
+
+
+def test_product_routes_power_guard_home_pause_and_voice_alerts(tmp_path):
+    claw, transport = _make_ready_claw(tmp_path)
+    cfg = TaskConfig(
+        workspace_root=REPO_ROOT,
+        profile_path=REPO_ROOT / "profiles/wheeltec_s100_plus.yaml",
+        map_path=REPO_ROOT / "maps/dorm_map.yaml",
+        checklist_path=REPO_ROOT / "data/checklist_dorm.yaml",
+        algorithm_config_path=REPO_ROOT / "config/s100_plus_algorithm.yaml",
+        model_path=claw.vision_backend.model_path,
+        class_names=DORM_CLASSES,
+        output_dir=tmp_path / "runs",
+        wait_s=0.0,
+    )
+    ctrl = TaskController(claw, cfg)
+    handler_cls = build_control_handler(ctrl, quiet=True)
+
+    # Power guard threshold validation & isolated persistence under tmp_path
+    code, bad_pg = _http_json(handler_cls, "POST", "/api/power-guard/set", {"stop_v": 24.0, "return_v": 23.0, "warn_v": 23.4})
+    assert code == 400 and bad_pg["error"] == "power_guard_order_invalid"
+    code, ok_pg = _http_json(handler_cls, "POST", "/api/power-guard/set", {"stop_v": 21.8, "return_v": 22.5, "warn_v": 23.2})
+    assert code == 200 and ok_pg["power_guard"]["return_v"] == 22.5
+    assert (tmp_path / "power_guard.json").is_file()
+
+    # Home pose near obstacle rejected unless forced
+    transport.scan_sectors = {"front_min_m": 0.40, "left_min_m": 1.5, "right_min_m": 1.5}
+    code, close_home = _http_json(handler_cls, "POST", "/api/home-pose", {"pose": {"x": 0.0, "y": 0.0, "theta": 0.0}})
+    assert code == 400 and close_home["error"] == "home_too_close"
+    transport.scan_sectors = {"front_min_m": 1.80, "left_min_m": 1.5, "right_min_m": 1.5}
+    code, saved_home = _http_json(handler_cls, "POST", "/api/home-pose", {"pose": {"x": 0.0, "y": 0.0, "theta": 0.0}})
+    assert code == 200 and saved_home["home"]["x"] == 0.0
+
+    # Voice alerts require loopback without browser Origin header
+    code, raw_forbid = _dispatch_http(
+        handler_cls,
+        "POST",
+        "/api/voice-alerts",
+        payload={"event_id": "evt_remote", "transcript": "救命", "help_state": "needs_help"},
+        client_ip="192.168.1.50",
+    )
+    assert code == 403 and json.loads(raw_forbid)["error"] == "voice_alert_local_writer_required"
+
+    code, raw_ok = _dispatch_http(
+        handler_cls,
+        "POST",
+        "/api/voice-alerts",
+        payload={"event_id": "evt_local_1", "item_id": "T5", "transcript": "我需要帮助", "help_state": "needs_help"},
+    )
+    assert code == 201 and json.loads(raw_ok)["accepted"] is True
+    code, ack = _http_json(handler_cls, "POST", "/api/voice-alerts/ack", {"event_id": "evt_local_1"})
+    assert code == 200 and ack["ok"] is True
+
+    # Pause -> start auto-resumes without 409, while operator_stop still enforces 409
+    nav_gate = threading.Event()
+    orig_nav = transport.nav_handler
+
+    def gated_nav(pose, timeout_s):
+        nav_gate.wait(timeout=2.0)
+        return orig_nav(pose, timeout_s)
+
+    transport.nav_handler = gated_nav
+    code, _ = _http_json(handler_cls, "POST", "/api/start", {"item_ids": "T1,T2"})
+    assert code == 202
+    code, paused = _http_json(handler_cls, "POST", "/api/pause")
+    assert code == 200
+    nav_gate.set()
+    deadline = time.monotonic() + 2.0
+    while time.monotonic() < deadline:
+        _, st = _http_json(handler_cls, "GET", "/api/status")
+        if st["state"] == TaskState.STOPPED.value:
+            break
+        time.sleep(0.02)
+    assert st["stop_reason"] == "user_pause"
+    code, resumed_start = _http_json(handler_cls, "POST", "/api/start", {"item_ids": "T2"})
+    assert code == 202 and resumed_start["ok"] is True
+    deadline = time.monotonic() + 2.0
+    while time.monotonic() < deadline:
+        _, st = _http_json(handler_cls, "GET", "/api/status")
+        if st["state"] == TaskState.COMPLETED.value:
+            break
+        time.sleep(0.02)
+    assert st["state"] == TaskState.COMPLETED.value

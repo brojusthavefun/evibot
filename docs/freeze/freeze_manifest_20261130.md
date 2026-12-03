@@ -1,17 +1,23 @@
 # EviBot 决赛候选版冻结清单 `20261130`
 
-> 生成时间：2026-12-02T23:03:09+08:00　生成脚本：`scripts/freeze_manifest.py`
+> 生成时间：2026-12-03T13:27:21+08:00　生成脚本：`scripts/freeze_manifest.py`
 > 用途：`results/` 不进 git，模型与真机证据以本清单的 SHA256 冻结（分工清单 G5「冻结代码、模型、阈值、地图、清单和依赖」）。
 
 ## 一、代码基线
 
 | 项 | 值 |
 | --- | --- |
-| 提交 | `7667abba8a69132368659e29b001e1fd1bf81a69` |
+| 提交 | `e42f8fd7d15557d4888ec4ff4abcc12ed2ac87ac` |
 | 分支 | `main` |
-| 提交标题 | feat(nav2): add 3D depth obstacle scan projection for universal obstacle avoidance |
-| 已跟踪文件改动 | 无，工作树干净 |
-| `origin/main`（生成时本地记录） | `6038fae` |
+| 提交标题 | docs: add Day 11 progress log (finals report, switch_map, LAN UI, 3D depth避障) |
+| 已跟踪文件改动 | 有（见下） |
+| `origin/main`（生成时本地记录） | `e42f8fd` |
+
+```
+M src/control/http_server.py
+ M src/control/task_manager.py
+ M tests/test_control_backend.py
+```
 
 ## 二、冻结件 SHA256
 
@@ -78,7 +84,6 @@
 - 类别 `passage_blocked` 在独立测试集无标注框，视觉判据未经验证
 - 独立测试集 AP50 低于 0.60 的类别：power_off=0.332、power_on=0.497
 - 离线 ASR/语音控制器（audio_debug/）不在仓库内，G5 离线语音需车端单独冻结
-- 本地提交领先 origin/main 1 个提交（尚未推送），远端暂无该基线备份
 
 ## 七、依赖
 

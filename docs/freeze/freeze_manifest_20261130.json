@@ -1,17 +1,21 @@
 {
   "schema_version": "evibot_freeze_manifest_v1",
   "tag": "20261130",
-  "generated_at": "2026-12-02T23:03:09+08:00",
+  "generated_at": "2026-12-03T13:27:21+08:00",
   "generator": "scripts/freeze_manifest.py",
   "git": {
-    "commit": "7667abba8a69132368659e29b001e1fd1bf81a69",
-    "short": "7667abb",
+    "commit": "e42f8fd7d15557d4888ec4ff4abcc12ed2ac87ac",
+    "short": "e42f8fd",
     "branch": "main",
-    "subject": "feat(nav2): add 3D depth obstacle scan projection for universal obstacle avoidance",
-    "dirty_tracked": false,
-    "dirty_tracked_files": [],
-    "remote_origin_main": "6038fae",
-    "commits_ahead_of_origin": 1
+    "subject": "docs: add Day 11 progress log (finals report, switch_map, LAN UI, 3D depth避障)",
+    "dirty_tracked": true,
+    "dirty_tracked_files": [
+      "M src/control/http_server.py",
+      " M src/control/task_manager.py",
+      " M tests/test_control_backend.py"
+    ],
+    "remote_origin_main": "e42f8fd",
+    "commits_ahead_of_origin": 0
   },
   "host": {
     "platform": "Windows-10-10.0.26200-SP0",
@@ -318,8 +322,7 @@
     "巡检航点仍为 placeholder（到赛场 SLAM 后重标）：T1、T2、T3、T4、T5",
     "类别 `passage_blocked` 在独立测试集无标注框，视觉判据未经验证",
     "独立测试集 AP50 低于 0.60 的类别：power_off=0.332、power_on=0.497",
-    "离线 ASR/语音控制器（audio_debug/）不在仓库内，G5 离线语音需车端单独冻结",
-    "本地提交领先 origin/main 1 个提交（尚未推送），远端暂无该基线备份"
+    "离线 ASR/语音控制器（audio_debug/）不在仓库内，G5 离线语音需车端单独冻结"
   ],
   "dependencies": {
     "status": "captured",
