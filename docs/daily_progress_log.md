@@ -405,3 +405,31 @@
 - **PC 端测试**：`pytest -q --ignore=tests/test_demo_launcher.py` → **`396 passed, 2 skipped, 62 subtests passed`**；`test_demo_launcher.py` → **`14 passed, 1 skipped`**；`test_freeze_manifest.py` → **`5 passed`**；`freeze_manifest.py --check` 通过（`full` 14 件资产）。
 - **S100 Plus 端（`d135e5f`）**：`freeze_manifest.py --check ... --scope robot` 通过（12 件资产）；`test_depth_obstacle_scan.py` + `test_profile_s100_plus.py` → **`12 passed`**；全量 `pytest -q` → **`408 passed, 4 skipped, 1 failed`**（唯一失败为 `tests/test_control_backend.py` 首页 HTML 断言，系队友直接在车机工作区未提交的前端 `user.html` 试验改动覆盖了 `/` 路由所致，非避障回归）。
 - **明日继续**：① 与队友对齐错峰并清理/合入车机 `src/control/` 未提交前端改动；② 为 [ros2_claw.py](../src/robotclaw/ros2_claw.py) 评估增加“近障停稳后允许原地转身脱困离开”防锁死，以及按需补充页面“一键重置原点”与针对 `7S LiFePO4`（`~23.0 V`）回调电池 UI 分档阈值；③ 错峰完成随机障碍绕行实测、3 对成对实验与 3 次生产策略完整巡检后更新报告与答辩 PPT。
+
+---
+
+## Day 12（2026-12-03）：前端合入、绕障脱困、45/45 与 3 对成对实验闭环、赛场快建图脚本定稿与打包交付
+
+### 1. 队友前端/控制端合入与二轮演示台净合（`9c9d735` / `0c0477d`）
+- **`9c9d735`**：审计并合并车端 [task_manager.py](../src/control/task_manager.py)、[http_server.py](../src/control/http_server.py)、[extras.py](../src/control/extras.py)、[user.html](../src/control/static/user.html)、[screen.html](../src/control/static/screen.html)，保留 `/` 产品页、`/_results_root()` 单测目录隔离、急停锁存与 `/debug` 调试台；补全 [`test_control_backend.py`](../tests/test_control_backend.py)（`8 passed`）。
+- **`0c0477d`**：从车端拉回后期新增的 [demo.html](../src/control/static/demo.html)（修正 `/debug` 链接）、手机端 `collapsible` 改版（[styles.css](../src/control/static/styles.css) / [user.html](../src/control/static/user.html)）、[screen.html](../src/control/static/screen.html) 电池分段估算、`/api/demo/help`、`/api/say`（预录音频加路径字符白名单）、`_reverse_into_home()`、[`ros2_transport.py`](../src/robotclaw/ros2_transport.py) `get_pose_source()` 及运行期 `_bind_voice_inquiry_context()`，同时拦截车端工作区对 `ros2_claw.py` 绕障脱困与 `CACHED_INQUIRY_QUESTION` 的误回退，并通过 `git bundle` 同步回写车端验证通过。
+
+### 2. `FAST` 模式前向阻挡有界脱困与实车绕障闭环（`2197054`）
+- 复盘 `run_20261203_134537_9b5f0a` 发现：`T2` `alt_views[0]` 报 `lidar_front_blocked:0.25m` 后，后续 `T3–T5` 在 `0.0007 s` 内全被 `move_to()` 入口前向安检拦截锁死。
+- 在 [ros2_claw.py](../src/robotclaw/ros2_claw.py) 新增 `_is_front_clearance_block()` 与 `_recover_front_clearance()`（仅在 `NavigationMode.FAST` 且左右安全净空 `>= 0.22 m` 时直线低速退行 `<= 0.28 m` 并朝空旷侧/目标原位转向，随后重试 1 次 Nav2；`min_emergency_clearance_m = 0.26 m`），补单测 `test_fast_move_recovers_from_front_block_and_retries_nav2`。
+- 实车 **`run_20261203_135623_056cc3`**（`belief_pomdp`, `93.825 s`）实测全车 **`5/5` 点位到达**（`T2` `31.52 s` 完成障碍绕行与双侧视点抵近），`0` 例假正常。
+
+### 3. 完成 `45/45`（补齐 5 条 `[M]`）、3 对成对实验与 3 次生产巡检（`9babdd3` / `2994979` / `e713e06`）
+- **5 条 `[M]` 动态用例回填（[target_cases_20261201.md](evidence/target_cases_20261201.md)）**：
+  - `T5-A1 [M]`（`run_20261203_140204_0050d9`）与 `T5-A2 [M]`（`140340_a8aaef`）均检出 `floor_obstacle` 收口 **`L3_未确认`**（`visual_conflict`）；
+  - `T5-A3 [M]`（`140651_0f4f8c`）细腿椅偏置门洞右侧导致左侧通道留空，`stage2_v6` 报 `corridor_passage_clear=0.928/0.861` 过 **`L1_抵近`**，诚实记为 `1` 例偏置漏检边界；
+  - `T2-O1 [M]`（`141032_38c87f`）与 `T2-O2 [M]`（`142600_2e9b71`）均执行 `3/3 move_to` 到位侧视点检出 `fallen_cup=0.552 / 0.813`，收敛 **`L3_未确认`**（`visual_abnormal_detected`）。
+  - 全量 `45/45` 合计：`L0=4 / L1=6 / L2=3 / L3=32`，错误确认正常 `2/45`（`T1-A2`、`T5-A3`）。
+- **3 对成对实验与 3 次生产巡检（[paired_summary_20261203.md](evidence/paired_summary_20261203.md)）**：提前锁定验收口吻与复用边界（`9babdd3` / `2994979`），完成 `fixed_glance`（`154220 / 155152 / 155308`，均值 `37.943 s`，`L0=1 / L3=14`，`abnormal_clues=2`）vs `belief_pomdp`（`154318 / 154630 / 155429`，均值 `119.971 s`，`L1=2 / L3=13`，`abnormal_clues=7`（`3.5×`）、`iot_simulated=3`、`voice_inquiry=3`，`0` 例假阴性；另作废 1 轮 `status=6` 导航失败 `154853`）；演示视频阶段另拉回 5 轮 `17:04–17:11` 完整备份归档。
+
+### 4. 一楼大厅跨场地建图实战与 `12/06` 赛场快速部署工具落地
+- 在一楼大厅用手机热点实操跨场地 SLAM 建图时暴露两个实际痛点：① `bringup_s100_plus.launch.py` 同时开 `launch_nav2:=true slam:=True` 导致 `/map` 出现 `2` 个发布者、首轮误存成旧 `dorm_map` 轮廓；② 热点 SSH 单次握手 `~20 s` 拖慢远程操作。切为纯 `slam_toolbox` 单发布者后一次存出 `370 × 522`（`189 KB`，`origin: [-1.9, -12.6, 0]`）真实大厅图；机器恢复宿舍默认配置后安全关机打包寄往赛场。
+- **沉淀工具链与文档交付**：
+  - 在 [bringup_s100_plus.launch.py](../scripts/bringup_s100_plus.launch.py) 新增 `slam_only` 模式（互斥屏蔽 Nav2 `map_server`），配专用高频参数 [s100_plus_slam_fast.yaml](../config/s100_plus_slam_fast.yaml)；
+  - 新增一键建图存图校验脚本 [venue_quick_map.sh](../scripts/venue_quick_map.sh)（强制 `/map Publisher count == 1` 与 `SHA256 != dorm_map.pgm` 防护）与“开车按回车”标点脚本 [record_checklist_poses.py](../scripts/record_checklist_poses.py)（强校验 `pose_source == amcl`、墙距 `<0.45 m` 与视点间距告警），并补齐 [test_venue_tools.py](../tests/test_venue_tools.py)；
+  - 更新第 8 章及封面目录，重出 [EviBot_完整技术方案报告_决赛版.pdf](EviBot_完整技术方案报告_决赛版.pdf)，刷新冻结清单并收口归档。

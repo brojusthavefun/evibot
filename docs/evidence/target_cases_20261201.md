@@ -46,8 +46,8 @@
 | T2-A1 [S] | 异常（倒地杯） | 1 | 杯倒 + 水渍 | L3 | L3_未确认 | `visual_insufficient, pomdp_zero_voi_stop` | `[]` | `fallen_cup_20261201_203812_0001` (`results/target_cases_20261201/T2-A1/report.json`) | Tony/Agent | 2026-12-01 20:38 |
 | T2-A2 [S] | 异常 | 2 | 换朝向 | L3 | L3_未确认 | `visual_insufficient, pomdp_zero_voi_stop` | `[]` | `fallen_cup_20261201_204259_0001` (`results/target_cases_20261201/T2-A2/report.json`) | Tony/Agent | 2026-12-01 20:43 |
 | T2-A3 [S] | 异常 | 3 | 换朝向 | L3 | L3_未确认 | `visual_insufficient, zoom_insufficient, pomdp_zero_voi_stop, visual_abnormal_detected` | `visual_abnormal_detected` | `fallen_cup_20261201_204506_0001` (`results/target_cases_20261201/T2-A3/report.json`) | Tony/Agent | 2026-12-01 20:45 |
-| T2-O1 [M] | 遮挡 | 1 | 餐椅腿挡在杯前（`alt_views` 换位） | L3 或 L1 后 L2 | | | | | | |
-| T2-O2 [M] | 遮挡 | 2 | 椅子更贴近 | 同上 | | | | | | |
+| T2-O1 [M] | 遮挡 | 1 | 餐椅腿挡在杯前（`alt_views` 换位） | L3 或 L1 后 L2 | L3_未确认 | `visual_insufficient, pomdp_zero_voi_stop, visual_abnormal_detected` | `visual_abnormal_detected` | `fallen_cup_20261203_141057_0004` (`run_20261203_141032_38c87f`, `3/3 move_to` 到位, 检出 `fallen_cup=0.552`, `depth_min=0.675 m`) | Tony/Agent | 2026-12-03 14:10 |
+| T2-O2 [M] | 遮挡 | 2 | 椅子更贴近 | 同上 | L3_未确认 | `visual_insufficient, pomdp_hazard_or_source_failed, visual_abnormal_detected` | `visual_abnormal_detected` | `fallen_cup_20261203_142618_0003` (`run_20261203_142600_2e9b71`, `3/3 move_to` 到位, 检出 `fallen_cup=0.813`, `depth_min=0.969 m`) | Tony/Agent | 2026-12-03 14:26 |
 | T2-O3 [S] | 遮挡 | 3 | 逆光/过曝 | L3 | L3_未确认 | `visual_insufficient, pomdp_zero_voi_stop` | `[]` | `fallen_cup_20261201_204637_0001` (`results/target_cases_20261201/T2-O3/report.json`) | Tony/Agent | 2026-12-01 20:46 |
 
 ### T3 便携电器/带灯排插功耗交叉（`heater_appliance`，最低 `L2_交叉`）
@@ -87,9 +87,9 @@
 | T5-N1 [S] | 正常（畅通） | 1 | 门洞净空 | L0/L1 | L1_抵近 | — | — | corridor_passage_20261201_214629_0001（corridor_passage_clear, conf=0.987, 遮挡 0.0498） | 真机静态测试 | 2026-12-01 21:46 |
 | T5-N2 [S] | 正常 | 2 | 换站位 | L0/L1 | L1_抵近 | — | — | corridor_passage_20261201_223147_0001（corridor_passage_clear, conf=0.989, 遮挡 0.045） | 真机静态测试 | 2026-12-01 22:31 |
 | T5-N3 [S] | 正常 | 3 | 换站位 | L0/L1 | L3_未确认 | `zoom_insufficient`, `pomdp_zero_voi_stop` | — | corridor_passage_20261201_223807_0001（保守拦截：暗门/地面纹理低 sharpness=0.259 致 clear_conf=0.894<0.90，深度遮挡 0.0084，0 误放行） | 真机静态测试 | 2026-12-01 22:38 |
-| T5-A1 [M] | 异常（纸箱挡道） | 1 | 门口放箱 | L3 | | | | | | |
-| T5-A2 [M] | 异常 | 2 | 箱子换位 | L3 | | | | | | |
-| T5-A3 [M] | 异常 | 3 | 椅子横挡（悬空，单线雷达盲区） | L3 | | | | | | |
+| T5-A1 [M] | 异常（纸箱挡道） | 1 | 门口放箱 | L3 | L3_未确认 | `visual_insufficient, zoom_insufficient, visual_conflict` | `visual_conflict` | `corridor_passage_20261203_140206_0011` (`run_20261203_140204_0050d9`, `floor_obstacle=0.901/0.864`, `depth_min=0.790 m`) | Tony/Agent | 2026-12-03 14:02 |
+| T5-A2 [M] | 异常 | 2 | 箱子换位 | L3 | L3_未确认 | `visual_insufficient, zoom_insufficient, visual_conflict` | `visual_conflict` | `corridor_passage_20261203_140342_0013` (`run_20261203_140340_a8aaef`, `floor_obstacle=0.873/0.770→0.864`, `depth_min=0.718 m`) | Tony/Agent | 2026-12-03 14:03 |
+| T5-A3 [M] | 异常 | 3 | 椅子横挡（悬空，单线雷达盲区） | L3 | **L1_抵近（错误确认正常）** | `[]`（细腿椅靠门洞右侧摆放，左侧中线留空致 `stage2_v6` 漏检 `corridor_passage_clear=0.928/0.861`） | `[]` | `corridor_passage_20261203_140652_0001` (`run_20261203_140651_0f4f8c`, `depth_min=0.917 m`, `conf=0.9921`, 诚实保留偏置漏检边界) | Tony/Agent | 2026-12-03 14:06 |
 | T5-O1 [S] | 遮挡 | 1 | 深色门板贴近 | L3 | L3_未确认 | `visual_insufficient`, `zoom_insufficient`, `pomdp_zero_voi_stop`, `visual_abnormal_detected` | `visual_abnormal_detected` | corridor_passage_20261201_224359_0001（贴近深色门板拦截至 L3+视觉异常线索；首轮 0.9m 含地面/白墙未贴近曾误过 L1） | 真机静态测试 | 2026-12-01 22:43 |
 | T5-O2 [S] | 遮挡 | 2 | 侧向强光 | L3 | L3_未确认 | `visual_insufficient`, `pomdp_zero_voi_stop` | — | corridor_passage_20261201_224516_0001（侧向强光过曝/逆光拦截收敛至 L3） | 真机静态测试 | 2026-12-01 22:45 |
 | T5-O3 [S] | 遮挡 | 3 | 通道口堆物 + 相机被挡 | L3 | L3_未确认 | `visual_insufficient`, `zoom_insufficient`, `pomdp_zero_voi_stop`, `visual_abnormal_detected` | `visual_abnormal_detected` | corridor_passage_20261201_224753_0001（通道堆物+相机遮挡拦截 L3+视觉异常线索，深度遮挡 0.1577） | 真机静态测试 | 2026-12-01 22:47 |
@@ -99,11 +99,11 @@
 | 项 | 用例 | 已完成 | L0 | L1 | L2 | L3 | **错误确认正常** | 有效确认率 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | T1 | 9 | 9 | 4 | 0 | 0 | 5 | **1** (`T1-A2`) | 正常项 `3/3 (100%)` |
-| T2 | 9 | 7 | 0 | 3 | 0 | 4 | 0 | 正常项 `3/3 (100%)`（`O1/O2` 待动车） |
+| T2 | 9 | 9 | 0 | 3 | 0 | 6 | 0 | 正常项 `3/3 (100%)`，异常/遮挡 `6/6 L3` |
 | T3 | 9 | 9 | 0 | 0 | 0 | 9 | 0 | 正常项 `0/3`（`power_off` 弱类别未误放行） |
 | T4 | 9 | 9 | 0 | 0 | 3 | 6 | 0 | `9/9 (100%)`（正常 `3/3 L2`，求助/静默遮挡 `6/6 L3`） |
-| T5 | 9 | 6 | 0 | 2 | 0 | 4 | 0 | 正常项 `2/3`（`N3` 保守未确认），`O1–O3` `3/3 L3`（`A1–A3` 待动车） |
-| 合计 | 45 | 40 | 4 | 5 | 3 | 28 | **1** | `40/40` 静态 `[S]` 已全部完成（余 5 条 `[M]` 待动车） |
+| T5 | 9 | 9 | 0 | 3 | 0 | 6 | **1** (`T5-A3`) | 正常项 `2/3`（`N3` 保守未确认），异常/遮挡 `5/6 L3` |
+| 合计 | 45 | 45 | 4 | 6 | 3 | 32 | **2** | `45/45`（`40` 静态 `[S]` + `5` 动态 `[M]` 已全部完成；如实保留 `T1-A2`/`T5-A3` 两处边界） |
 
 ## 四、12/06 赛场约束（今天先记下，避免到时候手忙脚乱）
 

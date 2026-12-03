@@ -24,7 +24,7 @@ CHAPTERS = [
     ("docs/chapter5_algorithm_design.md", "第 5 章 算法设计：证据驱动的主动巡检与视点决策"),
     ("docs/chapter6_implementation_and_validation.md", "第 6 章 初赛仿真系统实现与对比验证基线"),
     ("docs/chapter7_finals_hardware_and_adaptation.md", "第 7 章 决赛真机硬件落地、ROS 2 迁移与 RK3588S NPU 系统实现"),
-    ("docs/chapter8_finals_validation_and_delivery.md", "第 8 章 决赛真机分级验收（G0–G5）、40 例实测评估与诚实交付边界"),
+    ("docs/chapter8_finals_validation_and_delivery.md", "第 8 章 决赛真机分级验收（G0–G5）、45 例实测、成对对照与赛场交付方案"),
 ]
 
 HTML_TEMPLATE = r"""<!DOCTYPE html>

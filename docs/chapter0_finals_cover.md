@@ -18,7 +18,7 @@
     <td style="font-weight: bold; text-align: center; background-color: #fafbfc; border: 1px solid #333; padding: 10px;">课题与决赛交付概述</td>
     <td colspan="8" style="text-align: justify; line-height: 1.6; border: 1px solid #333; padding: 10px;">
       针对传统家庭巡检机器人“固定路线抓拍 + 未报错即默认安全”导致遮挡漏检被伪装为正常的核心痛点，本项目提出<strong>“把确认（Confirmation）作为一等公民”</strong>的证据驱动主动巡检系统 <strong>EviBot</strong>。系统构建 <strong>L0 掠过、L1 主动抵近/差速对中变焦、L2 多源交叉（模拟 IoT + M260C 语音）、L3 显式未确认（正交 <code>abnormal_clues</code> 异常线索）</strong> 四级有界证据链与在线 POMDP 决策引擎，并通过 <code>RobotClaw</code> 六原语抽象层与声明式 <code>Capability Profile</code> 实现认知决策层与底层硬件的严格解耦。<br/>
-      在决赛真机落地阶段，团队在保持上层决策核心兼容的前提下，完成从初赛 ROS 1 Noetic + Gazebo 向真机 <strong>轮趣 S100 Plus（RK3588S + ROS 2 Humble + Nav2 MPPI）</strong> 的跨代迁移：自训 8 类 YOLOv8n 并采用 <code>hybrid_head_int8_fp16_tail</code> 混合量化部署至 6 TOPS RK3588S NPU（纯推理 <code>27.8–29.4 ms</code>，端到端 <code>45.7–49.5 ms</code>）；接入 Astra S D2C 深度前向安全防撞与无云台差速对中重拍；落地非阻塞控制后端（<code>0.1291 s</code> 急停锁存）、纯本地离线 UI 与单文件 HTML 报告；并完成 G0–G4 分阶段真机实测、<code>40/40</code> 目标级静态实机验收及 <code>3/3</code> 断网冷启动验证（<code>37.3–37.7 s</code> 就绪）。
+      在决赛真机落地阶段，团队在保持上层决策核心兼容的前提下，完成从初赛 ROS 1 Noetic + Gazebo 向真机 <strong>轮趣 S100 Plus（RK3588S + ROS 2 Humble + Nav2 MPPI）</strong> 的跨代迁移：自训 8 类 YOLOv8n 并采用 <code>hybrid_head_int8_fp16_tail</code> 混合量化部署至 6 TOPS RK3588S NPU（纯推理 <code>27.8–29.4 ms</code>，端到端 <code>45.7–49.5 ms</code>）；接入 Astra S D2C 深度前向安全防撞、<code>/depth_scan</code> 3D 避障投影与无云台差速对中重拍；落地非阻塞控制后端（<code>0.1291 s</code> 急停锁存）、纯本地离线 UI 与单文件 HTML 报告；并完成 G0–G5 分阶段真机实测、<code>45/45</code> 目标级全量实机验收（40 静态 + 5 动态 <code>[M]</code>）、<code>3</code> 对（6 轮）真机成对对照实验（含 3 次生产策略完整巡检）及 <code>3/3</code> 断网冷启动验证（<code>37.3–37.7 s</code> 就绪）。
     </td>
   </tr>
   <tr style="background-color: #fafbfc; font-weight: bold; text-align: center;">
@@ -67,7 +67,7 @@
   </tr>
   <tr>
     <td colspan="9" style="border: 1px solid #333; padding: 6px 10px; font-size: 9pt; color: #555;">
-      <em>版本说明：本报告在初赛理论与仿真基线（第 1–6 章，保留初赛参数预估语境）的基础上，新增第 7–8 章完整记录轮趣 S100 Plus（RK3588S）决赛真机硬件标定、ROS 2 / NPU 部署、G0–G5 实测验收与诚实交付边界（当前日期：2026-12-02，基线提交：<code>1d60fc9</code>）。</em>
+      <em>版本说明：本报告在初赛理论与仿真基线（第 1–6 章，保留初赛参数预估语境）的基础上，新增第 7–8 章完整记录轮趣 S100 Plus（RK3588S）决赛真机硬件标定、ROS 2 / NPU 部署、45/45 目标级验收、成对实机对照、G0–G5 实测与诚实交付边界（当前日期：2026-12-03 封箱交付版）。</em>
     </td>
   </tr>
 </table>
@@ -118,10 +118,10 @@
   - 7.2 跨代架构迁移：ROS 1 Noetic → ROS 2 Humble 与 Nav2 工程调优
   - 7.3 RK3588S NPU 端侧视觉感知与 `hybrid_head` INT8 混合量化
   - 7.4 无云台主动补盲、`belief_pomdp` 在线决策、正交线索与离线控制后端
-- [**第 8 章 决赛真机分级验收（G0–G5）、40 例实测评估与诚实交付边界**](chapter8_finals_validation_and_delivery.md)
-  - 8.1 G0–G4 分阶段真机安全与功能验收结果总览
-  - 8.2 决赛靶标（T1–T5）40/40 静态真机目标级实测分析
+- [**第 8 章 决赛真机分级验收（G0–G5）、45 例实测、成对对照与赛场交付方案**](chapter8_finals_validation_and_delivery.md)
+  - 8.1 G0–G5 分阶段真机安全与功能验收结果总览
+  - 8.2 决赛靶标（T1–T5）45/45 全量真机目标级实测与成对对照分析
   - 8.3 3 次独立断网冷启动与故障恢复实测验证
   - 8.4 初赛工程预估 vs 决赛真机实测闭环对照
-  - 8.5 已知诚实边界、待补动态实验与决赛现场 30 分钟快速部署方案
+  - 8.5 已知诚实边界与决赛现场快速部署工具链（`<=10 min`）
   - 附录：决赛真机工程目录结构与冻结基线清单
