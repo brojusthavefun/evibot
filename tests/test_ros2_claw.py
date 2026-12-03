@@ -763,3 +763,54 @@ def test_fast_move_recovers_from_front_block_and_retries_nav2():
     assert res2.reached is True
     assert attempts["n"] == 2
     assert transport.cmd_vel_history[-1] == (0.0, 0.0)
+
+
+def test_transport_pose_source_tracks_amcl_vs_odom_and_runtime_voice_binding(tmp_path):
+    transport = RclpyNav2Transport()
+    assert transport.get_pose_source()["source"] is None
+    assert transport.get_pose_source()["ready"] is False
+
+    pose_msg = lambda x, y: SimpleNamespace(
+        pose=SimpleNamespace(
+            pose=SimpleNamespace(
+                position=SimpleNamespace(x=x, y=y),
+                orientation=SimpleNamespace(x=0.0, y=0.0, z=0.0, w=1.0),
+            )
+        )
+    )
+    transport._on_odom(pose_msg(1.0, 2.0))
+    odom_src = transport.get_pose_source()
+    assert odom_src["source"] == "odom" and odom_src["ready"] is False
+
+    transport._on_amcl_pose(pose_msg(3.0, 4.0))
+    amcl_src = transport.get_pose_source()
+    assert amcl_src["source"] == "amcl" and amcl_src["ready"] is True
+
+    # Runtime-installed VoiceInquiryAudioBackend still receives item/scene providers in ask_human
+    from src.robotclaw.ros2_claw import CACHED_INQUIRY_QUESTION, VoiceInquiryAudioBackend
+    from src.robotclaw.voice_inquiry import InspectionVoiceResult
+
+    class _FakePort:
+        def inquire(self, req):
+            self.last_req = req
+            return InspectionVoiceResult(
+                request_id=req.request_id,
+                item_id=req.item_id,
+                status="answered",
+                human_transcript="不需要，谢谢。",
+                help_state="declined_help",
+                transcript_confidence=0.92,
+            )
+
+        def cancel(self, request_id):
+            return False
+
+    fake_port = _FakePort()
+    fake_transport = FakeRos2Transport(ready=True)
+    claw = Ros2RobotClaw(transport=fake_transport, sleep_fn=lambda _: None, clock_fn=lambda: 10.0)
+    claw.set_active_item("T4")
+    claw.audio_backend = VoiceInquiryAudioBackend(fake_port)
+    res = claw.ask_human("请问需要帮助吗？", timeout_s=5.0)
+    assert res.error_message is None
+    assert fake_port.last_req.item_id == "T4"
+    assert fake_port.last_req.question == CACHED_INQUIRY_QUESTION

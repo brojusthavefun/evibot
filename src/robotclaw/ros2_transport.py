@@ -290,6 +290,8 @@ class RclpyNav2Transport(Ros2Transport):
         self._speed_limit_pub = None
         self._latest_odom_pose: Optional[Pose2D] = None
         self._latest_amcl_pose: Optional[Pose2D] = None
+        self._latest_amcl_at: Optional[float] = None
+        self._latest_odom_at: Optional[float] = None
         self._latest_scan_sectors: Optional[Dict[str, float]] = None
         self._latest_scan_timestamp_s: Optional[float] = None
         self._latest_rgb: Optional[Tuple[Any, float]] = None
@@ -413,11 +415,13 @@ class RclpyNav2Transport(Ros2Transport):
         pose = self._pose_from_msg(msg)
         with self._lock:
             self._latest_odom_pose = pose
+            self._latest_odom_at = time.monotonic()
 
     def _on_amcl_pose(self, msg: Any) -> None:
         pose = self._pose_from_msg(msg)
         with self._lock:
             self._latest_amcl_pose = pose
+            self._latest_amcl_at = time.monotonic()
 
     def _on_scan(self, msg: Any) -> None:
         header = getattr(msg, "header", None)
@@ -659,6 +663,19 @@ class RclpyNav2Transport(Ros2Transport):
     def get_latest_pose(self) -> Optional[Pose2D]:
         with self._lock:
             return self._latest_amcl_pose if self._latest_amcl_pose is not None else self._latest_odom_pose
+
+    def get_pose_source(self) -> Dict[str, Any]:
+        """位姿来源与新鲜度：amcl（地图坐标系）优先，odom 只作兜底。"""
+        with self._lock:
+            now = time.monotonic()
+            if self._latest_amcl_pose is not None:
+                age = None if self._latest_amcl_at is None else round(now - self._latest_amcl_at, 2)
+                # 静止时 AMCL 发布稀疏，只要有数据即认为已定位到地图坐标系
+                return {"source": "amcl", "age_s": age, "ready": True}
+            if self._latest_odom_pose is not None:
+                age = None if self._latest_odom_at is None else round(now - self._latest_odom_at, 2)
+                return {"source": "odom", "age_s": age, "ready": False}
+            return {"source": None, "age_s": None, "ready": False}
 
     def get_latest_scan_sectors(self) -> Optional[Dict[str, float]]:
         with self._lock:

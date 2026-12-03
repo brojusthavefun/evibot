@@ -19,6 +19,7 @@ from .task_manager import TaskController
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 STATIC_FILES: Dict[str, Tuple[str, str]] = {
     "/static/user.html": ("user.html", "text/html; charset=utf-8"),
+    "/static/demo.html": ("demo.html", "text/html; charset=utf-8"),
     "/static/screen.html": ("screen.html", "text/html; charset=utf-8"),
     "/static/index.html": ("index.html", "text/html; charset=utf-8"),
     "/static/styles.css": ("styles.css", "text/css; charset=utf-8"),
@@ -175,6 +176,14 @@ def build_control_handler(
             if path == "/screen":
                 page = (Path(__file__).resolve().parent / "static" / "screen.html").read_bytes()
                 self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", page)
+                return
+
+            if path == "/demo":
+                demo_file = STATIC_DIR / "demo.html"
+                if not demo_file.is_file():
+                    self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "demo_page_not_found"})
+                    return
+                self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", demo_file.read_bytes())
                 return
 
             if path == "/debug":
@@ -431,6 +440,32 @@ def build_control_handler(
             if path == "/api/demo/reverse":
                 res = controller.demo_reverse(float((body or {}).get("seconds", 5.0)))
                 self._send_json(HTTPStatus.OK if res.get("ok") else HTTPStatus.CONFLICT, res)
+                return
+
+            if path == "/api/demo/help":
+                record = {
+                    "event_id": f"demo-{int(controller._clock_fn())}",
+                    "item_id": "demo",
+                    "transcript": "演示：有人需要帮助",
+                    "help_state": "needs_help",
+                }
+                res = controller.accept_voice_alert(record)
+                self._send_json(HTTPStatus.OK if res.ok else res.http_status, res.payload)
+                return
+
+            if path == "/api/say":
+                name = str((body or {}).get("name") or "")
+                site = {}
+                try:
+                    site = (controller.get_site() or {}).get("site") or {}
+                except Exception:  # noqa: BLE001
+                    site = {}
+                client_ip = str(self.client_address[0])
+                if client_ip not in ("127.0.0.1", "::1") and not site.get("demo_mode"):
+                    self._send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": "local_only"})
+                    return
+                ok = controller._say(name)
+                self._send_json(HTTPStatus.OK if ok else HTTPStatus.NOT_FOUND, {"ok": ok, "name": name})
                 return
 
             if path == "/api/screen/exit":

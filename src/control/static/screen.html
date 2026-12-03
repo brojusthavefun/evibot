@@ -87,6 +87,17 @@
   <button id="resume" class="corner">点击复位，继续待机</button>
 
 <script>
+function battPct(v){
+  const C = [[25.2,100],[24.6,90],[24.0,75],[23.4,55],[22.8,35],[22.2,20],[21.0,10],[18.0,0]];
+  if (typeof v !== "number") return null;
+  if (v >= C[0][0]) return 100;
+  for (let i = 0; i < C.length - 1; i++) {
+    const a = C[i], b = C[i + 1];
+    if (v <= a[0] && v >= b[0]) return Math.round(b[1] + (v - b[0]) * (a[1] - b[1]) / (a[0] - b[0]));
+  }
+  return 0;
+}
+
 const $ = id => document.getElementById(id);
 const NAMES = { T1: "过道", T2: "餐桌旁", T3: "墙角", T4: "桌边", T5: "门口" };
 let stopped = false;
@@ -132,7 +143,10 @@ function paint(st){
   const parts = [];
   if (cur) parts.push("当前 <b>" + (names[cur] || cur) + "</b>");
   if (total) parts.push("进度 <b>" + done + "/" + total + "</b>");
-  if (typeof v === "number") parts.push("电量 <b>" + v.toFixed(1) + " V</b>");
+  if (typeof v === "number") {
+    const pct = battPct(v);
+    parts.push("电池 <b>" + (pct === null ? "--" : pct + "%") + "</b> · " + v.toFixed(1) + " V");
+  }
   if (ann && !ann.suppressed) parts.push(ann.text);
   $("detail").innerHTML = parts.join(" · ");
 }

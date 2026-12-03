@@ -406,7 +406,9 @@ class TaskController:
                 return ControlActionResult(False, 503, {"ok": False, "error": "voice_alert_storage_unconfirmed"})
 
     def _auto_return_home(self) -> bool:
-        """巡检正常结束后自动回到窝点；未设置窝点则什么都不做。"""
+        """巡检结束后回窝：默认关闭，需在站点设置中开启 `auto_return_home`。"""
+        if not (self._site or {}).get("auto_return_home"):
+            return False
         home = self.get_home_pose().get("home")
         if not home:
             return False
@@ -497,43 +499,58 @@ class TaskController:
         threading.Thread(target=worker, name="demo-reverse", daemon=True).start()
         return {"ok": True, "seconds": seconds}
 
+    def _reverse_into_home(self, distance: float = 0.60) -> bool:
+        """直线倒车入位：只倒固定短距，带侧向净空、急停与超时保护。"""
+        import math
+        scan = self.claw.transport.get_latest_scan_sectors() or {}
+        for side in ("left_min_m", "right_min_m"):
+            value = scan.get(side)
+            if isinstance(value, (int, float)) and value < 0.18:
+                return False
+        start = self.claw.transport.get_latest_pose()
+        if start is None:
+            return False
+        self._announce("倒车请注意", "high", kind="reverse")
+        self._say("reverse")
+        self._reversing = True
+        beep_stop = self._beep_loop(0.45, max_seconds=distance / 0.05 + 4)
+        try:
+            deadline = time.time() + distance / 0.05 + 3.0
+            while time.time() < deadline and not self._stop_latched and not self.claw.is_stop_requested():
+                now = self.claw.transport.get_latest_pose()
+                if now is None:
+                    break
+                if math.hypot(now.x - start.x, now.y - start.y) >= distance:
+                    break
+                scan = self.claw.transport.get_latest_scan_sectors() or {}
+                left, right = scan.get("left_min_m"), scan.get("right_min_m")
+                if isinstance(left, (int, float)) and left < 0.15:
+                    break
+                if isinstance(right, (int, float)) and right < 0.15:
+                    break
+                self.claw.transport.publish_cmd_vel(-0.05, 0.0)
+                time.sleep(0.1)
+        finally:
+            self._reversing = False
+            beep_stop.set()
+            self.claw.transport.publish_cmd_vel(0.0, 0.0)
+        end = self.claw.transport.get_latest_pose()
+        moved = math.hypot(end.x - start.x, end.y - start.y) if end else 0.0
+        self._manual_nav.update({"backed_off": True, "reverse_moved_m": round(moved, 2)})
+        return moved >= distance * 0.6
+
     def goto_home(self) -> Dict[str, Any]:
-        """回到窝点：到位后校正朝向，并做净空自检（贴墙则后退）。"""
+        """回窝：导航到窝点位姿（不做前置点、不做倒车）。"""
         home = self.get_home_pose().get("home")
         if not home:
             return {"ok": False, "error": "home_not_set"}
         goal = Pose2D(float(home["x"]), float(home["y"]), float(home["theta"]))
-        # 先看净空：贴障碍时先自己倒车，避免交给 Nav2 做高速恢复
-        front0 = (self.claw.transport.get_latest_scan_sectors() or {}).get("front_min_m")
-        if isinstance(front0, (int, float)) and front0 < 0.55:
-            self._reverse_out(0.60, 0.80)
         res = self._goto_pose(goal, "home", "窝点", blocking=True)
-        if not res.get("ok"):
-            return res
-
-        import math
-        for _ in range(2):
-            pose = self.claw.current_pose
-            if pose is None:
-                break
-            err = (float(home["theta"]) - float(pose.theta) + math.pi) % (2 * math.pi) - math.pi
-            if abs(err) < 0.30:
-                break
-            self.claw.move_to(goal, NavigationMode.CAREFUL)
-
-        scan = self.claw.transport.get_latest_scan_sectors() or {}
-        front = scan.get("front_min_m")
-        blocked_by_safety = bool(str(res.get("error") or "").startswith(("lidar_", "depth_")))
-        backed = False
-        if blocked_by_safety:
-            self._manual_nav.update({"note": "home_unreachable_safety_margin",
-                                     "front_blocked_at_m": front})
-        if isinstance(front, (int, float)) and front < 0.55:
-            backed = self._reverse_out(0.60, 0.80)
-            front = (self.claw.transport.get_latest_scan_sectors() or {}).get("front_min_m")
-        self._manual_nav.update({"aligned": True, "front_after_m": front, "backed_off": backed})
-        if self._manual_nav.get("reached") or backed:
+        front = (self.claw.transport.get_latest_scan_sectors() or {}).get("front_min_m")
+        self._manual_nav.update({"aligned": False, "front_after_m": front, "backed_off": False})
+        if self._manual_nav.get("reached"):
             self._announce("已回到窝点", "mid", kind="home")
+            self._say("home")
         return res
 
     def _goto_pose(self, goal: Pose2D, item_id: str, name: str, *, blocking: bool = False) -> Dict[str, Any]:
@@ -695,6 +712,29 @@ class TaskController:
         for ev in list(getattr(self, "_beep_stops", [])):
             ev.set()
         self._beep_stops = []
+
+    def _say(self, name: str) -> bool:
+        """播放预生成的语音提示（预录音频，运行时不联网）。"""
+        key = str(name or "").strip()
+        if not re.fullmatch(r"[a-zA-Z0-9_-]{1,32}", key):
+            return False
+        path = self._results_root() / "announce" / f"{key}.wav"
+        if not path.is_file():
+            return False
+
+        def run() -> None:
+            try:
+                subprocess.run(
+                    ["aplay", "-q", str(path)],
+                    timeout=8.0,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+            except (OSError, subprocess.SubprocessError):
+                pass
+
+        threading.Thread(target=run, name=f"say-{key}", daemon=True).start()
+        return True
 
     def _beep_loop(self, interval: float = 0.45, max_seconds: float = 15.0) -> threading.Event:
         """持续滴声，带硬上限，避免忘记停止时一直响。"""
@@ -1123,6 +1163,9 @@ class TaskController:
         for key in ("name", "rooms", "checklist_path", "map_path"):
             if key in data and data[key]:
                 out[key] = data[key]
+        for key in ("demo_mode", "auto_return_home"):
+            if isinstance(data.get(key), bool):
+                out[key] = data[key]
         if not isinstance(out["rooms"], dict):
             out["rooms"] = default["rooms"]
         return out
@@ -1140,6 +1183,10 @@ class TaskController:
                     if not value:
                         return {"ok": False, "error": "site_%s_invalid" % key}
                     self._site[key] = value[:64]
+            if isinstance(payload.get("demo_mode"), bool):
+                self._site["demo_mode"] = payload["demo_mode"]
+            if isinstance(payload.get("auto_return_home"), bool):
+                self._site["auto_return_home"] = payload["auto_return_home"]
             if isinstance(payload.get("rooms"), dict):
                 rooms = {}
                 for k, v in payload["rooms"].items():
@@ -1264,6 +1311,17 @@ class TaskController:
             return {"ok": False, "error": "pose_invalid"}
         if any(v != v or abs(v) > 1e4 for v in values):
             return {"ok": False, "error": "pose_invalid"}
+        try:
+            src = self.claw.transport.get_pose_source()
+        except AttributeError:
+            src = {"source": "unknown", "ready": True}
+        if not force and isinstance(src, dict) and not src.get("ready", True):
+            return {
+                "ok": False,
+                "error": "localization_not_ready",
+                "pose_source": src,
+                "message": "定位尚未就绪（当前坐标来自%s），请等 AMCL 收敛后再设窝点" % (src.get("source") or "无数据"),
+            }
         if not force:
             front = (self.claw.transport.get_latest_scan_sectors() or {}).get("front_min_m")
             if isinstance(front, (int, float)) and front < 0.55:
@@ -1664,9 +1722,9 @@ class TaskController:
                 self._worker_thread = worker
                 worker.start()
                 self._stop_alarm()
-                self._announce("开始巡检，请稍让一下。", "mid", kind="start")
+                self._announce("开始巡检，请注意避让", "mid", kind="start")
+                self._say("start")
                 self._beep(1)
-                threading.Thread(target=self._motion_beep_loop, name="motion-beep", daemon=True).start()
                 return ControlActionResult(
                     ok=True,
                     http_status=202,
@@ -1751,7 +1809,8 @@ class TaskController:
 
             self._stop_all_beeps()
             if final_state == TaskState.COMPLETED and not stopped:
-                self._announce("巡检完成，正在返航", "mid", kind="done")
+                self._announce("巡检完成", "mid", kind="done")
+                self._say("done")
                 self._auto_return_home()
             elif stopped:
                 self._announce("巡检已停止", "mid", kind="stop")
@@ -1929,6 +1988,11 @@ class TaskController:
             "schedule": dict(self._schedule),
             "paused": dict(self._paused),
             "reversing": bool(getattr(self, "_reversing", False)),
+            "pose_source": (
+                self.claw.transport.get_pose_source()
+                if hasattr(self.claw.transport, "get_pose_source")
+                else None
+            ),
             "alarm": bool(getattr(self, "_alarm_stop", None)),
             "power_guard": dict(self._power),
             "power_state": dict(self._power_state),

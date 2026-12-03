@@ -566,3 +566,80 @@ def test_product_routes_power_guard_home_pause_and_voice_alerts(tmp_path):
             break
         time.sleep(0.02)
     assert st["state"] == TaskState.COMPLETED.value
+
+
+def test_demo_routes_pose_source_and_site_flags(tmp_path, monkeypatch):
+    claw, transport = _make_ready_claw(tmp_path)
+    cfg = TaskConfig(
+        workspace_root=REPO_ROOT,
+        profile_path=REPO_ROOT / "profiles/wheeltec_s100_plus.yaml",
+        map_path=REPO_ROOT / "maps/dorm_map.yaml",
+        checklist_path=REPO_ROOT / "data/checklist_dorm.yaml",
+        algorithm_config_path=REPO_ROOT / "config/s100_plus_algorithm.yaml",
+        model_path=claw.vision_backend.model_path,
+        class_names=DORM_CLASSES,
+        output_dir=tmp_path / "runs",
+        wait_s=0.0,
+    )
+    ctrl = TaskController(claw, cfg)
+    handler_cls = build_control_handler(ctrl, quiet=True)
+
+    # /demo, /ui, /debug all resolve without 404
+    for route, text_marker in [("/demo", "功能演示台"), ("/ui", "Evibot"), ("/debug", "EviBot")]:
+        code, raw = _dispatch_http(handler_cls, "GET", route)
+        assert code == 200 and text_marker in raw.decode("utf-8")
+
+    # /api/demo/help injects a demo help alert
+    code, demo_help = _http_json(handler_cls, "POST", "/api/demo/help", {})
+    assert code == 200 and demo_help["accepted"] is True
+
+    # /api/say enforces local-only unless demo_mode=True and blocks path traversal
+    announce_dir = tmp_path / "announce"
+    announce_dir.mkdir(parents=True, exist_ok=True)
+    (announce_dir / "start.wav").write_bytes(b"RIFFdemo")
+    launched = []
+    monkeypatch.setattr("src.control.task_manager.subprocess.run", lambda cmd, **kw: launched.append(cmd))
+
+    code, forbid_say = _dispatch_http(
+        handler_cls,
+        "POST",
+        "/api/say",
+        payload={"name": "start"},
+        client_ip="192.168.1.88",
+    )
+    assert code == 403 and json.loads(forbid_say)["error"] == "local_only"
+
+    code, trav_say = _http_json(handler_cls, "POST", "/api/say", {"name": "../beep"})
+    assert code == 404 and trav_say["ok"] is False
+
+    code, site_ok = _http_json(
+        handler_cls,
+        "POST",
+        "/api/site",
+        {"demo_mode": True, "auto_return_home": True},
+    )
+    assert code == 200 and site_ok["site"]["demo_mode"] is True and site_ok["site"]["auto_return_home"] is True
+    assert ctrl._load_site()["demo_mode"] is True and ctrl._load_site()["auto_return_home"] is True
+
+    code, remote_ok = _dispatch_http(
+        handler_cls,
+        "POST",
+        "/api/say",
+        payload={"name": "start"},
+        client_ip="192.168.1.88",
+    )
+    assert code == 200 and json.loads(remote_ok)["ok"] is True
+
+    # set_home_pose respects get_pose_source() readiness unless force=True
+    transport.get_pose_source = lambda: {"source": "odom", "age_s": 0.1, "ready": False}
+    _, st = _http_json(handler_cls, "GET", "/api/status")
+    assert st["pose_source"]["source"] == "odom" and st["pose_source"]["ready"] is False
+    code, blocked_home = _http_json(handler_cls, "POST", "/api/home-pose", {"pose": {"x": 0.0, "y": 0.0, "theta": 0.0}})
+    assert code == 400 and blocked_home["error"] == "localization_not_ready"
+    code, forced_home = _http_json(
+        handler_cls,
+        "POST",
+        "/api/home-pose",
+        {"pose": {"x": 0.0, "y": 0.0, "theta": 0.0}, "force": True},
+    )
+    assert code == 200 and forced_home["ok"] is True

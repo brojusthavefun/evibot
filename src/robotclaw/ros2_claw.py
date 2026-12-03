@@ -417,6 +417,10 @@ class Ros2RobotClaw(RobotClawInterface):
         self._last_voice_inquiry: Optional[Dict[str, Any]] = None
         self._stop_requested = threading.Event()
 
+        self._bind_voice_inquiry_context()
+
+    def _bind_voice_inquiry_context(self) -> None:
+        """为构造期或运行期挂载的 VoiceInquiryAudioBackend 绑定项与画面上下文。"""
         if isinstance(self.audio_backend, VoiceInquiryAudioBackend):
             if self.audio_backend._item_id_provider is None:
                 self.audio_backend._item_id_provider = (
@@ -892,9 +896,14 @@ class Ros2RobotClaw(RobotClawInterface):
 
         frame = self.transport.get_latest_rgbd()
         frame_width = getattr(frame, "width", None) if frame is not None else None
-        plan, _reason = plan_edge_recenter(first.detections, cfg, frame_width=frame_width)
+        plan, reason = plan_edge_recenter(first.detections, cfg, frame_width=frame_width)
         if plan is None:
-            # 未贴边 / 横跨视场（需后退而非转向）/ 转角低于死区：不产生任何运动，首拍原样返回
+            # 未贴边 / 横跨视场（需后退而非转向）/ 转角低于死区：不产生任何运动，横跨视场保留元信息
+            if reason == "target_spans_fov":
+                return self._with_recenter_meta(
+                    first,
+                    {"triggered": False, "reason": reason, "fov_h_deg": cfg.fov_h_deg},
+                )
             return first
 
         meta: Dict[str, Any] = {
@@ -1269,6 +1278,7 @@ class Ros2RobotClaw(RobotClawInterface):
                 error_message="operator_stop_requested",
             )
 
+        self._bind_voice_inquiry_context()
         if not self.audio_backend.is_ready():
             return AskHumanResult(
                 answer=None,

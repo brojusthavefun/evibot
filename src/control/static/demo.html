@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>功能演示台</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b1017; color: #e8eef7;
+         font-family: "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif; }
+  header { padding: 16px 20px; border-bottom: 1px solid #1b2735; display: flex;
+           align-items: center; gap: 14px; flex-wrap: wrap; }
+  h1 { font-size: 18px; margin: 0; font-weight: 700; }
+  #state { font-size: 13px; color: #8fa3b8; }
+  main { padding: 18px 20px 40px; max-width: 1080px; margin: 0 auto; }
+  section { margin-bottom: 26px; }
+  h2 { font-size: 14px; color: #7f93a8; letter-spacing: .12em; margin: 0 0 10px; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+  button { background: #131d28; border: 1px solid #22303f; color: #e8eef7;
+           padding: 14px 12px; border-radius: 10px; font-size: 14px; cursor: pointer;
+           text-align: left; line-height: 1.35; }
+  button:hover { border-color: #2f81f7; }
+  button small { display: block; color: #7f93a8; font-size: 11px; margin-top: 4px; }
+  button.danger { border-color: #5a2320; color: #ffb3a8; }
+  button.danger:hover { border-color: #ff5a4a; }
+  button.go { border-color: #1d4b2e; color: #b7f0c6; }
+  #log { margin-top: 18px; background: #0d141d; border: 1px solid #1b2735; border-radius: 10px;
+         padding: 12px; font-size: 12px; color: #9fb0c2; max-height: 220px; overflow: auto;
+         font-family: ui-monospace, Consolas, monospace; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>功能演示台</h1>
+  <div id="state">读取状态…</div>
+</header>
+<main>
+  <section>
+    <h2>巡检</h2>
+    <div class="grid">
+      <button class="go" data-api="/api/start" data-body='{"strategy":"evidence","voice_port":"local_ipc"}'>完整巡检（5 点）<small>含 T4 语音问询</small></button>
+      <button data-api="/api/start" data-body='{"item_ids":["T1"],"strategy":"evidence","voice_port":"none"}'>单点 T1 过道<small>纯视觉</small></button>
+      <button data-api="/api/start" data-body='{"item_ids":["T2"],"strategy":"evidence","voice_port":"none"}'>单点 T2 餐桌旁<small>杯子</small></button>
+      <button data-api="/api/start" data-body='{"item_ids":["T3"],"strategy":"evidence","voice_port":"none"}'>单点 T3 墙角<small>加热器</small></button>
+      <button data-api="/api/start" data-body='{"item_ids":["T4"],"strategy":"evidence","voice_port":"local_ipc"}'>单点 T4 桌边<small>人 + 语音问询</small></button>
+      <button data-api="/api/start" data-body='{"item_ids":["T5"],"strategy":"evidence","voice_port":"none"}'>单点 T5 门口<small>地面</small></button>
+      <button data-api="/api/pause">暂停<small>保留剩余点位</small></button>
+      <button data-api="/api/resume">继续<small>只跑剩余点位</small></button>
+      <button class="danger" data-api="/api/stop" data-body='{"reason":"operator_stop"}'>急停<small>每秒滴声报警</small></button>
+      <button data-api="/api/reset">复位<small>解除锁存</small></button>
+      <button data-api="/api/goto" data-body='{"home":true}'>回窝<small>导航 + 播报</small></button>
+    </div>
+  </section>
+
+  <section>
+    <h2>语音播报（预录，不联网）</h2>
+    <div class="grid">
+      <button data-api="/api/say" data-body='{"name":"start"}'>「开始巡检，请注意避让」</button>
+      <button data-api="/api/say" data-body='{"name":"done"}'>「巡检完成」</button>
+      <button data-api="/api/say" data-body='{"name":"home"}'>「已回到窝点，巡检结束」</button>
+      <button data-api="/api/say" data-body='{"name":"reverse"}'>「倒车请注意，后方有盲区」</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>求助与告警</h2>
+    <div class="grid">
+      <button data-api="/api/demo/help">模拟求助<small>生成网页告警 + 大屏变红</small></button>
+      <button data-api="/api/beep/stop">停止滴声<small>紧急静音</small></button>
+    </div>
+  </section>
+
+  <section>
+    <h2>结果与呈现</h2>
+    <div class="grid">
+      <button data-open="/api/daily">今日日报<small>单页 HTML，可转发</small></button>
+      <button data-open="/api/changes">变化检测<small>与上一轮对比</small></button>
+      <button data-open="/api/qr">二维码<small>扫码看报告</small></button>
+      <button data-open="/screen">车端大屏<small>全屏状态</small></button>
+      <button data-open="/ui">产品页<small>手机端操作</small></button>
+      <button data-open="/debug">调试台<small>原始控制台</small></button>
+    </div>
+  </section>
+
+  <div id="log">就绪。</div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function log(msg){
+  const t = new Date().toTimeString().slice(0,8);
+  $("log").textContent = "[" + t + "] " + msg + "\n" + $("log").textContent;
+}
+
+async function refresh(){
+  try{
+    const st = await (await fetch("/api/status",{cache:"no-store"})).json();
+    const v = st.battery && st.battery.voltage_v;
+    const src = st.pose_source || {};
+    $("state").textContent = [
+      "状态 " + st.state,
+      v ? "电池 " + v.toFixed(1) + " V" : "",
+      "定位 " + (src.source || "-"),
+      st.reversing ? "倒车中" : "",
+      st.alarm ? "报警中" : ""
+    ].filter(Boolean).join(" · ");
+  }catch(e){ $("state").textContent = "连接断开"; }
+}
+
+document.querySelectorAll("button[data-api]").forEach(btn => {
+  btn.onclick = async () => {
+    const api = btn.dataset.api;
+    const body = btn.dataset.body ? JSON.parse(btn.dataset.body) : {};
+    try{
+      const r = await fetch(api, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+      const t = await r.text();
+      log(api + " → " + r.status + " " + t.slice(0,140));
+    }catch(e){ log(api + " 失败 " + e); }
+    setTimeout(refresh, 600);
+  };
+});
+
+document.querySelectorAll("button[data-open]").forEach(btn => {
+  btn.onclick = () => window.open(btn.dataset.open, "_blank");
+});
+
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>
