@@ -722,3 +722,44 @@ def test_save_grouped_rgbd_sample_writes_png_depth_and_manifest(tmp_path):
     assert (tmp_path / "manifest.jsonl").is_file()
     assert rec["rgb_path"] and len(open(rec["rgb_path"], "rb").read()) > 20
     assert rec["depth_path"] and len(open(rec["depth_path"], "rb").read()) > 20
+
+
+def test_fast_move_recovers_from_front_block_and_retries_nav2():
+    frame = RgbdFrame(rgb=_sample_rgb(), depth=[[1.8]], timestamp_s=100.0)
+    transport = FakeRos2Transport(
+        ready=True,
+        scan_sectors={"front_min_m": 0.24, "left_min_m": 1.2, "right_min_m": 0.8},
+        scan_timestamp_s=100.0,
+        rgbd_frame=frame,
+    )
+
+    orig_publish = transport.publish_cmd_vel
+
+    def tracking_publish(vx, wz):
+        orig_publish(vx, wz)
+        if vx < 0:
+            transport.scan_sectors = {"front_min_m": 0.65, "left_min_m": 1.2, "right_min_m": 0.8}
+
+    transport.publish_cmd_vel = tracking_publish
+    claw = Ros2RobotClaw(transport=transport, sleep_fn=lambda _: None, clock_fn=lambda: 100.0)
+    res = claw.move_to(Pose2D(1.0, 0.0, 0.0), mode=NavigationMode.FAST)
+    assert res.reached is True
+    assert len(transport.nav_goals) == 1
+    assert any(vx < 0 for vx, _ in transport.cmd_vel_history)
+    assert transport.cmd_vel_history[-1] == (0.0, 0.0)
+
+    # Mid-navigation front block triggers bounded escape and 1 Nav2 retry
+    attempts = {"n": 0}
+
+    def retry_nav(pose, timeout_s):
+        attempts["n"] += 1
+        if attempts["n"] == 1:
+            transport.scan_sectors = {"front_min_m": 0.23, "left_min_m": 1.2, "right_min_m": 0.8}
+            return True, None
+        return True, None
+
+    transport.nav_handler = retry_nav
+    res2 = claw.move_to(Pose2D(2.0, 0.0, 0.0), mode=NavigationMode.FAST)
+    assert res2.reached is True
+    assert attempts["n"] == 2
+    assert transport.cmd_vel_history[-1] == (0.0, 0.0)

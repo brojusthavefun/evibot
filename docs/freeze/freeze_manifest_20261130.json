@@ -1,20 +1,19 @@
 {
   "schema_version": "evibot_freeze_manifest_v1",
   "tag": "20261130",
-  "generated_at": "2026-12-03T13:27:21+08:00",
+  "generated_at": "2026-12-03T13:51:57+08:00",
   "generator": "scripts/freeze_manifest.py",
   "git": {
-    "commit": "e42f8fd7d15557d4888ec4ff4abcc12ed2ac87ac",
-    "short": "e42f8fd",
+    "commit": "9c9d7358e1192dd79d593f766cce4e908e3c4aa4",
+    "short": "9c9d735",
     "branch": "main",
-    "subject": "docs: add Day 11 progress log (finals report, switch_map, LAN UI, 3D depth避障)",
+    "subject": "feat(control): merge teammate web/screen/guard/extras features onto main",
     "dirty_tracked": true,
     "dirty_tracked_files": [
-      "M src/control/http_server.py",
-      " M src/control/task_manager.py",
-      " M tests/test_control_backend.py"
+      "M src/robotclaw/ros2_claw.py",
+      " M tests/test_ros2_claw.py"
     ],
-    "remote_origin_main": "e42f8fd",
+    "remote_origin_main": "9c9d735",
     "commits_ahead_of_origin": 0
   },
   "host": {

@@ -1,22 +1,21 @@
 # EviBot 决赛候选版冻结清单 `20261130`
 
-> 生成时间：2026-12-03T13:27:21+08:00　生成脚本：`scripts/freeze_manifest.py`
+> 生成时间：2026-12-03T13:51:57+08:00　生成脚本：`scripts/freeze_manifest.py`
 > 用途：`results/` 不进 git，模型与真机证据以本清单的 SHA256 冻结（分工清单 G5「冻结代码、模型、阈值、地图、清单和依赖」）。
 
 ## 一、代码基线
 
 | 项 | 值 |
 | --- | --- |
-| 提交 | `e42f8fd7d15557d4888ec4ff4abcc12ed2ac87ac` |
+| 提交 | `9c9d7358e1192dd79d593f766cce4e908e3c4aa4` |
 | 分支 | `main` |
-| 提交标题 | docs: add Day 11 progress log (finals report, switch_map, LAN UI, 3D depth避障) |
+| 提交标题 | feat(control): merge teammate web/screen/guard/extras features onto main |
 | 已跟踪文件改动 | 有（见下） |
-| `origin/main`（生成时本地记录） | `e42f8fd` |
+| `origin/main`（生成时本地记录） | `9c9d735` |
 
 ```
-M src/control/http_server.py
- M src/control/task_manager.py
- M tests/test_control_backend.py
+M src/robotclaw/ros2_claw.py
+ M tests/test_ros2_claw.py
 ```
 
 ## 二、冻结件 SHA256

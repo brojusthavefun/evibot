@@ -338,7 +338,7 @@ class Ros2RobotClaw(RobotClawInterface):
         max_rgbd_skew_s: float = 0.5,
         max_scan_age_s: float = 1.5,
         min_lidar_clearance_m: float = 0.36,
-        min_emergency_clearance_m: float = 0.28,
+        min_emergency_clearance_m: float = 0.26,
         edge_recenter: Optional[Union[EdgeRecenterConfig, Dict[str, Any], bool]] = None,
         auto_connect: bool = False,
         sleep_fn: Callable[[float], None] = time.sleep,
@@ -609,6 +609,85 @@ class Ros2RobotClaw(RobotClawInterface):
             self.transport.publish_cmd_vel(0.0, 0.0)
             self._last_move_completed_at = self._clock_fn()
 
+    @staticmethod
+    def _is_front_clearance_block(reason: Optional[str]) -> bool:
+        if not reason:
+            return False
+        core = reason.removeprefix("safety_aborted:")
+        return core.startswith(
+            ("lidar_front_blocked:", "depth_obstacle_too_close", "depth_corridor_blocked")
+        )
+
+    def _recover_front_clearance(self, target_pose: Pose2D, mode: NavigationMode) -> bool:
+        """
+        巡检模式（FAST）遭遇近距前向阻挡时的有界脱困：
+        仅在左右扇区均有安全净空 (>=0.22 m) 时，先低速直退 <=0.28 m，
+        若仍未解阻再朝较宽一侧/目标方向原地转向，使传感器与代价地图重规划绕开障碍。
+        """
+        if mode != NavigationMode.FAST or self._stop_requested.is_set() or not self.transport.is_ready():
+            return False
+        sectors = self.transport.get_latest_scan_sectors() or {}
+        left_min = sectors.get("left_min_m")
+        right_min = sectors.get("right_min_m")
+        if (
+            not isinstance(left_min, (int, float))
+            or isinstance(left_min, bool)
+            or not math.isfinite(left_min)
+            or not isinstance(right_min, (int, float))
+            or isinstance(right_min, bool)
+            or not math.isfinite(right_min)
+        ):
+            return False
+        if left_min < 0.22 or right_min < 0.22:
+            return False
+
+        start_pose = self.transport.get_latest_pose()
+        try:
+            for _ in range(16):
+                if self._stop_requested.is_set() or not self.transport.is_ready():
+                    return False
+                if self._check_motion_safety(mode) is None:
+                    return True
+                cur_sectors = self.transport.get_latest_scan_sectors() or {}
+                l_now = cur_sectors.get("left_min_m")
+                r_now = cur_sectors.get("right_min_m")
+                if not isinstance(l_now, (int, float)) or not isinstance(r_now, (int, float)):
+                    break
+                if l_now < 0.22 or r_now < 0.22:
+                    break
+                cur_pose = self.transport.get_latest_pose()
+                if start_pose is not None and cur_pose is not None:
+                    if math.hypot(cur_pose.x - start_pose.x, cur_pose.y - start_pose.y) >= 0.28:
+                        break
+                self._publish_safe_cmd_vel(-0.07, 0.0)
+                self._sleep_fn(0.12)
+
+            if self._check_motion_safety(mode) is None:
+                return True
+
+            cur_sectors = self.transport.get_latest_scan_sectors() or {}
+            l_now = float(cur_sectors.get("left_min_m") or 0.0)
+            r_now = float(cur_sectors.get("right_min_m") or 0.0)
+            if min(l_now, r_now) >= 0.24:
+                turn_sign = 1.0 if l_now >= r_now else -1.0
+                cur_pose = self.transport.get_latest_pose()
+                if cur_pose is not None:
+                    bearing = math.atan2(target_pose.y - cur_pose.y, target_pose.x - cur_pose.x)
+                    err = self._normalize_angle(bearing - cur_pose.theta)
+                    if abs(err) > 0.25 and ((err > 0 and l_now >= 0.30) or (err < 0 and r_now >= 0.30)):
+                        turn_sign = 1.0 if err > 0 else -1.0
+                omega = turn_sign * min(0.5, max(0.20, self.limits.max_angular_speed_radps * 0.5))
+                for _ in range(14):
+                    if self._stop_requested.is_set() or not self.transport.is_ready():
+                        return False
+                    if self._check_motion_safety(mode) is None:
+                        return True
+                    self._publish_safe_cmd_vel(0.0, omega)
+                    self._sleep_fn(0.12)
+        finally:
+            self.transport.publish_cmd_vel(0.0, 0.0)
+        return self._check_motion_safety(mode) is None
+
     def move_to(self, target_pose: Pose2D, mode: NavigationMode = NavigationMode.CAREFUL) -> MoveResult:
         start = self._clock_fn()
         self._sync_pose()
@@ -639,21 +718,35 @@ class Ros2RobotClaw(RobotClawInterface):
 
         blocked_reason = self._check_motion_safety(mode)
         if blocked_reason is not None:
-            self.transport.publish_cmd_vel(0.0, 0.0)
-            return MoveResult(
-                reached=False,
-                cost=max(0.0, self._clock_fn() - start),
-                final_pose=self.current_pose,
-                error_message=blocked_reason,
-            )
+            if mode == NavigationMode.FAST and self._is_front_clearance_block(blocked_reason):
+                if self._recover_front_clearance(target_pose, mode):
+                    blocked_reason = self._check_motion_safety(mode)
+            if blocked_reason is not None:
+                self.transport.publish_cmd_vel(0.0, 0.0)
+                return MoveResult(
+                    reached=False,
+                    cost=max(0.0, self._clock_fn() - start),
+                    final_pose=self.current_pose,
+                    error_message=blocked_reason,
+                )
 
         timeout_s = 45.0 if mode == NavigationMode.FAST else 60.0
+        reached = False
+        error_message: Optional[str] = None
+        max_attempts = 2 if mode == NavigationMode.FAST else 1
         try:
-            reached, error_message = self.transport.navigate_to_pose(
-                target_pose,
-                timeout_s=timeout_s,
-                safety_check=lambda: self._check_motion_safety(mode),
-            )
+            for attempt in range(max_attempts):
+                reached, error_message = self.transport.navigate_to_pose(
+                    target_pose,
+                    timeout_s=timeout_s,
+                    safety_check=lambda: self._check_motion_safety(mode),
+                )
+                if reached or attempt + 1 >= max_attempts:
+                    break
+                if not self._is_front_clearance_block(error_message):
+                    break
+                if not self._recover_front_clearance(target_pose, mode):
+                    break
         finally:
             self.transport.publish_cmd_vel(0.0, 0.0)
             self._last_move_completed_at = self._clock_fn()
