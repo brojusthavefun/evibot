@@ -1,22 +1,17 @@
 # EviBot 决赛候选版冻结清单 `20261130`
 
-> 生成时间：2026-12-03T13:51:57+08:00　生成脚本：`scripts/freeze_manifest.py`
+> 生成时间：2026-12-03T20:58:32+08:00　生成脚本：`scripts/freeze_manifest.py`
 > 用途：`results/` 不进 git，模型与真机证据以本清单的 SHA256 冻结（分工清单 G5「冻结代码、模型、阈值、地图、清单和依赖」）。
 
 ## 一、代码基线
 
 | 项 | 值 |
 | --- | --- |
-| 提交 | `9c9d7358e1192dd79d593f766cce4e908e3c4aa4` |
+| 提交 | `47b8d07533a32200d5b93888b44168c4a96d5abd` |
 | 分支 | `main` |
-| 提交标题 | feat(control): merge teammate web/screen/guard/extras features onto main |
-| 已跟踪文件改动 | 有（见下） |
-| `origin/main`（生成时本地记录） | `9c9d735` |
-
-```
-M src/robotclaw/ros2_claw.py
- M tests/test_ros2_claw.py
-```
+| 提交标题 | docs,ops: backfill 45/45 results, add venue fast-map/pose-recording tools, and export finals report |
+| 已跟踪文件改动 | 无，工作树干净 |
+| `origin/main`（生成时本地记录） | `9d42277` |
 
 ## 二、冻结件 SHA256
 
@@ -83,10 +78,11 @@ M src/robotclaw/ros2_claw.py
 - 类别 `passage_blocked` 在独立测试集无标注框，视觉判据未经验证
 - 独立测试集 AP50 低于 0.60 的类别：power_off=0.332、power_on=0.497
 - 离线 ASR/语音控制器（audio_debug/）不在仓库内，G5 离线语音需车端单独冻结
+- 本地提交领先 origin/main 94 个提交（尚未推送），远端暂无该基线备份
 
 ## 七、依赖
 
-车端 `python3 -m pip freeze` 共 **173** 个包，清单 SHA256 `491299803527a1ab58213205760f0396339b3ccc703abbb57a4de01ed7843a58`（全文见 JSON `dependencies.packages`）。
+车端 `python3 -m pip freeze` 共 **174** 个包，清单 SHA256 `8a14cf072ae1df692dc60289152f462964dc7cd9b0b50a7405e5b58b36f0fad5`（全文见 JSON `dependencies.packages`）。
 
 关键运行时：
 
