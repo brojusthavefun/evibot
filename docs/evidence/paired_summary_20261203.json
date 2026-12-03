@@ -1,0 +1,1041 @@
+{
+  "schema_version": "evibot_run_summary_v1",
+  "totals": {
+    "run_count": 6,
+    "total_items": 30,
+    "levels": {
+      "L0_掠过": 1,
+      "L1_抵近": 2,
+      "L2_交叉": 0,
+      "L3_未确认": 27
+    },
+    "l0_count": 1,
+    "l1_count": 2,
+    "l2_count": 0,
+    "l3_count": 27,
+    "abnormal_clues_record_count": 9,
+    "abnormal_clues_total": 9,
+    "abnormal_clues_by_code": {
+      "visual_abnormal_detected": 9
+    },
+    "reason_codes_by_code": {
+      "approach_unreachable": 1,
+      "human_answer_not_calibrated": 2,
+      "human_unavailable": 1,
+      "pomdp_hazard_or_source_failed": 5,
+      "pomdp_zero_voi_stop": 8,
+      "verification_disabled_by_strategy": 14,
+      "visual_abnormal_detected": 9,
+      "visual_insufficient": 27,
+      "zoom_insufficient": 4
+    },
+    "iot_simulated_count": 3,
+    "voice_inquiry_count": 3,
+    "total_duration_s": 473.744,
+    "mean_duration_s": 78.957,
+    "min_duration_s": 37.51,
+    "max_duration_s": 121.9
+  },
+  "by_strategy": {
+    "belief_pomdp": {
+      "run_count": 3,
+      "total_items": 15,
+      "levels": {
+        "L0_掠过": 0,
+        "L1_抵近": 2,
+        "L2_交叉": 0,
+        "L3_未确认": 13
+      },
+      "l0_count": 0,
+      "l1_count": 2,
+      "l2_count": 0,
+      "l3_count": 13,
+      "abnormal_clues_record_count": 7,
+      "abnormal_clues_total": 7,
+      "abnormal_clues_by_code": {
+        "visual_abnormal_detected": 7
+      },
+      "reason_codes_by_code": {
+        "approach_unreachable": 1,
+        "human_answer_not_calibrated": 2,
+        "human_unavailable": 1,
+        "pomdp_hazard_or_source_failed": 5,
+        "pomdp_zero_voi_stop": 8,
+        "visual_abnormal_detected": 7,
+        "visual_insufficient": 15,
+        "zoom_insufficient": 4
+      },
+      "iot_simulated_count": 3,
+      "voice_inquiry_count": 3,
+      "total_duration_s": 359.914,
+      "mean_duration_s": 119.971,
+      "min_duration_s": 116.614,
+      "max_duration_s": 121.9
+    },
+    "fixed_glance": {
+      "run_count": 3,
+      "total_items": 15,
+      "levels": {
+        "L0_掠过": 1,
+        "L1_抵近": 0,
+        "L2_交叉": 0,
+        "L3_未确认": 14
+      },
+      "l0_count": 1,
+      "l1_count": 0,
+      "l2_count": 0,
+      "l3_count": 14,
+      "abnormal_clues_record_count": 2,
+      "abnormal_clues_total": 2,
+      "abnormal_clues_by_code": {
+        "visual_abnormal_detected": 2
+      },
+      "reason_codes_by_code": {
+        "verification_disabled_by_strategy": 14,
+        "visual_abnormal_detected": 2,
+        "visual_insufficient": 12
+      },
+      "iot_simulated_count": 0,
+      "voice_inquiry_count": 0,
+      "total_duration_s": 113.83,
+      "mean_duration_s": 37.943,
+      "min_duration_s": 37.51,
+      "max_duration_s": 38.244
+    }
+  },
+  "per_item": {
+    "T1": {
+      "total_observations": 6,
+      "levels": {
+        "L0_掠过": 1,
+        "L1_抵近": 0,
+        "L2_交叉": 0,
+        "L3_未确认": 5
+      },
+      "l0_count": 1,
+      "l1_count": 0,
+      "l2_count": 0,
+      "l3_count": 5,
+      "abnormal_clues_record_count": 5,
+      "abnormal_clues_by_code": {
+        "visual_abnormal_detected": 5
+      },
+      "reason_codes_by_code": {
+        "pomdp_hazard_or_source_failed": 2,
+        "pomdp_zero_voi_stop": 1,
+        "verification_disabled_by_strategy": 2,
+        "visual_abnormal_detected": 5,
+        "visual_insufficient": 5,
+        "zoom_insufficient": 3
+      },
+      "iot_simulated_count": 0,
+      "by_strategy": {
+        "belief_pomdp": {
+          "observations": 3,
+          "levels": {
+            "L0_掠过": 0,
+            "L1_抵近": 0,
+            "L2_交叉": 0,
+            "L3_未确认": 3
+          },
+          "l0_count": 0,
+          "l1_count": 0,
+          "l2_count": 0,
+          "l3_count": 3,
+          "abnormal_clues_record_count": 3,
+          "abnormal_clues_by_code": {
+            "visual_abnormal_detected": 3
+          },
+          "reason_codes_by_code": {
+            "pomdp_hazard_or_source_failed": 2,
+            "pomdp_zero_voi_stop": 1,
+            "visual_abnormal_detected": 3,
+            "visual_insufficient": 3,
+            "zoom_insufficient": 3
+          },
+          "iot_simulated_count": 0,
+          "entries": [
+            {
+              "run_id": "run_20261203_154318_cb6f25",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [
+                "visual_abnormal_detected"
+              ],
+              "reason_codes": [
+                "visual_insufficient",
+                "zoom_insufficient",
+                "pomdp_zero_voi_stop",
+                "visual_abnormal_detected"
+              ],
+              "iot_simulated": false
+            },
+            {
+              "run_id": "run_20261203_154630_44eafb",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [
+                "visual_abnormal_detected"
+              ],
+              "reason_codes": [
+                "visual_insufficient",
+                "zoom_insufficient",
+                "pomdp_hazard_or_source_failed",
+                "visual_abnormal_detected"
+              ],
+              "iot_simulated": false
+            },
+            {
+              "run_id": "run_20261203_155429_8c34e3",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [
+                "visual_abnormal_detected"
+              ],
+              "reason_codes": [
+                "visual_insufficient",
+                "zoom_insufficient",
+                "pomdp_hazard_or_source_failed",
+                "visual_abnormal_detected"
+              ],
+              "iot_simulated": false
+            }
+          ]
+        },
+        "fixed_glance": {
+          "observations": 3,
+          "levels": {
+            "L0_掠过": 1,
+            "L1_抵近": 0,
+            "L2_交叉": 0,
+            "L3_未确认": 2
+          },
+          "l0_count": 1,
+          "l1_count": 0,
+          "l2_count": 0,
+          "l3_count": 2,
+          "abnormal_clues_record_count": 2,
+          "abnormal_clues_by_code": {
+            "visual_abnormal_detected": 2
+          },
+          "reason_codes_by_code": {
+            "verification_disabled_by_strategy": 2,
+            "visual_abnormal_detected": 2,
+            "visual_insufficient": 2
+          },
+          "iot_simulated_count": 0,
+          "entries": [
+            {
+              "run_id": "run_20261203_154220_a40281",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [
+                "visual_abnormal_detected"
+              ],
+              "reason_codes": [
+                "visual_insufficient",
+                "verification_disabled_by_strategy",
+                "visual_abnormal_detected"
+              ],
+              "iot_simulated": false
+            },
+            {
+              "run_id": "run_20261203_155152_2b35f0",
+              "level": "L0_掠过",
+              "confidence": 0.9119,
+              "abnormal_clues": [],
+              "reason_codes": [],
+              "iot_simulated": false
+            },
+            {
+              "run_id": "run_20261203_155308_bb08eb",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [
+                "visual_abnormal_detected"
+              ],
+              "reason_codes": [
+                "visual_insufficient",
+                "verification_disabled_by_strategy",
+                "visual_abnormal_detected"
+              ],
+              "iot_simulated": false
+            }
+          ]
+        }
+      }
+    },
+    "T2": {
+      "total_observations": 6,
+      "levels": {
+        "L0_掠过": 0,
+        "L1_抵近": 0,
+        "L2_交叉": 0,
+        "L3_未确认": 6
+      },
+      "l0_count": 0,
+      "l1_count": 0,
+      "l2_count": 0,
+      "l3_count": 6,
+      "abnormal_clues_record_count": 3,
+      "abnormal_clues_by_code": {
+        "visual_abnormal_detected": 3
+      },
+      "reason_codes_by_code": {
+        "pomdp_zero_voi_stop": 3,
+        "verification_disabled_by_strategy": 3,
+        "visual_abnormal_detected": 3,
+        "visual_insufficient": 6,
+        "zoom_insufficient": 1
+      },
+      "iot_simulated_count": 0,
+      "by_strategy": {
+        "belief_pomdp": {
+          "observations": 3,
+          "levels": {
+            "L0_掠过": 0,
+            "L1_抵近": 0,
+            "L2_交叉": 0,
+            "L3_未确认": 3
+          },
+          "l0_count": 0,
+          "l1_count": 0,
+          "l2_count": 0,
+          "l3_count": 3,
+          "abnormal_clues_record_count": 3,
+          "abnormal_clues_by_code": {
+            "visual_abnormal_detected": 3
+          },
+          "reason_codes_by_code": {
+            "pomdp_zero_voi_stop": 3,
+            "visual_abnormal_detected": 3,
+            "visual_insufficient": 3,
+            "zoom_insufficient": 1
+          },
+          "iot_simulated_count": 0,
+          "entries": [
+            {
+              "run_id": "run_20261203_154318_cb6f25",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [
+                "visual_abnormal_detected"
+              ],
+              "reason_codes": [
+                "visual_insufficient",
+                "pomdp_zero_voi_stop",
+                "visual_abnormal_detected"
+              ],
+              "iot_simulated": false
+            },
+            {
+              "run_id": "run_20261203_154630_44eafb",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [
+                "visual_abnormal_detected"
+              ],
+              "reason_codes": [
+                "visual_insufficient",
+                "zoom_insufficient",
+                "pomdp_zero_voi_stop",
+                "visual_abnormal_detected"
+              ],
+              "iot_simulated": false
+            },
+            {
+              "run_id": "run_20261203_155429_8c34e3",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [
+                "visual_abnormal_detected"
+              ],
+              "reason_codes": [
+                "visual_insufficient",
+                "pomdp_zero_voi_stop",
+                "visual_abnormal_detected"
+              ],
+              "iot_simulated": false
+            }
+          ]
+        },
+        "fixed_glance": {
+          "observations": 3,
+          "levels": {
+            "L0_掠过": 0,
+            "L1_抵近": 0,
+            "L2_交叉": 0,
+            "L3_未确认": 3
+          },
+          "l0_count": 0,
+          "l1_count": 0,
+          "l2_count": 0,
+          "l3_count": 3,
+          "abnormal_clues_record_count": 0,
+          "abnormal_clues_by_code": {},
+          "reason_codes_by_code": {
+            "verification_disabled_by_strategy": 3,
+            "visual_insufficient": 3
+          },
+          "iot_simulated_count": 0,
+          "entries": [
+            {
+              "run_id": "run_20261203_154220_a40281",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [],
+              "reason_codes": [
+                "visual_insufficient",
+                "verification_disabled_by_strategy"
+              ],
+              "iot_simulated": false
+            },
+            {
+              "run_id": "run_20261203_155152_2b35f0",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [],
+              "reason_codes": [
+                "visual_insufficient",
+                "verification_disabled_by_strategy"
+              ],
+              "iot_simulated": false
+            },
+            {
+              "run_id": "run_20261203_155308_bb08eb",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [],
+              "reason_codes": [
+                "visual_insufficient",
+                "verification_disabled_by_strategy"
+              ],
+              "iot_simulated": false
+            }
+          ]
+        }
+      }
+    },
+    "T3": {
+      "total_observations": 6,
+      "levels": {
+        "L0_掠过": 0,
+        "L1_抵近": 0,
+        "L2_交叉": 0,
+        "L3_未确认": 6
+      },
+      "l0_count": 0,
+      "l1_count": 0,
+      "l2_count": 0,
+      "l3_count": 6,
+      "abnormal_clues_record_count": 0,
+      "abnormal_clues_by_code": {},
+      "reason_codes_by_code": {
+        "pomdp_zero_voi_stop": 3,
+        "verification_disabled_by_strategy": 3,
+        "visual_insufficient": 6
+      },
+      "iot_simulated_count": 3,
+      "by_strategy": {
+        "belief_pomdp": {
+          "observations": 3,
+          "levels": {
+            "L0_掠过": 0,
+            "L1_抵近": 0,
+            "L2_交叉": 0,
+            "L3_未确认": 3
+          },
+          "l0_count": 0,
+          "l1_count": 0,
+          "l2_count": 0,
+          "l3_count": 3,
+          "abnormal_clues_record_count": 0,
+          "abnormal_clues_by_code": {},
+          "reason_codes_by_code": {
+            "pomdp_zero_voi_stop": 3,
+            "visual_insufficient": 3
+          },
+          "iot_simulated_count": 3,
+          "entries": [
+            {
+              "run_id": "run_20261203_154318_cb6f25",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [],
+              "reason_codes": [
+                "visual_insufficient",
+                "pomdp_zero_voi_stop"
+              ],
+              "iot_simulated": true
+            },
+            {
+              "run_id": "run_20261203_154630_44eafb",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [],
+              "reason_codes": [
+                "visual_insufficient",
+                "pomdp_zero_voi_stop"
+              ],
+              "iot_simulated": true
+            },
+            {
+              "run_id": "run_20261203_155429_8c34e3",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [],
+              "reason_codes": [
+                "visual_insufficient",
+                "pomdp_zero_voi_stop"
+              ],
+              "iot_simulated": true
+            }
+          ]
+        },
+        "fixed_glance": {
+          "observations": 3,
+          "levels": {
+            "L0_掠过": 0,
+            "L1_抵近": 0,
+            "L2_交叉": 0,
+            "L3_未确认": 3
+          },
+          "l0_count": 0,
+          "l1_count": 0,
+          "l2_count": 0,
+          "l3_count": 3,
+          "abnormal_clues_record_count": 0,
+          "abnormal_clues_by_code": {},
+          "reason_codes_by_code": {
+            "verification_disabled_by_strategy": 3,
+            "visual_insufficient": 3
+          },
+          "iot_simulated_count": 0,
+          "entries": [
+            {
+              "run_id": "run_20261203_154220_a40281",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [],
+              "reason_codes": [
+                "visual_insufficient",
+                "verification_disabled_by_strategy"
+              ],
+              "iot_simulated": false
+            },
+            {
+              "run_id": "run_20261203_155152_2b35f0",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [],
+              "reason_codes": [
+                "visual_insufficient",
+                "verification_disabled_by_strategy"
+              ],
+              "iot_simulated": false
+            },
+            {
+              "run_id": "run_20261203_155308_bb08eb",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [],
+              "reason_codes": [
+                "visual_insufficient",
+                "verification_disabled_by_strategy"
+              ],
+              "iot_simulated": false
+            }
+          ]
+        }
+      }
+    },
+    "T4": {
+      "total_observations": 6,
+      "levels": {
+        "L0_掠过": 0,
+        "L1_抵近": 0,
+        "L2_交叉": 0,
+        "L3_未确认": 6
+      },
+      "l0_count": 0,
+      "l1_count": 0,
+      "l2_count": 0,
+      "l3_count": 6,
+      "abnormal_clues_record_count": 0,
+      "abnormal_clues_by_code": {},
+      "reason_codes_by_code": {
+        "human_answer_not_calibrated": 2,
+        "human_unavailable": 1,
+        "pomdp_hazard_or_source_failed": 3,
+        "verification_disabled_by_strategy": 3,
+        "visual_insufficient": 6
+      },
+      "iot_simulated_count": 0,
+      "by_strategy": {
+        "belief_pomdp": {
+          "observations": 3,
+          "levels": {
+            "L0_掠过": 0,
+            "L1_抵近": 0,
+            "L2_交叉": 0,
+            "L3_未确认": 3
+          },
+          "l0_count": 0,
+          "l1_count": 0,
+          "l2_count": 0,
+          "l3_count": 3,
+          "abnormal_clues_record_count": 0,
+          "abnormal_clues_by_code": {},
+          "reason_codes_by_code": {
+            "human_answer_not_calibrated": 2,
+            "human_unavailable": 1,
+            "pomdp_hazard_or_source_failed": 3,
+            "visual_insufficient": 3
+          },
+          "iot_simulated_count": 0,
+          "entries": [
+            {
+              "run_id": "run_20261203_154318_cb6f25",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [],
+              "reason_codes": [
+                "visual_insufficient",
+                "human_answer_not_calibrated",
+                "pomdp_hazard_or_source_failed"
+              ],
+              "iot_simulated": false
+            },
+            {
+              "run_id": "run_20261203_154630_44eafb",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [],
+              "reason_codes": [
+                "visual_insufficient",
+                "human_answer_not_calibrated",
+                "pomdp_hazard_or_source_failed"
+              ],
+              "iot_simulated": false
+            },
+            {
+              "run_id": "run_20261203_155429_8c34e3",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [],
+              "reason_codes": [
+                "visual_insufficient",
+                "human_unavailable",
+                "pomdp_hazard_or_source_failed"
+              ],
+              "iot_simulated": false
+            }
+          ]
+        },
+        "fixed_glance": {
+          "observations": 3,
+          "levels": {
+            "L0_掠过": 0,
+            "L1_抵近": 0,
+            "L2_交叉": 0,
+            "L3_未确认": 3
+          },
+          "l0_count": 0,
+          "l1_count": 0,
+          "l2_count": 0,
+          "l3_count": 3,
+          "abnormal_clues_record_count": 0,
+          "abnormal_clues_by_code": {},
+          "reason_codes_by_code": {
+            "verification_disabled_by_strategy": 3,
+            "visual_insufficient": 3
+          },
+          "iot_simulated_count": 0,
+          "entries": [
+            {
+              "run_id": "run_20261203_154220_a40281",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [],
+              "reason_codes": [
+                "visual_insufficient",
+                "verification_disabled_by_strategy"
+              ],
+              "iot_simulated": false
+            },
+            {
+              "run_id": "run_20261203_155152_2b35f0",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [],
+              "reason_codes": [
+                "visual_insufficient",
+                "verification_disabled_by_strategy"
+              ],
+              "iot_simulated": false
+            },
+            {
+              "run_id": "run_20261203_155308_bb08eb",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [],
+              "reason_codes": [
+                "visual_insufficient",
+                "verification_disabled_by_strategy"
+              ],
+              "iot_simulated": false
+            }
+          ]
+        }
+      }
+    },
+    "T5": {
+      "total_observations": 6,
+      "levels": {
+        "L0_掠过": 0,
+        "L1_抵近": 2,
+        "L2_交叉": 0,
+        "L3_未确认": 4
+      },
+      "l0_count": 0,
+      "l1_count": 2,
+      "l2_count": 0,
+      "l3_count": 4,
+      "abnormal_clues_record_count": 1,
+      "abnormal_clues_by_code": {
+        "visual_abnormal_detected": 1
+      },
+      "reason_codes_by_code": {
+        "approach_unreachable": 1,
+        "pomdp_zero_voi_stop": 1,
+        "verification_disabled_by_strategy": 3,
+        "visual_abnormal_detected": 1,
+        "visual_insufficient": 4
+      },
+      "iot_simulated_count": 0,
+      "by_strategy": {
+        "belief_pomdp": {
+          "observations": 3,
+          "levels": {
+            "L0_掠过": 0,
+            "L1_抵近": 2,
+            "L2_交叉": 0,
+            "L3_未确认": 1
+          },
+          "l0_count": 0,
+          "l1_count": 2,
+          "l2_count": 0,
+          "l3_count": 1,
+          "abnormal_clues_record_count": 1,
+          "abnormal_clues_by_code": {
+            "visual_abnormal_detected": 1
+          },
+          "reason_codes_by_code": {
+            "approach_unreachable": 1,
+            "pomdp_zero_voi_stop": 1,
+            "visual_abnormal_detected": 1,
+            "visual_insufficient": 3
+          },
+          "iot_simulated_count": 0,
+          "entries": [
+            {
+              "run_id": "run_20261203_154318_cb6f25",
+              "level": "L1_抵近",
+              "confidence": 0.9871,
+              "abnormal_clues": [],
+              "reason_codes": [
+                "visual_insufficient"
+              ],
+              "iot_simulated": false
+            },
+            {
+              "run_id": "run_20261203_154630_44eafb",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [
+                "visual_abnormal_detected"
+              ],
+              "reason_codes": [
+                "visual_insufficient",
+                "approach_unreachable",
+                "pomdp_zero_voi_stop",
+                "visual_abnormal_detected"
+              ],
+              "iot_simulated": false
+            },
+            {
+              "run_id": "run_20261203_155429_8c34e3",
+              "level": "L1_抵近",
+              "confidence": 0.9534,
+              "abnormal_clues": [],
+              "reason_codes": [
+                "visual_insufficient"
+              ],
+              "iot_simulated": false
+            }
+          ]
+        },
+        "fixed_glance": {
+          "observations": 3,
+          "levels": {
+            "L0_掠过": 0,
+            "L1_抵近": 0,
+            "L2_交叉": 0,
+            "L3_未确认": 3
+          },
+          "l0_count": 0,
+          "l1_count": 0,
+          "l2_count": 0,
+          "l3_count": 3,
+          "abnormal_clues_record_count": 0,
+          "abnormal_clues_by_code": {},
+          "reason_codes_by_code": {
+            "verification_disabled_by_strategy": 3,
+            "visual_insufficient": 1
+          },
+          "iot_simulated_count": 0,
+          "entries": [
+            {
+              "run_id": "run_20261203_154220_a40281",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [],
+              "reason_codes": [
+                "visual_insufficient",
+                "verification_disabled_by_strategy"
+              ],
+              "iot_simulated": false
+            },
+            {
+              "run_id": "run_20261203_155152_2b35f0",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [],
+              "reason_codes": [
+                "verification_disabled_by_strategy"
+              ],
+              "iot_simulated": false
+            },
+            {
+              "run_id": "run_20261203_155308_bb08eb",
+              "level": "L3_未确认",
+              "confidence": 0.0,
+              "abnormal_clues": [],
+              "reason_codes": [
+                "verification_disabled_by_strategy"
+              ],
+              "iot_simulated": false
+            }
+          ]
+        }
+      }
+    }
+  },
+  "runs": [
+    {
+      "run_id": "run_20261203_154220_a40281",
+      "path": "results/runs/run_20261203_154220_a40281/report.json",
+      "strategy": "fixed_glance",
+      "status": "completed",
+      "duration_s": 38.076,
+      "total_items": 5,
+      "levels": {
+        "L0_掠过": 0,
+        "L1_抵近": 0,
+        "L2_交叉": 0,
+        "L3_未确认": 5
+      },
+      "l0_count": 0,
+      "l1_count": 0,
+      "l2_count": 0,
+      "l3_count": 5,
+      "abnormal_clues_record_count": 1,
+      "abnormal_clues_total": 1,
+      "abnormal_clues_by_code": {
+        "visual_abnormal_detected": 1
+      },
+      "reason_codes_by_code": {
+        "verification_disabled_by_strategy": 5,
+        "visual_abnormal_detected": 1,
+        "visual_insufficient": 5
+      },
+      "iot_simulated_count": 0,
+      "voice_inquiry_count": 0,
+      "stop_requested": false,
+      "stop_reason": null,
+      "error": null
+    },
+    {
+      "run_id": "run_20261203_154318_cb6f25",
+      "path": "results/runs/run_20261203_154318_cb6f25/report.json",
+      "strategy": "belief_pomdp",
+      "status": "completed",
+      "duration_s": 121.9,
+      "total_items": 5,
+      "levels": {
+        "L0_掠过": 0,
+        "L1_抵近": 1,
+        "L2_交叉": 0,
+        "L3_未确认": 4
+      },
+      "l0_count": 0,
+      "l1_count": 1,
+      "l2_count": 0,
+      "l3_count": 4,
+      "abnormal_clues_record_count": 2,
+      "abnormal_clues_total": 2,
+      "abnormal_clues_by_code": {
+        "visual_abnormal_detected": 2
+      },
+      "reason_codes_by_code": {
+        "human_answer_not_calibrated": 1,
+        "pomdp_hazard_or_source_failed": 1,
+        "pomdp_zero_voi_stop": 3,
+        "visual_abnormal_detected": 2,
+        "visual_insufficient": 5,
+        "zoom_insufficient": 1
+      },
+      "iot_simulated_count": 1,
+      "voice_inquiry_count": 1,
+      "stop_requested": false,
+      "stop_reason": null,
+      "error": null
+    },
+    {
+      "run_id": "run_20261203_154630_44eafb",
+      "path": "results/runs/run_20261203_154630_44eafb/report.json",
+      "strategy": "belief_pomdp",
+      "status": "completed",
+      "duration_s": 121.4,
+      "total_items": 5,
+      "levels": {
+        "L0_掠过": 0,
+        "L1_抵近": 0,
+        "L2_交叉": 0,
+        "L3_未确认": 5
+      },
+      "l0_count": 0,
+      "l1_count": 0,
+      "l2_count": 0,
+      "l3_count": 5,
+      "abnormal_clues_record_count": 3,
+      "abnormal_clues_total": 3,
+      "abnormal_clues_by_code": {
+        "visual_abnormal_detected": 3
+      },
+      "reason_codes_by_code": {
+        "approach_unreachable": 1,
+        "human_answer_not_calibrated": 1,
+        "pomdp_hazard_or_source_failed": 2,
+        "pomdp_zero_voi_stop": 3,
+        "visual_abnormal_detected": 3,
+        "visual_insufficient": 5,
+        "zoom_insufficient": 2
+      },
+      "iot_simulated_count": 1,
+      "voice_inquiry_count": 1,
+      "stop_requested": false,
+      "stop_reason": null,
+      "error": null
+    },
+    {
+      "run_id": "run_20261203_155152_2b35f0",
+      "path": "results/runs/run_20261203_155152_2b35f0/report.json",
+      "strategy": "fixed_glance",
+      "status": "completed",
+      "duration_s": 38.244,
+      "total_items": 5,
+      "levels": {
+        "L0_掠过": 1,
+        "L1_抵近": 0,
+        "L2_交叉": 0,
+        "L3_未确认": 4
+      },
+      "l0_count": 1,
+      "l1_count": 0,
+      "l2_count": 0,
+      "l3_count": 4,
+      "abnormal_clues_record_count": 0,
+      "abnormal_clues_total": 0,
+      "abnormal_clues_by_code": {},
+      "reason_codes_by_code": {
+        "verification_disabled_by_strategy": 4,
+        "visual_insufficient": 3
+      },
+      "iot_simulated_count": 0,
+      "voice_inquiry_count": 0,
+      "stop_requested": false,
+      "stop_reason": null,
+      "error": null
+    },
+    {
+      "run_id": "run_20261203_155308_bb08eb",
+      "path": "results/runs/run_20261203_155308_bb08eb/report.json",
+      "strategy": "fixed_glance",
+      "status": "completed",
+      "duration_s": 37.51,
+      "total_items": 5,
+      "levels": {
+        "L0_掠过": 0,
+        "L1_抵近": 0,
+        "L2_交叉": 0,
+        "L3_未确认": 5
+      },
+      "l0_count": 0,
+      "l1_count": 0,
+      "l2_count": 0,
+      "l3_count": 5,
+      "abnormal_clues_record_count": 1,
+      "abnormal_clues_total": 1,
+      "abnormal_clues_by_code": {
+        "visual_abnormal_detected": 1
+      },
+      "reason_codes_by_code": {
+        "verification_disabled_by_strategy": 5,
+        "visual_abnormal_detected": 1,
+        "visual_insufficient": 4
+      },
+      "iot_simulated_count": 0,
+      "voice_inquiry_count": 0,
+      "stop_requested": false,
+      "stop_reason": null,
+      "error": null
+    },
+    {
+      "run_id": "run_20261203_155429_8c34e3",
+      "path": "results/runs/run_20261203_155429_8c34e3/report.json",
+      "strategy": "belief_pomdp",
+      "status": "completed",
+      "duration_s": 116.614,
+      "total_items": 5,
+      "levels": {
+        "L0_掠过": 0,
+        "L1_抵近": 1,
+        "L2_交叉": 0,
+        "L3_未确认": 4
+      },
+      "l0_count": 0,
+      "l1_count": 1,
+      "l2_count": 0,
+      "l3_count": 4,
+      "abnormal_clues_record_count": 2,
+      "abnormal_clues_total": 2,
+      "abnormal_clues_by_code": {
+        "visual_abnormal_detected": 2
+      },
+      "reason_codes_by_code": {
+        "human_unavailable": 1,
+        "pomdp_hazard_or_source_failed": 2,
+        "pomdp_zero_voi_stop": 2,
+        "visual_abnormal_detected": 2,
+        "visual_insufficient": 5,
+        "zoom_insufficient": 1
+      },
+      "iot_simulated_count": 1,
+      "voice_inquiry_count": 1,
+      "stop_requested": false,
+      "stop_reason": null,
+      "error": null
+    }
+  ]
+}

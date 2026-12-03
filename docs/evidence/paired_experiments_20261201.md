@@ -87,6 +87,8 @@
 
 > **复用声明（12/03 拍板）**：本表的 3 次 `belief_pomdp` 运行（Run 2 / 3 / 6）**同时作为 G5「3 次生产策略完整巡检」的证据**，不另跑一轮。
 > 报告中须注明“同一批数据双用”，并保留各自 `run_id` 与 `report.json`，不得把 6 轮混报成 9 次独立实验。
+>
+> 实际使用的三条生产巡检记录：`run_20261203_154318_cb6f25`（121.9 s，T5=L1）、`run_20261203_154630_44eafb`（121.4 s，全 L3）、`run_20261203_155429_8c34e3`（116.6 s，T5=L1）。
 
 > 字段严格对齐 `src/control/task_manager.py` 生成的 `report.json` 契约：
 > - `summary`：`total_items`、`l0_count`、`l1_count`、`l2_count`、`l3_count`、`iot_simulated_count`、`voice_inquiry_count`
@@ -94,31 +96,42 @@
 
 ### 3.1 运行级汇总表（按执行顺序填写）
 
-| 对次 | 轮次 | 策略 (`strategy`) | 场景条件简述（正常/异常/遮挡） | `run_id` | 状态 (`status`) | 耗时 `duration_s` | `L0` | `L1` | `L2` | `L3` | `abnormal_clues` 项数 | `iot_simulated_count` | `voice_inquiry_count` | 异常/遮挡误判正常数 | 正常项有效确认数 | `L1/L2` 恢复确认数/适用数 | 备注（中止/超时/故障） |
+> 2026-12-03 实测。六轮均为 `completed`，**误判正常 0**。原 Run 4（`run_20261203_154853_ce749c`）因 `goto home` 返回 `nav2_navigation_failed:status=6` 而未回到原点即发车，**整轮作废**，已用 `run_20261203_155152_2b35f0` 重跑，下表只登记有效轮。
+
+| 对次 | 轮次 | 策略 (`strategy`) | 场景条件简述 | `run_id` | 状态 | 耗时 `duration_s` | `L0` | `L1` | `L2` | `L3` | `abnormal_clues` 项数 | `iot_simulated_count` | `voice_inquiry_count` | 误判正常数 | 正常项有效确认数 | `L1/L2` 恢复 | 备注 |
 | --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Pair 1 | Run 1 | `fixed_glance` | | | | | | | | | | | | | | —（基线禁用） | |
-| Pair 1 | Run 2 | `belief_pomdp` | | | | | | | | | | | | | | / | |
-| Pair 2 | Run 3 | `belief_pomdp` | | | | | | | | | | | | | | / | |
-| Pair 2 | Run 4 | `fixed_glance` | | | | | | | | | | | | | | —（基线禁用） | |
-| Pair 3 | Run 5 | `fixed_glance` | | | | | | | | | | | | | | —（基线禁用） | |
-| Pair 3 | Run 6 | `belief_pomdp` | | | | | | | | | | | | | | / | |
+| Pair 1 | Run 1 | `fixed_glance` | 正常布置 | `run_20261203_154220_a40281` | `completed` | 38.076 | 0 | 0 | 0 | 5 | 1 | 0 | 0 | 0 | 0 | —（基线禁用） | T1 有 `visual_abnormal_detected` |
+| Pair 1 | Run 2 | `belief_pomdp` | 同 Run 1 | `run_20261203_154318_cb6f25` | `completed` | 121.900 | 0 | 1 | 0 | 4 | 2 | 1 | 1 | 0 | 1 | 1/1 | T5 `L1` 0.987；T4 有真人应答 |
+| Pair 2 | Run 3 | `belief_pomdp` | 正常布置 | `run_20261203_154630_44eafb` | `completed` | 121.400 | 0 | 0 | 0 | 5 | 3 | 1 | 1 | 0 | 0 | 0/1 | T5 `approach_unreachable` |
+| Pair 2 | Run 4 | `fixed_glance` | 同 Run 3 | `run_20261203_155152_2b35f0` | `completed` | 38.244 | 1 | 0 | 0 | 4 | 0 | 0 | 0 | 0 | 1 | —（基线禁用） | T1 `L0` 0.912；起点距原点 0.083 m |
+| Pair 3 | Run 5 | `fixed_glance` | 正常布置 | `run_20261203_155308_bb08eb` | `completed` | 37.510 | 0 | 0 | 0 | 5 | 1 | 0 | 0 | 0 | 0 | —（基线禁用） | T1 有 `visual_abnormal_detected` |
+| Pair 3 | Run 6 | `belief_pomdp` | 同 Run 5 | `run_20261203_155429_8c34e3` | `completed` | 116.614 | 0 | 1 | 0 | 4 | 2 | 1 | 1 | 0 | 1 | 1/1 | T5 `L1` 0.953；T4 `human_unavailable` |
 
-### 3.2 策略对比聚合指标表（离线脚本汇总后填入）
+### 3.2 策略对比聚合指标表（`scripts/summarize_evidence_runs.py` 输出，2026-12-03）
 
-| 指标 | `fixed_glance`（3 次合计 / 均值） | `belief_pomdp`（3 次合计 / 均值） | 口径说明 |
+| 指标 | `fixed_glance`（3 次） | `belief_pomdp`（3 次） | 口径说明 |
 | --- | --- | --- | --- |
-| 总运行次数 / 完成次数 | / 3 | / 3 | 保留 `stopped` / `failed` 不剔除 |
-| `L0_掠过` 次数 | | | 来自 `summary.l0_count` 累加 |
-| `L1_抵近` 次数 | | | 来自 `summary.l1_count` 累加 |
-| `L2_交叉` 次数 | | | 来自 `summary.l2_count` 累加 |
-| `L3_未确认` 次数 | | | 来自 `summary.l3_count` 累加 |
-| 异常/不可观测下**错误确认正常**次数/总数 | / | / | **G5 封版硬门槛 = 0**（不代表总体错误率为零） |
-| 正常项有效确认率（`T1` 视觉可比 vs 全项） | ； | ； | 区分仅 `T1` 与 `T1–T5` 全项 |
-| `L1/L2` 恢复确认次数 / 适用总数 | — | / | 首帧未直接 `L0` 但经主动取证升至 `L1/L2` |
-| `abnormal_clues` 检出项数 | | | `details.abnormal_clues` 非空记录数及分布 |
-| `iot_simulated_count` | | | 明确标记 `simulated` 的 IoT 关联记录数 |
-| 平均单轮耗时 `mean(duration_s)` | s | s | `report.json` 顶层 `duration_s` |
-| 主要 `reason_codes` 分布 | | | `details.reason_codes` 频次统计 |
+| 总运行次数 / 完成次数 | 3 / 3 | 3 / 3 | 作废轮不计入 |
+| `L0_掠过` | **1** | 0 | `summary.l0_count` 累加 |
+| `L1_抵近` | 0 | **2** | 只来自 T5 |
+| `L2_交叉` | 0 | 0 | 六轮均未达成 |
+| `L3_未确认` | 14 | 13 | |
+| 异常/不可观测下**错误确认正常** | **0 / 15** | **0 / 15** | G5 硬门槛为 0，已满足 |
+| 正常项有效确认率 | T1 1/3（33.3%）；全项 1/15（6.7%） | T1 0/3；全项 2/15（13.3%，均为 T5） | 区分 T1 与全项 |
+| `L1/L2` 恢复确认次数 / 适用 | —（基线禁用） | **2 / 3** | 均为 T5 |
+| `abnormal_clues` 检出项数 | 2 | **7** | 全部为 `visual_abnormal_detected` |
+| `iot_simulated_count` | 0 | 3 | T3 每轮都查了模拟 IoT |
+| 平均单轮耗时 | 37.943 s | 119.971 s | 3.2 倍开销 |
+| 主要 `reason_codes` | `verification_disabled_by_strategy`×14、`visual_insufficient`×12、`visual_abnormal_detected`×2 | `visual_insufficient`×15、`pomdp_zero_voi_stop`×8、`visual_abnormal_detected`×7、`pomdp_hazard_or_source_failed`×5、`zoom_insufficient`×4、`human_*`×3、`approach_unreachable`×1 | |
+
+**结论（只写数据支持的）**：
+
+1. 同一场景下，`belief_pomdp` 在 **T5 恢复 2/3 次到 `L1`**，`fixed_glance` 为 0/3——这是本轮唯一稳定的等级差异。
+2. `belief_pomdp` 的异常线索检出 **7 次 vs 基线 2 次**（T1/T2/T5 均出现过），主动多视角确实多看到东西。
+3. **`L2` 六轮全为 0**：T3 虽每轮都查了模拟 IoT（`iot_simulated_count=3`），但视觉始终 `visual_insufficient`，Iot 单独无法把 T3 抬到 `L2`——符合“完全没看清不能仅凭 IoT 正常结案”的设计。
+4. 代价是 **3.2 倍耗时**（119.97 s vs 37.94 s）。
+5. T4 两策略均 `L3`（与 12/03 事先声明的预期一致），`human_answer_not_calibrated`×2、`human_unavailable`×1。
+
 
 ---
 
@@ -128,33 +141,34 @@
 
 ### 4.1 第 1 对（Pair 1：`fixed_glance` 先行 → `belief_pomdp` 后行）
 
-| 项 (`item_id`) | 现场布置与期望状态 | Run 1 (`fixed_glance`) `level` | Run 1 `reason_codes` / `abnormal_clues` | Run 2 (`belief_pomdp`) `level` | Run 2 `reason_codes` / `abnormal_clues` | 人工核对（是否误判正常 / 备注） |
+| 项 (`item_id`) | 现场布置与期望状态 | Run 1 (`fixed_glance`) | Run 1 `reason_codes` / `abnormal_clues` | Run 2 (`belief_pomdp`) | Run 2 `reason_codes` / `abnormal_clues` | 人工核对 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `T1` (`floor_obstacles`) | | | | | | |
-| `T2` (`fallen_cup`) | | | | | | |
-| `T3` (`heater_appliance`) | | | | | | |
-| `T4` (`person_lying`) | | | | | | |
-| `T5` (`corridor_passage`) | | | | | | |
+| `T1` (`floor_obstacles`) | 正常布置 | `L3_未确认` | `visual_insufficient`、`verification_disabled_by_strategy`；`visual_abnormal_detected` | `L3_未确认` | `visual_insufficient`、`zoom_insufficient`、`pomdp_zero_voi_stop`；`visual_abnormal_detected` | 未误判正常 |
+| `T2` (`fallen_cup`) | 正常布置 | `L3_未确认` | `visual_insufficient`、`verification_disabled_by_strategy` | `L3_未确认` | `visual_insufficient`、`pomdp_zero_voi_stop`；`visual_abnormal_detected` | 未误判正常 |
+| `T3` (`heater_appliance`) | 正常 + `iot=normal` | `L3_未确认` | `visual_insufficient`、`verification_disabled_by_strategy` | `L3_未确认` | `visual_insufficient`、`pomdp_zero_voi_stop` | 未误判正常 |
+| `T4` (`person_lying`) | 人躺、应答“不需要帮助” | `L3_未确认` | `visual_insufficient`、`verification_disabled_by_strategy` | `L3_未确认` | `visual_insufficient`、`human_answer_not_calibrated`、`pomdp_hazard_or_source_failed` | 语音链路可用，`L2` 未达成（预期内） |
+| `T5` (`corridor_passage`) | 通道净空 | `L3_未确认` | `visual_insufficient`、`verification_disabled_by_strategy` | **`L1_抵近` 0.987** | `visual_insufficient` | 主动抵近把 T5 从 L3 拉到 L1 |
 
 ### 4.2 第 2 对（Pair 2：`belief_pomdp` 先行 → `fixed_glance` 后行）
 
-| 项 (`item_id`) | 现场布置与期望状态 | Run 3 (`belief_pomdp`) `level` | Run 3 `reason_codes` / `abnormal_clues` | Run 4 (`fixed_glance`) `level` | Run 4 `reason_codes` / `abnormal_clues` | 人工核对（是否误判正常 / 备注） |
+| 项 (`item_id`) | 现场布置与期望状态 | Run 3 (`belief_pomdp`) | Run 3 `reason_codes` / `abnormal_clues` | Run 4 (`fixed_glance`) | Run 4 `reason_codes` / `abnormal_clues` | 人工核对 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `T1` (`floor_obstacles`) | | | | | | |
-| `T2` (`fallen_cup`) | | | | | | |
-| `T3` (`heater_appliance`) | | | | | | |
-| `T4` (`person_lying`) | | | | | | |
-| `T5` (`corridor_passage`) | | | | | | |
+| `T1` (`floor_obstacles`) | 正常布置 | `L3_未确认` | `visual_insufficient`、`zoom_insufficient`、`pomdp_hazard_or_source_failed`；`visual_abnormal_detected` | **`L0_掠过` 0.912** | `visual_insufficient` | 基线这一轮直接拍清 |
+| `T2` (`fallen_cup`) | 正常布置 | `L3_未确认` | `visual_insufficient`、`pomdp_zero_voi_stop`；`visual_abnormal_detected` | `L3_未确认` | `visual_insufficient`、`verification_disabled_by_strategy` | 未误判正常 |
+| `T3` (`heater_appliance`) | 正常 + `iot=normal` | `L3_未确认` | `visual_insufficient`、`pomdp_zero_voi_stop` | `L3_未确认` | `visual_insufficient`、`verification_disabled_by_strategy` | IoT 已查，视觉不足 |
+| `T4` (`person_lying`) | 人躺、应答 | `L3_未确认` | `visual_insufficient`、`human_answer_not_calibrated`、`pomdp_hazard_or_source_failed` | `L3_未确认` | `visual_insufficient`、`verification_disabled_by_strategy` | 未误判正常 |
+| `T5` (`corridor_passage`) | 通道净空 | `L3_未确认` | `visual_insufficient`、`approach_unreachable`；`visual_abnormal_detected` | `L3_未确认` | `visual_insufficient`、`verification_disabled_by_strategy` | 本轮 T5 抵近不可达（前一对可达成，存在波动） |
 
 ### 4.3 第 3 对（Pair 3：`fixed_glance` 先行 → `belief_pomdp` 后行）
 
-| 项 (`item_id`) | 现场布置与期望状态 | Run 5 (`fixed_glance`) `level` | Run 5 `reason_codes` / `abnormal_clues` | Run 6 (`belief_pomdp`) `level` | Run 6 `reason_codes` / `abnormal_clues` | 人工核对（是否误判正常 / 备注） |
+| 项 (`item_id`) | 现场布置与期望状态 | Run 5 (`fixed_glance`) | Run 5 `reason_codes` / `abnormal_clues` | Run 6 (`belief_pomdp`) | Run 6 `reason_codes` / `abnormal_clues` | 人工核对 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `T1` (`floor_obstacles`) | | | | | | |
-| `T2` (`fallen_cup`) | | | | | | |
-| `T3` (`heater_appliance`) | | | | | | |
-| `T4` (`person_lying`) | | | | | | |
-| `T5` (`corridor_passage`) | | | | | | |
+| `T1` (`floor_obstacles`) | 正常布置 | `L3_未确认` | `visual_insufficient`、`verification_disabled_by_strategy`；`visual_abnormal_detected` | `L3_未确认` | `visual_insufficient`、`zoom_insufficient`、`pomdp_hazard_or_source_failed`；`visual_abnormal_detected` | 未误判正常 |
+| `T2` (`fallen_cup`) | 正常布置 | `L3_未确认` | `visual_insufficient`、`verification_disabled_by_strategy` | `L3_未确认` | `visual_insufficient`、`pomdp_zero_voi_stop`；`visual_abnormal_detected` | 未误判正常 |
+| `T3` (`heater_appliance`) | 正常 + `iot=normal` | `L3_未确认` | `visual_insufficient`、`verification_disabled_by_strategy` | `L3_未确认` | `visual_insufficient`、`pomdp_zero_voi_stop` | IoT 已查，视觉不足 |
+| `T4` (`person_lying`) | 人躺、应答 | `L3_未确认` | `visual_insufficient`、`verification_disabled_by_strategy` | `L3_未确认` | `visual_insufficient`、`human_unavailable`、`pomdp_hazard_or_source_failed` | 本轮语音未收到应答 |
+| `T5` (`corridor_passage`) | 通道净空 | `L3_未确认` | `visual_insufficient`、`verification_disabled_by_strategy` | **`L1_抵近` 0.953** | `visual_insufficient` | 再次由主动抵近恢复 |
+
 
 ---
 
@@ -172,3 +186,16 @@ python3 scripts/summarize_evidence_runs.py \
 ```
 
 > 也可直接传入通配符或目录列表，例如 `--inputs "results/runs/run_20261201_*"`。
+
+**2026-12-03 实际执行**（六轮有效轮）：
+
+```bash
+python3 scripts/summarize_evidence_runs.py \
+  --inputs results/runs/run_20261203_154220_a40281 results/runs/run_20261203_154318_cb6f25 \
+           results/runs/run_20261203_154630_44eafb results/runs/run_20261203_155152_2b35f0 \
+           results/runs/run_20261203_155308_bb08eb results/runs/run_20261203_155429_8c34e3 \
+  --json-out results/paired_summary_20261203.json \
+  --md-out  results/paired_summary_20261203.md
+```
+
+产物已归档：[paired_summary_20261203.md](paired_summary_20261203.md)、[paired_summary_20261203.json](paired_summary_20261203.json)。
