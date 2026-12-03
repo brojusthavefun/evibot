@@ -1,0 +1,574 @@
+diff --git a/src/control/http_server.py b/src/control/http_server.py
+index 9e1aa67..9e7bedb 100644
+--- a/src/control/http_server.py
++++ b/src/control/http_server.py
+@@ -19,8 +19,6 @@ from .task_manager import TaskController
+ STATIC_DIR = Path(__file__).resolve().parent / "static"
+ STATIC_FILES: Dict[str, Tuple[str, str]] = {
+     "/static/user.html": ("user.html", "text/html; charset=utf-8"),
+-    "/static/screen.html": ("screen.html", "text/html; charset=utf-8"),
+-    "/static/index.html": ("index.html", "text/html; charset=utf-8"),
+     "/static/styles.css": ("styles.css", "text/css; charset=utf-8"),
+     "/static/app.js": ("app.js", "application/javascript; charset=utf-8"),
+ }
+@@ -131,12 +129,9 @@ def build_control_handler(
+             parsed = urlparse(self.path)
+             path = parsed.path
+ 
+-            if path in ("/", "/ui"):
+-                if ui_html_provider is not None:
+-                    page = ui_html_provider()
+-                else:
+-                    user_file = STATIC_DIR / "user.html"
+-                    page = user_file.read_text(encoding="utf-8") if user_file.is_file() else DEFAULT_MINIMAL_HTML
++            if path == "/":
++                user_file = STATIC_DIR / "user.html"
++                page = user_file.read_text(encoding="utf-8") if user_file.is_file() else DEFAULT_MINIMAL_HTML
+                 self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", page.encode("utf-8"))
+                 return
+ 
+@@ -172,6 +167,11 @@ def build_control_handler(
+                 self._send_json(HTTPStatus.OK, controller.get_status())
+                 return
+ 
++            if path == "/demo":
++                page = (Path(__file__).resolve().parent / "static" / "demo.html").read_bytes()
++                self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", page)
++                return
++
+             if path == "/screen":
+                 page = (Path(__file__).resolve().parent / "static" / "screen.html").read_bytes()
+                 self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", page)
+@@ -428,6 +428,15 @@ def build_control_handler(
+                 self._send_json(res.http_status, res.payload)
+                 return
+ 
++            if path == "/api/demo/help":
++                import time as _t
++                record = {"event_id": "demo-%d" % int(_t.time()),
++                          "item_id": "demo", "transcript": "演示：有人需要帮助",
++                          "help_state": "needs_help"}
++                res = controller.accept_voice_alert(record)
++                self._send_json(HTTPStatus.OK if res.ok else res.http_status, res.payload)
++                return
++
+             if path == "/api/demo/reverse":
+                 res = controller.demo_reverse(float((body or {}).get("seconds", 5.0)))
+                 self._send_json(HTTPStatus.OK if res.get("ok") else HTTPStatus.CONFLICT, res)
+@@ -440,6 +449,21 @@ def build_control_handler(
+                 self._send_json(HTTPStatus.OK, {"ok": True, "message": "已退出大屏，回到桌面"})
+                 return
+ 
++            if path == "/api/say":
++                name = str((body or {}).get("name") or "")
++                site = {}
++                try:
++                    site = (controller.get_site() or {}).get("site") or {}
++                except Exception:  # noqa: BLE001
++                    site = {}
++                if str(self.client_address[0]) not in ("127.0.0.1", "::1") and not site.get("demo_mode"):
++                    self._send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": "local_only"})
++                    return
++                ok = controller._say(name)
++                self._send_json(HTTPStatus.OK if ok else HTTPStatus.NOT_FOUND,
++                                {"ok": ok, "name": name})
++                return
++
+             if path == "/api/beep/stop":
+                 controller._stop_all_beeps()
+                 self._send_json(HTTPStatus.OK, {"ok": True})
+diff --git a/src/control/static/screen.html b/src/control/static/screen.html
+index 1c638da..6e36f45 100644
+--- a/src/control/static/screen.html
++++ b/src/control/static/screen.html
+@@ -87,6 +87,17 @@
+   <button id="resume" class="corner">点击复位，继续待机</button>
+ 
+ <script>
++function battPct(v){
++  const C = [[25.2,100],[24.6,90],[24.0,75],[23.4,55],[22.8,35],[22.2,20],[21.0,10],[18.0,0]];
++  if (typeof v !== "number") return null;
++  if (v >= C[0][0]) return 100;
++  for (let i = 0; i < C.length - 1; i++) {
++    const a = C[i], b = C[i + 1];
++    if (v <= a[0] && v >= b[0]) return Math.round(b[1] + (v - b[0]) * (a[1] - b[1]) / (a[0] - b[0]));
++  }
++  return 0;
++}
++
+ const $ = id => document.getElementById(id);
+ const NAMES = { T1: "过道", T2: "餐桌旁", T3: "墙角", T4: "桌边", T5: "门口" };
+ let stopped = false;
+@@ -132,7 +143,10 @@ function paint(st){
+   const parts = [];
+   if (cur) parts.push("当前 <b>" + (names[cur] || cur) + "</b>");
+   if (total) parts.push("进度 <b>" + done + "/" + total + "</b>");
+-  if (typeof v === "number") parts.push("电量 <b>" + v.toFixed(1) + " V</b>");
++  if (typeof v === "number") {
++    const pct = battPct(v);
++    parts.push("电池 <b>" + (pct === null ? "--" : pct + "%") + "</b> · " + v.toFixed(1) + " V");
++  }
+   if (ann && !ann.suppressed) parts.push(ann.text);
+   $("detail").innerHTML = parts.join(" · ");
+ }
+diff --git a/src/control/static/user.html b/src/control/static/user.html
+index 25f5cd6..e646513 100644
+--- a/src/control/static/user.html
++++ b/src/control/static/user.html
+@@ -178,7 +178,8 @@
+     <h1 id="app-title">巡检</h1>
+     <span class="sub">Evibot</span>
+     <span id="host-info" class="sub" style="margin-left:6px;"></span>
+-    <a id="demo-toggle" href="#" style="margin-left:auto;">演示模式</a>
++    <a id="demo-hub" href="/demo" target="_blank" style="margin-left:auto;font-weight:600;">功能演示</a>
++    <a id="demo-toggle" href="#" style="margin-left:10px;">演示模式</a>
+     <a id="debug-link" href="/debug" style="margin-left:8px;">调试</a>
+   </header>
+ 
+@@ -854,7 +855,13 @@ function render(st){
+   const battEl = $("battery"), fill = $("batt-fill"), icon = $("batt-icon");
+   if(st.battery && typeof st.battery.voltage_v === "number"){
+     const v = st.battery.voltage_v;
+-    const pct = Math.max(0, Math.min(100, Math.round((v - 21.5) / (25.2 - 21.5) * 100)));
++    const pct = (function(vv){
++      const C = [[25.2,100],[24.6,90],[24.0,75],[23.4,55],[22.8,35],[22.2,20],[21.0,10],[18.0,0]];
++      if (vv >= C[0][0]) return 100;
++      for (let i=0;i<C.length-1;i++){const a=C[i],b=C[i+1];
++        if (vv<=a[0]&&vv>=b[0]) return Math.round(b[1]+(vv-b[0])*(a[1]-b[1])/(a[0]-b[0]));}
++      return 0;
++    })(v);
+     fill.style.width = pct + "%";
+     icon.className = "batt-icon" + (pct < 20 ? " crit" : pct < 40 ? " low" : "");
+     battEl.textContent = battPct(v) + " · " + v.toFixed(1) + " V";
+@@ -993,7 +1000,8 @@ function render(st){
+     headline = "已暂停，可接着跑";
+     hint = "已完成 " + paused.completed + "/" + paused.total + "，剩 " + paused.remaining.join("、") + "，点「继续」接着跑";
+   }
+-  const lowBatt = !!(st.battery && st.battery.voltage_v < 23.0);
++  const warnV = (st.power_guard && st.power_guard.warn_v) || 23.4;
++  const lowBatt = !!(st.battery && typeof st.battery.voltage_v === "number" && st.battery.voltage_v < warnV);
+   const btn = $("btn-start");
+   btn.disabled = busy || st.state==="running" || lowBatt;
+   btn.title = lowBatt ? "电量偏低（<23.0 V），先充电再巡检" : "";
+diff --git a/src/control/task_manager.py b/src/control/task_manager.py
+index c49beea..9173ee2 100644
+--- a/src/control/task_manager.py
++++ b/src/control/task_manager.py
+@@ -195,16 +195,8 @@ class TaskController:
+         threading.Thread(target=self._guard_loop, name="power-guard", daemon=True).start()
+         threading.Thread(target=self._help_watch_loop, name="help-watch", daemon=True).start()
+ 
+-    def _results_root(self) -> Path:
+-        out_dir = self.base_config.output_dir
+-        if not out_dir.is_absolute():
+-            out_dir = self.base_config.workspace_root / out_dir
+-        if out_dir.name == "runs":
+-            return out_dir.parent
+-        return self.base_config.workspace_root / "results"
+-
+     def _voice_alert_root(self) -> Path:
+-        return self._results_root() / "voice-alerts"
++        return self.base_config.workspace_root / "results" / "voice-alerts"
+ 
+     @staticmethod
+     def _voice_alert_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
+@@ -406,7 +398,9 @@ class TaskController:
+                 return ControlActionResult(False, 503, {"ok": False, "error": "voice_alert_storage_unconfirmed"})
+ 
+     def _auto_return_home(self) -> bool:
+-        """巡检正常结束后自动回到窝点；未设置窝点则什么都不做。"""
++        """巡检结束后回窝：默认关闭。"""
++        if not (self._site or {}).get("auto_return_home"):
++            return False
+         home = self.get_home_pose().get("home")
+         if not home:
+             return False
+@@ -438,8 +432,6 @@ class TaskController:
+         clear_hits = 0
+         try:
+             for _ in range(120):
+-                if self._stop_latched or self.claw.is_stop_requested():
+-                    break
+                 now = self.claw.transport.get_latest_pose()
+                 if now is None:
+                     break
+@@ -479,7 +471,7 @@ class TaskController:
+             start = self.claw.transport.get_latest_pose()
+             try:
+                 deadline = time.time() + seconds
+-                while time.time() < deadline and not self._stop_latched and not self.claw.is_stop_requested():
++                while time.time() < deadline:
+                     self.claw.transport.publish_cmd_vel(-0.06, 0.0)
+                     time.sleep(0.1)
+             finally:
+@@ -497,43 +489,58 @@ class TaskController:
+         threading.Thread(target=worker, name="demo-reverse", daemon=True).start()
+         return {"ok": True, "seconds": seconds}
+ 
++    def _reverse_into_home(self, distance: float = 0.60) -> bool:
++        """直线倒车入位：只倒固定短距，带侧向净空与超时保护。"""
++        import math
++        scan = self.claw.transport.get_latest_scan_sectors() or {}
++        for side in ("left_min_m", "right_min_m"):
++            value = scan.get(side)
++            if isinstance(value, (int, float)) and value < 0.18:
++                return False
++        start = self.claw.transport.get_latest_pose()
++        if start is None:
++            return False
++        self._announce("倒车请注意", "high", kind="reverse")
++        self._say("reverse")
++        self._reversing = True
++        beep_stop = self._beep_loop(0.45, max_seconds=distance / 0.05 + 4)
++        try:
++            deadline = time.time() + distance / 0.05 + 3.0
++            while time.time() < deadline:
++                now = self.claw.transport.get_latest_pose()
++                if now is None:
++                    break
++                if math.hypot(now.x - start.x, now.y - start.y) >= distance:
++                    break
++                scan = self.claw.transport.get_latest_scan_sectors() or {}
++                left, right = scan.get("left_min_m"), scan.get("right_min_m")
++                if isinstance(left, (int, float)) and left < 0.15:
++                    break
++                if isinstance(right, (int, float)) and right < 0.15:
++                    break
++                self.claw.transport.publish_cmd_vel(-0.05, 0.0)
++                time.sleep(0.1)
++        finally:
++            self._reversing = False
++            beep_stop.set()
++            self.claw.transport.publish_cmd_vel(0.0, 0.0)
++        end = self.claw.transport.get_latest_pose()
++        moved = math.hypot(end.x - start.x, end.y - start.y) if end else 0.0
++        self._manual_nav.update({"backed_off": True, "reverse_moved_m": round(moved, 2)})
++        return moved >= distance * 0.6
++
+     def goto_home(self) -> Dict[str, Any]:
+-        """回到窝点：到位后校正朝向，并做净空自检（贴墙则后退）。"""
++        """回窝：导航到窝点位姿（不做前置点、不做倒车）。"""
+         home = self.get_home_pose().get("home")
+         if not home:
+             return {"ok": False, "error": "home_not_set"}
+         goal = Pose2D(float(home["x"]), float(home["y"]), float(home["theta"]))
+-        # 先看净空：贴障碍时先自己倒车，避免交给 Nav2 做高速恢复
+-        front0 = (self.claw.transport.get_latest_scan_sectors() or {}).get("front_min_m")
+-        if isinstance(front0, (int, float)) and front0 < 0.55:
+-            self._reverse_out(0.60, 0.80)
+         res = self._goto_pose(goal, "home", "窝点", blocking=True)
+-        if not res.get("ok"):
+-            return res
+-
+-        import math
+-        for _ in range(2):
+-            pose = self.claw.current_pose
+-            if pose is None:
+-                break
+-            err = (float(home["theta"]) - float(pose.theta) + math.pi) % (2 * math.pi) - math.pi
+-            if abs(err) < 0.30:
+-                break
+-            self.claw.move_to(goal, NavigationMode.CAREFUL)
+-
+-        scan = self.claw.transport.get_latest_scan_sectors() or {}
+-        front = scan.get("front_min_m")
+-        blocked_by_safety = bool(str(res.get("error") or "").startswith(("lidar_", "depth_")))
+-        backed = False
+-        if blocked_by_safety:
+-            self._manual_nav.update({"note": "home_unreachable_safety_margin",
+-                                     "front_blocked_at_m": front})
+-        if isinstance(front, (int, float)) and front < 0.55:
+-            backed = self._reverse_out(0.60, 0.80)
+-            front = (self.claw.transport.get_latest_scan_sectors() or {}).get("front_min_m")
+-        self._manual_nav.update({"aligned": True, "front_after_m": front, "backed_off": backed})
+-        if self._manual_nav.get("reached") or backed:
++        front = (self.claw.transport.get_latest_scan_sectors() or {}).get("front_min_m")
++        self._manual_nav.update({"aligned": False, "front_after_m": front, "backed_off": False})
++        if self._manual_nav.get("reached"):
+             self._announce("已回到窝点", "mid", kind="home")
++            self._say("home")
+         return res
+ 
+     def _goto_pose(self, goal: Pose2D, item_id: str, name: str, *, blocking: bool = False) -> Dict[str, Any]:
+@@ -600,7 +607,7 @@ class TaskController:
+                      "不舒服", "难受", "疼", "动不了", "叫救护车", "头晕")
+ 
+     def _help_seen_path(self) -> Path:
+-        return self._results_root() / ".help_seen.json"
++        return self.base_config.workspace_root / "results" / ".help_seen.json"
+ 
+     def _load_help_seen(self) -> set:
+         try:
+@@ -619,7 +626,7 @@ class TaskController:
+     def _help_watch_loop(self) -> None:
+         """扫描语音会话记录，识别到求助就写网页告警（只在本地判断，不调用外部服务）。"""
+         seen = self._load_help_seen()
+-        root = self._results_root() / "audio-day1"
++        root = self.base_config.workspace_root / "results" / "audio-day1"
+         while True:
+             time.sleep(3.0)
+             try:
+@@ -652,10 +659,10 @@ class TaskController:
+             except Exception:  # noqa: BLE001
+                 pass
+ 
+-    # ---------------------------------------------------------- 提示音
++    # ---------------------------------------------------------- 提示音    # ---------------------------------------------------------- 提示音
+ 
+     def _beep_path(self) -> Path:
+-        return self._results_root() / "beep.wav"
++        return self.base_config.workspace_root / "results" / "beep.wav"
+ 
+     def _ensure_beep(self) -> Optional[Path]:
+         """生成 880 Hz / 150 ms 提示音（不依赖外部文件）。"""
+@@ -696,6 +703,22 @@ class TaskController:
+             ev.set()
+         self._beep_stops = []
+ 
++    def _say(self, name: str) -> bool:
++        """播放预生成的语音提示（edge-tts 预录，运行时不联网）。"""
++        path = self.base_config.workspace_root / "results" / "announce" / (name + ".wav")
++        if not path.is_file():
++            return False
++
++        def run():
++            try:
++                subprocess.run(["aplay", "-q", str(path)], timeout=8.0,
++                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
++            except (OSError, subprocess.SubprocessError):
++                pass
++
++        threading.Thread(target=run, name="say-" + name, daemon=True).start()
++        return True
++
+     def _beep_loop(self, interval: float = 0.45, max_seconds: float = 15.0) -> threading.Event:
+         """持续滴声，带硬上限，避免忘记停止时一直响。"""
+         stop = threading.Event()
+@@ -803,7 +826,7 @@ class TaskController:
+         return None
+ 
+     def _runs_sorted(self) -> List[Path]:
+-        root = self._results_root() / "runs"
++        root = self.base_config.workspace_root / "results" / "runs"
+         dirs = [d for d in root.glob("run_*") if d.is_dir()]
+         def key(d: Path) -> float:
+             rep = self._run_report(d) or {}
+@@ -880,14 +903,14 @@ class TaskController:
+                             "before_run": prev["run"]})
+ 
+         out = {"ok": True, "run_id": current.name, "changes": changes}
+-        path = self._results_root() / "changes" / (current.name + ".json")
++        path = self.base_config.workspace_root / "results" / "changes" / (current.name + ".json")
+         extras.atomic_write(path, json.dumps(out, ensure_ascii=False, indent=2).encode("utf-8"))
+         return out
+ 
+     def daily_report(self, day: Optional[str] = None) -> Dict[str, Any]:
+         """汇总当天巡检与求助，生成单文件 HTML。"""
+         day = day or time.strftime("%Y-%m-%d")
+-        runs_root = self._results_root() / "runs"
++        runs_root = self.base_config.workspace_root / "results" / "runs"
+         runs, points, abnormal = 0, 0, 0
+         report_files = []
+         for path in sorted(runs_root.glob("run_*/report.json")):
+@@ -950,13 +973,13 @@ class TaskController:
+ 
+         html = extras.render_daily(day=day, runs=runs, points=points, abnormal=abnormal,
+                                    alerts=len(alerts), changes=changes, alert_lines=[])
+-        out = self._results_root() / "daily" / ("%s.html" % day)
++        out = self.base_config.workspace_root / "results" / "daily" / ("%s.html" % day)
+         ok = extras.atomic_write(out, html.encode("utf-8"))
+         return {"ok": ok, "day": day, "path": str(out), "runs": runs,
+                 "points": points, "abnormal": abnormal, "alerts": len(alerts)}
+ 
+     def _notify_path(self) -> Path:
+-        return self._results_root() / "notify.json"
++        return self.base_config.workspace_root / "results" / "notify.json"
+ 
+     def _load_notify(self) -> Dict[str, Any]:
+         default = {"enabled": False, "webhook": "", "min_interval_s": 60, "last_push_at_s": None}
+@@ -1019,7 +1042,7 @@ class TaskController:
+     # ---------------------------------------------------------- 电量守护
+ 
+     def _power_path(self) -> Path:
+-        return self._results_root() / "power_guard.json"
++        return self.base_config.workspace_root / "results" / "power_guard.json"
+ 
+     def _load_power_guard(self) -> Dict[str, Any]:
+         default = {"enabled": True, "warn_v": 23.4, "return_v": 22.8, "stop_v": 22.2}
+@@ -1076,9 +1099,9 @@ class TaskController:
+         v = battery.get("voltage_v")
+         if not isinstance(v, (int, float)):
+             return
+-        return_v = float(self._power.get("return_v", 22.8))
++        return_v = float(self._power.get("return_v", 23.2))
+         if self._state != TaskState.RUNNING or self._manual_nav.get("active"):
+-            self._power_state["level"] = "warn" if v < float(self._power.get("warn_v", 23.4)) else "normal"
++            self._power_state["level"] = "warn" if v < float(self._power.get("warn_v", 23.8)) else "normal"
+             return
+         if v < return_v:
+             # 连续两次偏低才算数，避免行驶中的瞬时压降误触发
+@@ -1098,12 +1121,11 @@ class TaskController:
+                 pass
+             with self._lock:
+                 self._stop_latched = False
+-                self._stop_reason = None
+             self._push("**【电量不足】** 电压 %.1f V，已中止巡检并返航。" % v2)
+             threading.Thread(target=self.goto_home, name="power-return", daemon=True).start()
+ 
+     def _site_path(self) -> Path:
+-        return self._results_root() / "site.json"
++        return self.base_config.workspace_root / "results" / "site.json"
+ 
+     def _default_site(self) -> Dict[str, Any]:
+         return {"name": "宿舍巡检",
+@@ -1140,6 +1162,10 @@ class TaskController:
+                     if not value:
+                         return {"ok": False, "error": "site_%s_invalid" % key}
+                     self._site[key] = value[:64]
++            if isinstance(payload.get("demo_mode"), bool):
++                self._site["demo_mode"] = payload["demo_mode"]
++            if isinstance(payload.get("auto_return_home"), bool):
++                self._site["auto_return_home"] = payload["auto_return_home"]
+             if isinstance(payload.get("rooms"), dict):
+                 rooms = {}
+                 for k, v in payload["rooms"].items():
+@@ -1158,7 +1184,7 @@ class TaskController:
+         return {"ok": True, "site": dict(self._site)}
+ 
+     def _schedule_path(self) -> Path:
+-        return self._results_root() / "schedule.json"
++        return self.base_config.workspace_root / "results" / "schedule.json"
+ 
+     def _load_schedule(self) -> Dict[str, Any]:
+         default = {"enabled": False, "interval_minutes": 60, "next_run_at_s": None, "last_run": None}
+@@ -1228,8 +1254,8 @@ class TaskController:
+             "checklist_path": str(self.base_config.checklist_path) if self.base_config.checklist_path else None,
+             "strategy": self.base_config.strategy,
+             "item_ids": list(self.base_config.item_ids) or None,
+-            "iot_scenario": self.base_config.iot_scenario,
+-            "voice_port": self.base_config.voice_port,
++            "iot_scenario": "none",
++            "voice_port": "none",
+         }
+         res = self.start({k: v for k, v in payload.items() if v is not None})
+         sch = self._schedule
+@@ -1243,7 +1269,7 @@ class TaskController:
+         self._save_schedule()
+ 
+     def _home_pose_path(self) -> Path:
+-        return self._results_root() / "home_pose.json"
++        return self.base_config.workspace_root / "results" / "home_pose.json"
+ 
+     def get_home_pose(self) -> Dict[str, Any]:
+         path = self._home_pose_path()
+@@ -1264,6 +1290,15 @@ class TaskController:
+             return {"ok": False, "error": "pose_invalid"}
+         if any(v != v or abs(v) > 1e4 for v in values):
+             return {"ok": False, "error": "pose_invalid"}
++        src = {}
++        try:
++            src = self.claw.transport.get_pose_source()
++        except AttributeError:
++            src = {"source": "unknown", "ready": True}
++        if not force and not src.get("ready"):
++            return {"ok": False, "error": "localization_not_ready",
++                    "pose_source": src,
++                    "message": "定位尚未就绪（当前坐标来自%s），请等 AMCL 收敛后再设窝点" % (src.get("source") or "无数据")}
+         if not force:
+             front = (self.claw.transport.get_latest_scan_sectors() or {}).get("front_min_m")
+             if isinstance(front, (int, float)) and front < 0.55:
+@@ -1287,7 +1322,7 @@ class TaskController:
+     def _run_dir(self, run_id: Any) -> Optional[Path]:
+         if not isinstance(run_id, str) or not self.RUN_ID_RE.fullmatch(run_id):
+             return None
+-        root = self._results_root() / "runs" / run_id
++        root = self.base_config.workspace_root / "results" / "runs" / run_id
+         return root if root.is_dir() else None
+ 
+     def get_run_acks(self, run_id: Any) -> Dict[str, Any]:
+@@ -1665,8 +1700,9 @@ class TaskController:
+                 worker.start()
+                 self._stop_alarm()
+                 self._announce("开始巡检，请稍让一下。", "mid", kind="start")
++                self._announce("开始巡检，请注意避让", "mid", kind="start")
++                self._say("start")
+                 self._beep(1)
+-                threading.Thread(target=self._motion_beep_loop, name="motion-beep", daemon=True).start()
+                 return ControlActionResult(
+                     ok=True,
+                     http_status=202,
+@@ -1751,7 +1787,8 @@ class TaskController:
+ 
+             self._stop_all_beeps()
+             if final_state == TaskState.COMPLETED and not stopped:
+-                self._announce("巡检完成，正在返航", "mid", kind="done")
++                self._announce("巡检完成", "mid", kind="done")
++                self._say("done")
+                 self._auto_return_home()
+             elif stopped:
+                 self._announce("巡检已停止", "mid", kind="stop")
+@@ -1894,7 +1931,7 @@ class TaskController:
+         if self._state != TaskState.RUNNING:
+             self._last_seen_item = None
+             return
+-        current = getattr(self.claw, "_active_item_id", None)
++        current = getattr(self.claw, "current_item", None) or getattr(self.claw, "_active_item", None)
+         if current and current != self._last_seen_item:
+             self._last_seen_item = current
+             self._announce("到达 %s。" % current, "low", kind="arrive")
+@@ -1929,6 +1966,8 @@ class TaskController:
+             "schedule": dict(self._schedule),
+             "paused": dict(self._paused),
+             "reversing": bool(getattr(self, "_reversing", False)),
++            "pose_source": (self.claw.transport.get_pose_source()
++                            if hasattr(self.claw.transport, "get_pose_source") else None),
+             "alarm": bool(getattr(self, "_alarm_stop", None)),
+             "power_guard": dict(self._power),
+             "power_state": dict(self._power_state),
+diff --git a/src/robotclaw/ros2_transport.py b/src/robotclaw/ros2_transport.py
+index ae870d3..bfcc212 100644
+--- a/src/robotclaw/ros2_transport.py
++++ b/src/robotclaw/ros2_transport.py
+@@ -290,6 +290,8 @@ class RclpyNav2Transport(Ros2Transport):
+         self._speed_limit_pub = None
+         self._latest_odom_pose: Optional[Pose2D] = None
+         self._latest_amcl_pose: Optional[Pose2D] = None
++        self._latest_amcl_at: Optional[float] = None
++        self._latest_odom_at: Optional[float] = None
+         self._latest_scan_sectors: Optional[Dict[str, float]] = None
+         self._latest_scan_timestamp_s: Optional[float] = None
+         self._latest_rgb: Optional[Tuple[Any, float]] = None
+@@ -413,11 +415,13 @@ class RclpyNav2Transport(Ros2Transport):
+         pose = self._pose_from_msg(msg)
+         with self._lock:
+             self._latest_odom_pose = pose
++            self._latest_odom_at = time.monotonic()
+ 
+     def _on_amcl_pose(self, msg: Any) -> None:
+         pose = self._pose_from_msg(msg)
+         with self._lock:
+             self._latest_amcl_pose = pose
++            self._latest_amcl_at = time.monotonic()
+ 
+     def _on_scan(self, msg: Any) -> None:
+         header = getattr(msg, "header", None)
+@@ -660,6 +664,19 @@ class RclpyNav2Transport(Ros2Transport):
+         with self._lock:
+             return self._latest_amcl_pose if self._latest_amcl_pose is not None else self._latest_odom_pose
+ 
++    def get_pose_source(self) -> dict:
++        """位姿来源与新鲜度：amcl（地图坐标系）优先，odom 只作兜底。"""
++        with self._lock:
++            now = time.monotonic()
++            if self._latest_amcl_pose is not None:
++                age = None if self._latest_amcl_at is None else round(now - self._latest_amcl_at, 2)
++                # 静止时 AMCL 发布很稀疏，只要有数据就算就绪；关键是不能回落到 odom
++                return {"source": "amcl", "age_s": age, "ready": True}
++            if self._latest_odom_pose is not None:
++                age = None if self._latest_odom_at is None else round(now - self._latest_odom_at, 2)
++                return {"source": "odom", "age_s": age, "ready": False}
++            return {"source": None, "age_s": None, "ready": False}
++
+     def get_latest_scan_sectors(self) -> Optional[Dict[str, float]]:
+         with self._lock:
+             return dict(self._latest_scan_sectors) if self._latest_scan_sectors is not None else None

@@ -17,7 +17,30 @@
 | 对照策略 | 基线 `fixed_glance` vs 实验 `belief_pomdp`（注：每轮控制后端输出 `results/runs/<run_id>/report.json`） | [task_manager.py](../../src/control/task_manager.py) |
 | 辅助信源约定 | `T3` 使用 `--iot-scenario`（`normal` / `abnormal` 按对固定）；`T4` 使用 `--voice-port local_ipc`（M260C 真实语音） | [task_manager.py](../../src/control/task_manager.py) |
 
-### 1.1 关于 `T4` 与 `evidence` 策略的结构性 `L3` 声明（严禁误读）
+### 1.1 运行时代码基线（12/03 必读）
+
+车端 `~/evibot` 在 `2197054` 之上有 **5 个未提交文件**（队友前端与电源/回窝改动），实验实际跑的是这份工作树。
+为让结果可追溯，工作树 diff 已原样入库：
+
+| 项 | 值 |
+| --- | --- |
+| 基线提交 | `2197054` |
+| 工作树补丁 | [robot_worktree_20261203.patch](robot_worktree_20261203.patch) |
+| 补丁 SHA256 | `1ed00315cb0135d9edc91c3d488baae0b93a7acd0d66075458fd5837fb1011d3` |
+| 涉及文件 | `src/control/task_manager.py`、`src/control/http_server.py`、`src/control/static/{screen,user}.html`、`src/robotclaw/ros2_transport.py` |
+
+**这份补丁改变了三处与实验/安全直接相关的行为**，读结果时必须知道：
+
+1. **电源守卫默认值改了**（`return_v 22.8 → 23.2`、`warn_v 23.4 → 23.8`）。但车端 `results/power_guard.json` 里存的是 `23.4 / 22.8 / 22.2`，
+   `_load_power_guard()` 会用文件值覆盖默认值 → **实际生效仍是 `return 22.8 / stop 22.2`**，与 git 版本一致。
+2. **`auto_return_home` 默认关闭**：巡检跑完不再自动回窝（`_auto_return_home` 先看 `site.json` 的开关，当前 `site.json` 没有该键 → 直接返回 False）。
+3. **三处运动循环去掉了 `stop_latched` 检查**：`demo_reverse`、`_reverse_out`、新增的 `_reverse_into_home` 现在只按 `deadline` 退出。
+   即：这三个**倒车/手动反向**动作在人按 `/api/stop` 后不会立刻中断，要等循环自然结束。主巡检 Nav2 路径的停止不受影响。
+   → 双人监护时，急停优先用手柄硬件抢占，不要只依赖页面停止。
+
+> 若实验前清理/提交了这份工作树，必须回来更新本节与补丁哈希，否则 6 轮数据对不上代码。
+
+### 1.2 关于 `T4` 与 `evidence` 策略的结构性 `L3` 声明（严禁误读）
 
 1. **`evidence` 策略的结构限制**：`src/agent/agent.py` 中 `evidence` 策略的 `try_cross` 要求同时满足视觉正常证据（`observation_normal` / `zoom_normal`）；而 `T4`（`person_lying`，`visual_disambiguates: false`）属单帧观测同构，视觉只能确认人员卧姿存在，无法单独证明安全，因此在 `evidence` 策略下**结构上必落 `L3_未确认`**。本成对对照采用 **`belief_pomdp`** 作为主动取证策略，才能合法触发在线信念更新并直达 `ask_human` 达成 `L2_交叉`（清醒拒绝帮助）或 `L3_未确认`（求助/异常/沉默）。
 2. **`fixed_glance` 口径切分（依《分工清单》第五节）**：
